@@ -42,6 +42,8 @@ import { isQuotaEnforced } from '@/features/aulas/quotaSettings'
 import { getClassRules } from '@/features/aulas/classRulesQuery'
 import { RulesCard } from '@/features/home/RulesCard'
 import { brtToday } from '@/lib/utils/gridSchedule'
+import { getOrgHolidayRows } from '@/features/aulas/holidayQueries'
+import { holidaysBetween } from '@/lib/aulas/holidays'
 import { AppCheckinCard } from '@/features/checkin/AppCheckinCard'
 import { getAppCheckinState } from '@/features/checkin/appCheckinQueries'
 import type { Profile, Periodicity, MissedCheckinStatus } from '@/types'
@@ -271,12 +273,16 @@ export default async function HomePage() {
   // A agenda da arena não é só aula: a faixa da semana recebe a janela de 7
   // dias, e o calendário recebe o mês corrente (as setas dele trocam por action).
   const currentMonth = monthOf(today)
-  const [weekExtras, monthEvents] = orgId
+  const [weekExtras, monthEvents, orgHolidays] = orgId
     ? await Promise.all([
         getArenaExtras({ orgId, userId: user.id, from: today, to: weekEnd }),
         getArenaMonth({ orgId, userId: user.id, monthISO: currentMonth }),
+        // Janela larga: o calendário troca de mês no cliente, e os feriados da
+        // academia são poucos por ano. Os nacionais o próprio calendário calcula.
+        getOrgHolidayRows(adminClient, orgId, addDaysISO(today, -62), addDaysISO(today, 400)),
       ])
-    : [[], []]
+    : [[], [], []]
+  const weekHolidays = holidaysBetween(today, weekEnd, orgHolidays)
 
   // Candidatas ao atalho de confirmação na home. Qual (se alguma) tem a janela
   // aberta é decisão do cliente, pelo relógio do aluno.
@@ -452,7 +458,12 @@ export default async function HomePage() {
       {(agendaSessions.length > 0 || weekExtras.length > 0) && (
         <Reveal step={3} as="section">
           <SectionHeader title="Agenda da academia" />
-          <ArenaWeek todayISO={today} sessions={agendaSessions} events={weekExtras} />
+          <ArenaWeek
+            todayISO={today}
+            sessions={agendaSessions}
+            events={weekExtras}
+            holidays={weekHolidays}
+          />
         </Reveal>
       )}
 
@@ -471,6 +482,7 @@ export default async function HomePage() {
             todayISO={today}
             initialMonth={currentMonth}
             initialEvents={monthEvents}
+            orgHolidays={orgHolidays}
           />
         )}
       </Reveal>

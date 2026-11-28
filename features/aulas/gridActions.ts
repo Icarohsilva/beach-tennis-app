@@ -7,6 +7,8 @@ import { generateGrid } from './gridGeneration'
 import { getClassRoster, type Roster } from './enrollmentRoster'
 import { notifyGridGenerated } from './gridNotify'
 import { brtToday, addDaysStr, nextDateForDayOfWeek } from '@/lib/utils/gridSchedule'
+import { getHolidayMap } from './holidayQueries'
+import type { Holiday } from '@/lib/aulas/holidays'
 
 interface GridActionResult {
   error?: string
@@ -21,6 +23,23 @@ interface GridActionResult {
   semPlano?: number
   semCota?: number
   comPendenciaCheckin?: number
+  /**
+   * A data pedida é feriado e nada foi gerado: a tela pergunta se é para gerar
+   * mesmo assim e chama de novo com `evenIfHoliday`.
+   */
+  holiday?: Holiday
+  /** Feriados que a geração em lote pulou. */
+  holidaysSkipped?: Holiday[]
+}
+
+/**
+ * A geração de UMA data apontada pelo admin cai num feriado? Então não gera e
+ * devolve o feriado para a tela confirmar. Gerar em silêncio seria o contrário
+ * do que a academia pediu ao não abrir no feriado; pular em silêncio deixaria o
+ * admin apertando o botão sem entender por que nada aparece.
+ */
+async function holidayOn(orgId: string, date: string): Promise<Holiday | null> {
+  return (await getHolidayMap(createAdminClient(), orgId, date, date))[date] ?? null
 }
 
 /**
@@ -53,7 +72,13 @@ async function getRosterSafe(orgId: string, opts: { dayOfWeek?: number } = {}): 
  */
 async function finishGeneration(
   orgId: string,
-  counts: { sessionsCreated: number; sessionsReopened: number; quotaSkipped: number; missedCheckinSkipped: number },
+  counts: {
+    sessionsCreated: number
+    sessionsReopened: number
+    quotaSkipped: number
+    missedCheckinSkipped: number
+    holidaysSkipped?: Holiday[]
+  },
   rosterOpts: { dayOfWeek?: number },
   notifyScope: { kind: 'week' } | { kind: 'day'; dayOfWeek: number } | null,
 ): Promise<GridActionResult> {
@@ -74,11 +99,12 @@ async function finishGeneration(
     semPlano: roster.totals.noPlan,
     semCota: counts.quotaSkipped,
     comPendenciaCheckin: counts.missedCheckinSkipped,
+    holidaysSkipped: counts.holidaysSkipped ?? [],
   }
 }
 
 /** Gera a próxima ocorrência de um dia-da-semana (todas as turmas do dia). */
-export async function generateGridDay(dayOfWeek: number): Promise<GridActionResult> {
+export async function generateGridDay(dayOfWeek: number, evenIfHoliday = false): Promise<GridActionResult> {
   const { orgId, error } = await requireAdmin()
   if (error) return { error }
 
@@ -88,7 +114,11 @@ export async function generateGridDay(dayOfWeek: number): Promise<GridActionResu
 
   const today = brtToday(new Date())
   const target = nextDateForDayOfWeek(today, dayOfWeek)
-  const r = await generateGrid(orgId, target, target, { dayOfWeek })
+  if (!evenIfHoliday) {
+    const holiday = await holidayOn(orgId, target)
+    if (holiday) return { holiday }
+  }
+  const r = await generateGrid(orgId, target, target, { dayOfWeek, includeHolidays: evenIfHoliday })
   if (r.error) return { error: r.error }
 
   return finishGeneration(orgId, r, { dayOfWeek }, { kind: 'day', dayOfWeek })
@@ -103,7 +133,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
  * para "a próxima terça". `generateGridDay` não serve porque sempre resolve
  * para a ocorrência mais próxima — apertar no dia 27 geraria o dia 13.
  */
-export async function generateGridDate(dateISO: string): Promise<GridActionResult> {
+export async function generateGridDate(dateISO: string, evenIfHoliday = false): Promise<GridActionResult> {
   const { orgId, error } = await requireAdmin()
   if (error) return { error }
 
@@ -113,7 +143,11 @@ export async function generateGridDate(dateISO: string): Promise<GridActionResul
   if (dateISO < brtToday(new Date())) return { error: 'Não dá para gerar grade de um dia que já passou.' }
 
   const dayOfWeek = new Date(`${dateISO}T12:00:00Z`).getUTCDay()
-  const r = await generateGrid(orgId, dateISO, dateISO)
+  if (!evenIfHoliday) {
+    const holiday = await holidayOn(orgId, dateISO)
+    if (holiday) return { holiday }
+  }
+  const r = await generateGrid(orgId, dateISO, dateISO, { includeHolidays: evenIfHoliday })
   if (r.error) return { error: r.error }
 
   return finishGeneration(orgId, r, { dayOfWeek }, { kind: 'day', dayOfWeek })
@@ -144,7 +178,7 @@ export async function generateGridWeek(): Promise<GridActionResult> {
  * hora, sem esperar a passada automática, que só roda uma vez por semana e só
  * alcança os próximos 7 dias.
  */
-export async function generateGridClass(classId: string): Promise<GridActionResult> {
+export async function generateGridClass(classId: string, evenIfHoliday = false): Promise<GridActionResult> {
   const { orgId, error } = await requireAdmin()
   if (error) return { error }
 
@@ -163,7 +197,11 @@ export async function generateGridClass(classId: string): Promise<GridActionResu
   if (!turma.is_active) return { error: 'Esta turma foi excluída. Crie a turma de novo para voltar a gerar aulas.' }
 
   const target = nextDateForDayOfWeek(brtToday(new Date()), turma.day_of_week)
-  const r = await generateGrid(orgId, target, target, { classId })
+  if (!evenIfHoliday) {
+    const holiday = await holidayOn(orgId, target)
+    if (holiday) return { holiday }
+  }
+  const r = await generateGrid(orgId, target, target, { classId, includeHolidays: evenIfHoliday })
   if (r.error) return { error: r.error }
 
   return finishGeneration(orgId, r, { dayOfWeek: turma.day_of_week }, null)

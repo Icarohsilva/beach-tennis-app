@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -33,6 +34,10 @@ import {
 import type { DayGeneration } from '@/lib/painel/gradeStatus'
 import { eventTone } from '@/features/home/eventTone'
 import { generateGridDate } from '@/features/aulas/gridActions'
+import { markHoliday, removeHoliday } from '@/features/aulas/holidayActions'
+import { holidayLabel, MAX_HOLIDAY_NAME, type Holiday } from '@/lib/aulas/holidays'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
 import { loadAdminMonth } from './calendarActions'
 import type { AdminEvent, AdminMonth } from './adminMonthQuery'
 
@@ -54,6 +59,7 @@ export function AdminCalendar({ todayISO, initialMonth, initialData }: AdminCale
   const byDate = useMemo(() => groupByDate(data?.events ?? []), [data])
   const grid = useMemo(() => buildMonthGrid(month, todayISO), [month, todayISO])
   const generation = data?.generation ?? {}
+  const holidays = data?.holidays ?? {}
 
   const pendingDays = Object.entries(generation).filter(([, g]) => g.pending > 0)
   const pendingTotal = pendingDays.reduce((sum, [, g]) => sum + g.pending, 0)
@@ -130,22 +136,29 @@ export function AdminCalendar({ todayISO, initialMonth, initialData }: AdminCale
           const counts = countByKind(items)
           const gen = generation[cell.date]
           const isPending = (gen?.pending ?? 0) > 0
-          const has = items.length > 0 || isPending
+          const holiday = holidays[cell.date]
+          const has = items.length > 0 || isPending || Boolean(holiday)
+          // Dia futuro abre mesmo vazio: é dali que o admin marca um feriado.
+          const clickable = has || cell.date >= todayISO
 
           return (
             <button
               key={cell.date}
               type="button"
-              disabled={!has}
+              disabled={!clickable}
               onClick={() => setOpenDay(cell.date)}
               aria-label={`${formatDate(cell.date, "d 'de' MMMM")}${
-                items.length > 0 ? `, ${items.length} item(ns)` : ''
-              }${isPending ? `, ${gen!.pending} aula(s) a gerar` : ''}`}
+                holiday ? `, ${holidayLabel(holiday)}` : ''
+              }${items.length > 0 ? `, ${items.length} item(ns)` : ''}${
+                isPending ? `, ${gen!.pending} aula(s) a gerar` : ''
+              }`}
               className={cn(
                 'flex aspect-square flex-col items-center justify-center rounded-xl border transition-all duration-150',
                 isPending
                   ? 'border-amber-500/50 bg-amber-500/[0.08] hover:-translate-y-0.5'
-                  : cell.isToday
+                  : holiday
+                    ? 'border-rose-500/45 bg-rose-500/[0.08] hover:-translate-y-0.5'
+                    : cell.isToday
                     ? 'border-brand-500/60 bg-brand-500/10'
                     : has
                       ? 'border-white/[0.07] bg-white/[0.04] hover:-translate-y-0.5 hover:border-brand-500/40'
@@ -162,7 +175,9 @@ export function AdminCalendar({ todayISO, initialMonth, initialData }: AdminCale
                   'text-sm font-bold leading-none',
                   isPending
                     ? 'text-amber-200'
-                    : cell.isToday
+                    : holiday
+                      ? 'text-rose-200'
+                      : cell.isToday
                       ? 'text-brand-300'
                       : has
                         ? 'text-slate-200'
@@ -197,13 +212,18 @@ export function AdminCalendar({ todayISO, initialMonth, initialData }: AdminCale
         <span className="flex items-center gap-1.5 text-[11px] text-amber-300">
           <span className="h-2.5 w-2.5 rounded border border-amber-500/60 bg-amber-500/20" />A gerar
         </span>
+        <span className="flex items-center gap-1.5 text-[11px] text-rose-300">
+          <span className="h-2.5 w-2.5 rounded border border-rose-500/60 bg-rose-500/20" />Feriado
+        </span>
       </div>
 
       {openDay && (
         <DayModal
           date={openDay}
+          todayISO={todayISO}
           events={byDate.get(openDay) ?? []}
           generation={generation[openDay]}
+          holiday={holidays[openDay]}
           onClose={() => setOpenDay(null)}
           onGenerated={() => reload(month)}
         />
@@ -214,14 +234,18 @@ export function AdminCalendar({ todayISO, initialMonth, initialData }: AdminCale
 
 function DayModal({
   date,
+  todayISO,
   events,
   generation,
+  holiday,
   onClose,
   onGenerated,
 }: {
   date: string
+  todayISO: string
   events: AdminEvent[]
   generation?: DayGeneration
+  holiday?: Holiday
   onClose: () => void
   onGenerated: () => void
 }) {
@@ -253,10 +277,10 @@ function DayModal({
 
   const pending = generation?.pending ?? 0
 
-  function handleGenerate() {
+  function handleGenerate(evenIfHoliday = false) {
     setError(null)
     startSaving(async () => {
-      const result = await generateGridDate(date)
+      const result = await generateGridDate(date, evenIfHoliday)
       if (result.error) {
         setError(result.error)
         return
@@ -312,7 +336,7 @@ function DayModal({
             </p>
             <button
               type="button"
-              onClick={handleGenerate}
+              onClick={() => handleGenerate()}
               disabled={saving}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2 text-sm font-bold text-amber-950 transition-opacity hover:opacity-90 disabled:opacity-60"
             >
@@ -322,6 +346,20 @@ function DayModal({
             {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
           </div>
         )}
+
+        <HolidayPanel
+          date={date}
+          isFuture={date >= todayISO}
+          holiday={holiday}
+          // O que ainda não saiu do molde: no feriado a pendência é zerada, então
+          // a conta é feita aqui, para o "gerar mesmo assim" saber se há o que gerar.
+          ungenerated={(generation?.expected ?? 0) - (generation?.generated ?? 0)}
+          scheduled={events.filter((e) => e.kind === 'aula' && e.flag !== 'cancelada').length}
+          generating={saving}
+          onGenerateAnyway={() => handleGenerate(true)}
+          onChanged={onGenerated}
+        />
+        {holiday && error && <p className="mt-2 text-xs text-red-300">{error}</p>}
 
         {done && (
           <p className="mt-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-3 py-2 text-xs font-semibold text-emerald-200">
@@ -436,6 +474,159 @@ function DayRow({ event, onNavigate }: { event: AdminEvent; onNavigate: () => vo
           </Link>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * O feriado do dia, e o que o admin faz com ele.
+ *
+ * Feriado (nacional ou da academia): a faixa diz qual é, lembra que a grade não
+ * gera aula e oferece gerar mesmo assim. Day use e torneio não dependem disto:
+ * são criados nas telas deles, em qualquer dia. Dia comum e futuro: dá para
+ * marcar como feriado da academia, cancelando as aulas que já foram geradas.
+ */
+function HolidayPanel({
+  date,
+  isFuture,
+  holiday,
+  ungenerated,
+  scheduled,
+  generating,
+  onGenerateAnyway,
+  onChanged,
+}: {
+  date: string
+  isFuture: boolean
+  holiday?: Holiday
+  ungenerated: number
+  scheduled: number
+  generating: boolean
+  onGenerateAnyway: () => void
+  onChanged: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [cancelSessions, setCancelSessions] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, startBusy] = useTransition()
+
+  if (holiday) {
+    return (
+      <div className="mt-4 rounded-2xl border border-rose-500/30 bg-rose-500/[0.07] p-3">
+        <p className="flex items-start gap-2 text-sm font-semibold text-rose-100">
+          <CalendarOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          {holidayLabel(holiday)}
+        </p>
+        <p className="mt-1 text-xs text-rose-100/80">
+          A grade não gera aula neste dia. Se a academia abrir, gere as aulas aqui. Day use e
+          torneio podem ser criados normalmente.
+        </p>
+        {note && <p className="mt-2 text-xs font-semibold text-emerald-200">{note}</p>}
+        {isFuture && (
+          <div className="mt-3 grid grid-cols-1 gap-2 xs:grid-cols-2">
+            {ungenerated > 0 && (
+              <Button size="sm" variant="secondary" loading={generating} onClick={onGenerateAnyway}>
+                Gerar aulas mesmo assim
+              </Button>
+            )}
+            {!holiday.national && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={busy}
+                onClick={() =>
+                  startBusy(async () => {
+                    const r = await removeHoliday(date)
+                    if (r.error) setError(r.error)
+                    else onChanged()
+                  })
+                }
+              >
+                Não é mais feriado
+              </Button>
+            )}
+          </div>
+        )}
+        {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      </div>
+    )
+  }
+
+  if (!isFuture) return null
+
+  if (!open) {
+    return (
+      <div className="mt-4">
+        {note && (
+          <p className="mb-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-3 py-2 text-xs text-emerald-200">
+            {note}
+          </p>
+        )}
+        <Button size="sm" variant="ghost" className="w-full" onClick={() => setOpen(true)}>
+          <CalendarOff className="h-4 w-4" aria-hidden />
+          Marcar este dia como feriado
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-rose-500/30 bg-rose-500/[0.05] p-3">
+      <Input
+        label="Nome do feriado"
+        placeholder="Ex.: Aniversário da cidade"
+        value={name}
+        maxLength={MAX_HOLIDAY_NAME}
+        onChange={(e) => setName(e.target.value)}
+      />
+      {scheduled > 0 && (
+        <label className="flex items-start gap-2 text-sm text-slate-300">
+          <input
+            type="checkbox"
+            checked={cancelSessions}
+            onChange={(e) => setCancelSessions(e.target.checked)}
+            className="mt-1 h-4 w-4 accent-brand-500"
+          />
+          <span>
+            Cancelar {scheduled === 1 ? 'a aula já gerada' : `as ${scheduled} aulas já geradas`} neste dia
+            <span className="block text-xs text-slate-500">
+              Os alunos são avisados, quem usou crédito recebe de volta e ninguém leva falta.
+            </span>
+          </span>
+        </label>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+          Voltar
+        </Button>
+        <Button
+          size="sm"
+          variant="danger"
+          loading={busy}
+          onClick={() => {
+            setError(null)
+            startBusy(async () => {
+              const r = await markHoliday({ date, name, cancelSessions: scheduled > 0 && cancelSessions })
+              if (r.error) {
+                setError(r.error)
+                return
+              }
+              setOpen(false)
+              setNote(
+                (r.cancelled ?? 0) > 0
+                  ? `Feriado marcado. ${r.cancelled} ${r.cancelled === 1 ? 'aula cancelada' : 'aulas canceladas'}.`
+                  : 'Feriado marcado.',
+              )
+              onChanged()
+            })
+          }}
+        >
+          Marcar feriado
+        </Button>
+      </div>
+      {error && <p className="text-xs text-red-300">{error}</p>}
     </div>
   )
 }

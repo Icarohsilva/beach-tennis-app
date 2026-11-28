@@ -92,7 +92,7 @@ Academy/school management app for any activity with classes and students — bea
 | `app/(dashboard)/` | Authenticated (cookie) + server-side user check | Student-facing UI with `BottomNav` |
 | `app/(admin)/` | Authenticated + role=admin check | Admin panel with sidebar |
 | `app/(super-admin)/` | Authenticated + `profiles.is_platform_admin` | Painel da PLATAFORMA (dona do SaaS) — ver abaixo |
-| `app/experimental/` | Public | Trial class booking (no login needed) |
+| `app/experimental/` | Public | Legacy redirect to `/arenas` (a experimental é marcada na vitrine da arena e cria conta) |
 
 **Two-tier route protection:** [middleware.ts](middleware.ts) is Edge Runtime — it checks for a `sb-*-auth-token` cookie only (no Supabase import, no async). Real auth validation happens in each layout Server Component via `createClient()`. Admin role check uses `createAdminClient()` (service role key, bypasses RLS).
 
@@ -160,11 +160,29 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
   **reabre a que está cancelada**. A segunda existe porque índice não olha `status`,
   então sessão cancelada era conflito, era pulada, e ficava cancelada para sempre.
   Consequência que precisa estar clara: **cancelamento dentro da janela gerada não
-  sobrevive à geração seguinte** — feriado marcado com antecedência tem de ser
-  cancelado de novo depois que a grade rodar. Três travas seguram o resto: só toca
-  em `cancelled` (aula `completed` tem chamada feita), só nas turmas **ativas** do
-  escopo (senão "Gerar semana" desfaria `deleteClass`) e só nos pares (turma, data)
-  que a geração produziria.
+  sobrevive à geração seguinte**, a não ser que o dia seja feriado (abaixo). Três
+  travas seguram o resto: só toca em `cancelled` (aula `completed` tem chamada
+  feita), só nas turmas **ativas** do escopo (senão "Gerar semana" desfaria
+  `deleteClass`) e só nos pares (turma, data) que a geração produziria.
+- **Feriado não gera aula** ([lib/aulas/holidays.ts](lib/aulas/holidays.ts), puro e testado;
+  `org_holidays` para os da academia; leitura em `features/aulas/holidayQueries.ts`). Os
+  nacionais são CALCULADOS (os fixos da lei + Sexta-feira Santa pela Páscoa), não gravados:
+  valem para todo ano sem ninguém cadastrar. Carnaval e Corpus Christi ficam de fora de
+  propósito (ponto facultativo): a academia que fecha marca o dia, como o feriado da cidade.
+  `generateGrid` tira as datas de feriado das linhas, e com isso das DUAS metades: não cria e
+  não reabre (antes o feriado cancelado à mão voltava na geração seguinte), devolvendo
+  `holidaysSkipped` para a resposta do admin. A geração de UMA data apontada pelo admin
+  (`generateGridDay`/`Date`/`Class`) não pula em silêncio: devolve `holiday` e a tela pergunta
+  "gerar mesmo assim?" (`useGenerateWithHoliday`), chamando de novo com `evenIfHoliday` →
+  `includeHolidays`. Day use e torneio não passam por aqui e são criados normalmente no
+  feriado. No calendário do painel (`AdminCalendar`) o feriado sai da conta de "a gerar"
+  (`getAdminMonth` zera `pending`), e a ficha do dia mostra o feriado com "Gerar aulas mesmo
+  assim", "Não é mais feriado" (só o da academia: o nacional é código) ou, em dia comum
+  futuro, "Marcar este dia como feriado" (`markHoliday`), que pode cancelar as aulas já
+  geradas pelo `setSessionCancelled` de sempre (estorno, cota isenta, aviso). Marcar não
+  cancela sozinho porque aula já gerada pode ter reserva paga. A agenda do aluno marca o dia
+  (`ArenaWeek` recebe o mapa da semana; `ArenaCalendar` recebe as linhas de `org_holidays` de
+  uma janela larga e calcula os nacionais de cada mês no cliente, sem consulta na troca de mês).
 - Reabrir devolve a aula aos alunos **fixos** e só a eles, apagando as reservas
   marcadas com `session_bookings.cancelled_by_session` para
   `reconcileAllActiveEnrollments` recriá-las — é ele que revalida capacidade,
@@ -331,6 +349,36 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
   diário, dívida, pendência de check-in, férias, cadastro inativo. Usada em três momentos que
   têm de concordar: reservar, entrar na fila e ser promovido pela fila. A regra em si continua
   pura em `resolveClassAccess` ([lib/utils/accessRules.ts](lib/utils/accessRules.ts)).
+- **Sem plano e sem crédito: pagar depois é escolha da academia**
+  (`system_settings.pay_later_booking_enabled`, em Configurações › Cobrança; `isPayLaterAllowed`
+  em `features/aulas/quotaSettings.ts`). O último degrau de `resolveClassAccess` é
+  `grant: 'debt'` (entra e a avulsa nasce na presença); com a chave em `false` ele vira
+  `denied: 'needs_plan_or_credit'` (`NEEDS_PLAN_OR_CREDIT_MESSAGE`). Chave **ausente = ligada**:
+  todo aluno novo nasce `payment_type = per_class` e há academia que vive de cobrar a avulsa
+  depois, então desligar por padrão travaria o agendamento delas. Desligada, as aulas seguem
+  no calendário para todos, só o "entrar" pede plano ou crédito. Não vale para a volta à aula
+  fixa (`skipCostAxes`, já paga pela matrícula) nem para o admin adicionando aluno
+  (`addStudentToSession` chama `resolveClassAccess` sem a chave). `buildClassRules` diz a regra
+  ao aluno sem plano nos dois casos.
+- **Aula experimental cria acesso e vale uma por CPF** (vitrine `/arenas/[slug]`, action
+  `createTrialBooking` em `app/arenas/[slug]/actions.ts`, regras puras em
+  [lib/arenas/trialForm.ts](lib/arenas/trialForm.ts) e [lib/arenas/trialSchedule.ts](lib/arenas/trialSchedule.ts)).
+  A grade mostrada é a das `class_sessions` já geradas (14 dias, `getTrialSchedule`), por dia,
+  no horário DAQUELA data (`resolveSession`) e com a aula lotada **na lista**, marcada "Lotado":
+  esconder fazia a grade do visitante parecer outra. Visitante cria a conta no próprio
+  formulário (nome, e-mail, WhatsApp, sexo, CPF, senha; `admin.createUser` com
+  `email_confirm: true` e login na hora); logado só informa o CPF. Ganha membership `student`
+  **sem plano** (atleta vira aluno) e a aula vira reserva normal (`book_session_atomic`), com
+  `payments` `type: 'trial'` de R$ 0, a mesma pré-declaração da experimental do admin, que é
+  o que impede a presença de virar avulsa em aberto. `trial_bookings` ganhou `cpf` e
+  `student_id`: índices únicos parciais (org, cpf) e (org, student_id), cancelada fora,
+  seguram a corrida, e a linha é gravada ANTES da reserva por isso. A checagem também pega
+  e-mail (as experimentais antigas só têm e-mail) e recusa quem já tem reserva na academia.
+  A chamada mostra a tag **EXPERIMENTAL** para quem tem `trial_bookings` daquela sessão, sem
+  o aviso de "sem plano/crédito"; a experimental posta pelo admin (`reason: 'experimental'`)
+  grava a mesma linha. "Excluir" no painel cancela a reserva, apaga a aula grátis e libera o
+  CPF; a conta fica. Linha antiga (`student_id` nulo) não tem reserva e ocupa vaga por fora:
+  por isso a contagem da vitrine e o teto passado à RPC descontam só essas.
 - Students with `memberships.partner: 'wellhub' | 'totalpass'` get check-ins via webhook (not manual). O eixo parceiro saiu de `payment_type` na migração `20260715000000_membership_partner_axis.sql` — `payment_type` hoje só distingue `subscriber` de `per_class`
 - **Check-in Wellhub pelo app, com print** ([lib/checkin/appCheckin.ts](lib/checkin/appCheckin.ts)).
   Para a arena SEM a integração do Wellhub: o check-in do aluno nunca chegava ao sistema. Vale

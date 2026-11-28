@@ -8,7 +8,7 @@
 // que a arena tem, e a bolinha diz de que tipo antes de o aluno tocar.
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CalendarDays, Check, Sun, Trophy, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarOff, Check, Sun, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import {
   KIND_LABEL,
@@ -25,6 +25,7 @@ import { SessionModal } from './SessionModal'
 import { DayUseModal } from './DayUseModal'
 import { loadDayUseDetail, type DayUseDetail } from './calendarActions'
 import type { AgendaSession } from './agendaTypes'
+import { holidayLabel, type HolidayMap } from '@/lib/aulas/holidays'
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
@@ -40,9 +41,11 @@ interface ArenaWeekProps {
   sessions: AgendaSession[]
   /** Torneio e day use da semana — abrem a página deles. */
   events: ArenaEvent[]
+  /** Feriados da semana (nacionais e da academia). */
+  holidays?: HolidayMap
 }
 
-export function ArenaWeek({ todayISO, sessions, events }: ArenaWeekProps) {
+export function ArenaWeek({ todayISO, sessions, events, holidays = {} }: ArenaWeekProps) {
   const [selected, setSelected] = useState(todayISO)
   const [openSessionId, setOpenSessionId] = useState<string | null>(null)
   // Day use abre a MESMA ficha do calendário do mês. Ele levava para a lista de
@@ -71,6 +74,7 @@ export function ArenaWeek({ todayISO, sessions, events }: ArenaWeekProps) {
   const daySessions = sessions.filter((s) => s.date === selected)
   const dayEvents = eventsByDate.get(selected) ?? []
   const empty = daySessions.length === 0 && dayEvents.length === 0
+  const dayHoliday = holidays[selected]
 
   return (
     <div>
@@ -81,6 +85,7 @@ export function ArenaWeek({ todayISO, sessions, events }: ArenaWeekProps) {
           const counts = countByKind(dayItems)
           const isSelected = date === selected
           const isToday = date === todayISO
+          const holiday = holidays[date]
 
           return (
             <button
@@ -136,10 +141,14 @@ export function ArenaWeek({ todayISO, sessions, events }: ArenaWeekProps) {
                     ? isSelected
                       ? 'text-white/90'
                       : 'text-brand-400'
-                    : 'text-transparent',
+                    : holiday
+                      ? isSelected
+                        ? 'text-white/90'
+                        : 'text-rose-300'
+                      : 'text-transparent',
                 )}
               >
-                hoje
+                {isToday ? 'hoje' : holiday ? 'feriado' : 'hoje'}
               </span>
               {counts.mine > 0 && (
                 <span className="sr-only">{counts.mine} compromisso(s) seu(s)</span>
@@ -151,10 +160,18 @@ export function ArenaWeek({ todayISO, sessions, events }: ArenaWeekProps) {
 
       {/* ── Itens do dia escolhido ───────────────────────────────────────── */}
       <div className="mt-3 space-y-2">
+        {dayHoliday && (
+          <p className="flex items-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2.5 text-sm font-semibold text-rose-100">
+            <CalendarOff className="h-4 w-4 shrink-0 text-rose-300" aria-hidden />
+            {holidayLabel(dayHoliday)}
+          </p>
+        )}
         {empty ? (
           <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-7 text-center">
             <CalendarDays className="mx-auto h-6 w-6 text-slate-600" />
-            <p className="mt-2 text-sm font-semibold text-slate-300">Nada marcado neste dia</p>
+            <p className="mt-2 text-sm font-semibold text-slate-300">
+              {dayHoliday ? 'Sem aulas no feriado' : 'Nada marcado neste dia'}
+            </p>
             <p className="mt-0.5 text-xs text-slate-400">Escolha outro dia da faixa acima.</p>
           </div>
         ) : (

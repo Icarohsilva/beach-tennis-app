@@ -2,6 +2,8 @@
 import { useState, useTransition } from 'react'
 import { Button } from '@/components/ui/Button'
 import { generateGridWeek, generateGridDay, generateGridClass } from '@/features/aulas/gridActions'
+import { describeSkippedHolidays, useGenerateWithHoliday } from '@/features/aulas/useGenerateWithHoliday'
+import type { Holiday } from '@/lib/aulas/holidays'
 
 function feedback(r: {
   error?: string
@@ -12,7 +14,9 @@ function feedback(r: {
   semPlano?: number
   semCota?: number
   comPendenciaCheckin?: number
-}): string {
+  holidaysSkipped?: Holiday[]
+} | null): string {
+  if (!r) return 'Nada gerado: é feriado.'
   if (r.error) return `Erro: ${r.error}`
   const parts = [`${r.sessionsCreated ?? 0} sessões`, `${r.reservados ?? 0} reservados`]
   // Reabertura precisa aparecer: gerar agora DESFAZ cancelamento, e o admin tem
@@ -26,6 +30,8 @@ function feedback(r: {
   if ((r.comPendenciaCheckin ?? 0) > 0) {
     parts.push(`🔒 ${r.comPendenciaCheckin} com pendência de check-in`)
   }
+  const feriados = describeSkippedHolidays(r.holidaysSkipped)
+  if (feriados) parts.push(feriados)
   return parts.join(' · ')
 }
 
@@ -63,12 +69,14 @@ export function GenerateWeekButton() {
 export function GenerateClassButton({ classId }: { classId: string }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [isPending, start] = useTransition()
+  const { run, dialog } = useGenerateWithHoliday()
   return (
     <span className="inline-flex flex-col items-end gap-0.5">
+      {dialog}
       <button
         type="button"
         disabled={isPending}
-        onClick={() => start(async () => setMsg(feedback(await generateGridClass(classId))))}
+        onClick={() => start(async () => setMsg(feedback(await run((even) => generateGridClass(classId, even)))))}
         className="text-xs text-brand-400 hover:text-brand-300 underline disabled:opacity-50"
       >
         {isPending ? 'Gerando…' : 'Gerar aula'}
@@ -82,12 +90,14 @@ export function GenerateClassButton({ classId }: { classId: string }) {
 export function GenerateDayButton({ dayOfWeek }: { dayOfWeek: number }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [isPending, start] = useTransition()
+  const { run, dialog } = useGenerateWithHoliday()
   return (
     <span className="inline-flex items-center gap-2">
+      {dialog}
       <button
         type="button"
         disabled={isPending}
-        onClick={() => start(async () => setMsg(feedback(await generateGridDay(dayOfWeek))))}
+        onClick={() => start(async () => setMsg(feedback(await run((even) => generateGridDay(dayOfWeek, even)))))}
         className="text-xs text-brand-400 hover:text-brand-300 underline disabled:opacity-50"
       >
         {isPending ? 'Gerando…' : 'Gerar'}

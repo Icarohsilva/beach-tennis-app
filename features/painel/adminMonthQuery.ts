@@ -16,6 +16,8 @@ import {
 import { formatTime } from '@/lib/utils/dateHelpers'
 import { sportChip } from '@/lib/torneios/sportProfile'
 import { resolveSession, hasOverride } from '@/lib/aulas/sessionOverride'
+import { getHolidayMap } from '@/features/aulas/holidayQueries'
+import type { HolidayMap } from '@/lib/aulas/holidays'
 
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 
@@ -29,6 +31,8 @@ export interface AdminMonth {
   events: AdminEvent[]
   /** Retrato de geração por data — o "gerei / não gerei" da grade. */
   generation: Record<string, DayGeneration>
+  /** Feriados da janela: nacionais e os que a academia marcou. */
+  holidays: HolidayMap
 }
 
 interface Args {
@@ -186,9 +190,18 @@ export async function getAdminMonth({ orgId, monthISO, todayISO }: Args): Promis
   const activeClasses: ActiveClass[] = classes.map((c) => ({ id: c.id, dayOfWeek: c.day_of_week }))
   const generation = summarizeGeneration(activeClasses, byDate, dates, todayISO)
 
+  // Feriado não é pendência: a geração pula o dia de propósito, e marcar de âmbar
+  // ensinaria o admin a gerar aula no Natal. O "gerar mesmo assim" mora na ficha.
+  const holidays = await getHolidayMap(admin, orgId, from, to)
+  for (const date of Object.keys(holidays)) {
+    const g = generation.get(date)
+    if (g) generation.set(date, { ...g, pending: 0 })
+  }
+
   return {
     events: sortArenaEvents(events),
     generation: Object.fromEntries(generation),
+    holidays,
   }
 }
 
