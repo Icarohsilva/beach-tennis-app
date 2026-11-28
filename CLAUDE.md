@@ -160,11 +160,29 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
   **reabre a que está cancelada**. A segunda existe porque índice não olha `status`,
   então sessão cancelada era conflito, era pulada, e ficava cancelada para sempre.
   Consequência que precisa estar clara: **cancelamento dentro da janela gerada não
-  sobrevive à geração seguinte** — feriado marcado com antecedência tem de ser
-  cancelado de novo depois que a grade rodar. Três travas seguram o resto: só toca
-  em `cancelled` (aula `completed` tem chamada feita), só nas turmas **ativas** do
-  escopo (senão "Gerar semana" desfaria `deleteClass`) e só nos pares (turma, data)
-  que a geração produziria.
+  sobrevive à geração seguinte**, a não ser que o dia seja feriado (abaixo). Três
+  travas seguram o resto: só toca em `cancelled` (aula `completed` tem chamada
+  feita), só nas turmas **ativas** do escopo (senão "Gerar semana" desfaria
+  `deleteClass`) e só nos pares (turma, data) que a geração produziria.
+- **Feriado não gera aula** ([lib/aulas/holidays.ts](lib/aulas/holidays.ts), puro e testado;
+  `org_holidays` para os da academia; leitura em `features/aulas/holidayQueries.ts`). Os
+  nacionais são CALCULADOS (os fixos da lei + Sexta-feira Santa pela Páscoa), não gravados:
+  valem para todo ano sem ninguém cadastrar. Carnaval e Corpus Christi ficam de fora de
+  propósito (ponto facultativo): a academia que fecha marca o dia, como o feriado da cidade.
+  `generateGrid` tira as datas de feriado das linhas, e com isso das DUAS metades: não cria e
+  não reabre (antes o feriado cancelado à mão voltava na geração seguinte), devolvendo
+  `holidaysSkipped` para a resposta do admin. A geração de UMA data apontada pelo admin
+  (`generateGridDay`/`Date`/`Class`) não pula em silêncio: devolve `holiday` e a tela pergunta
+  "gerar mesmo assim?" (`useGenerateWithHoliday`), chamando de novo com `evenIfHoliday` →
+  `includeHolidays`. Day use e torneio não passam por aqui e são criados normalmente no
+  feriado. No calendário do painel (`AdminCalendar`) o feriado sai da conta de "a gerar"
+  (`getAdminMonth` zera `pending`), e a ficha do dia mostra o feriado com "Gerar aulas mesmo
+  assim", "Não é mais feriado" (só o da academia: o nacional é código) ou, em dia comum
+  futuro, "Marcar este dia como feriado" (`markHoliday`), que pode cancelar as aulas já
+  geradas pelo `setSessionCancelled` de sempre (estorno, cota isenta, aviso). Marcar não
+  cancela sozinho porque aula já gerada pode ter reserva paga. A agenda do aluno marca o dia
+  (`ArenaWeek` recebe o mapa da semana; `ArenaCalendar` recebe as linhas de `org_holidays` de
+  uma janela larga e calcula os nacionais de cada mês no cliente, sem consulta na troca de mês).
 - Reabrir devolve a aula aos alunos **fixos** e só a eles, apagando as reservas
   marcadas com `session_bookings.cancelled_by_session` para
   `reconcileAllActiveEnrollments` recriá-las — é ele que revalida capacidade,

@@ -14,6 +14,12 @@ vi.mock('./reopenSessionBookings', () => ({
 }))
 import { restoreSessionBookings } from './reopenSessionBookings'
 
+// Feriados da janela: vazio por padrão, os testes de feriado preenchem.
+const holidayMap: Record<string, { date: string; name: string; national: boolean }> = {}
+vi.mock('./holidayQueries', () => ({
+  getHolidayMap: vi.fn(async () => ({ ...holidayMap })),
+}))
+
 /**
  * Fake client: `classes` devolve o que o teste configurar; `class_sessions.upsert`
  * captura as linhas. Só o subconjunto que generateGrid usa.
@@ -168,7 +174,7 @@ describe('generateGrid', () => {
     // O chamador (cron) precisa de um jeito de distinguir isto de sucesso —
     // sessionsCreated/studentsBooked zerados sozinhos são indistinguíveis de
     // "sem turmas esta semana".
-    expect(r).toEqual({ sessionsCreated: 0, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0, error: 'upsert boom' })
+    expect(r).toEqual({ sessionsCreated: 0, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0, holidaysSkipped: [], error: 'upsert boom' })
     expect(reconcileAllActiveEnrollments).not.toHaveBeenCalled()
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       '[generateGrid] upsert de class_sessions falhou',
@@ -273,5 +279,58 @@ describe('generateGrid — reabertura de aula cancelada', () => {
 
     expect(r.sessionsReopened).toBe(0)
     expect(restoreSessionBookings).not.toHaveBeenCalled()
+  })
+})
+
+describe('generateGrid — feriados', () => {
+  it('pula o feriado: não cria a aula e avisa qual foi pulado', async () => {
+    holidayMap['2026-07-21'] = { date: '2026-07-21', name: 'Feriado da cidade', national: false }
+    try {
+      const { client, upserted } = makeClient([{ id: 'c1', day_of_week: 2 }]) // terça 21
+      const r = await generateGrid('org-1', '2026-07-20', '2026-07-26', {}, client)
+      expect(upserted).toHaveLength(0)
+      expect(r.sessionsCreated).toBe(0)
+      expect(r.holidaysSkipped).toEqual([{ date: '2026-07-21', name: 'Feriado da cidade', national: false }])
+    } finally {
+      delete holidayMap['2026-07-21']
+    }
+  })
+
+  it('também não reabre a aula cancelada do feriado', async () => {
+    holidayMap['2026-07-21'] = { date: '2026-07-21', name: 'Feriado da cidade', national: false }
+    try {
+      const { client, reopenFilters } = makeClient([{ id: 'c1', day_of_week: 2 }], null, undefined, [
+        { class_id: 'c1', session_date: '2026-07-21' },
+      ])
+      const r = await generateGrid('org-1', '2026-07-20', '2026-07-26', {}, client)
+      expect(reopenFilters).toHaveLength(0)
+      expect(r.sessionsReopened).toBe(0)
+    } finally {
+      delete holidayMap['2026-07-21']
+    }
+  })
+
+  it('feriado que não cai em dia de turma não aparece como pulado', async () => {
+    holidayMap['2026-07-22'] = { date: '2026-07-22', name: 'Feriado', national: false }
+    try {
+      const { client, upserted } = makeClient([{ id: 'c1', day_of_week: 2 }])
+      const r = await generateGrid('org-1', '2026-07-20', '2026-07-26', {}, client)
+      expect(upserted[0]).toHaveLength(1)
+      expect(r.holidaysSkipped).toEqual([])
+    } finally {
+      delete holidayMap['2026-07-22']
+    }
+  })
+
+  it('com includeHolidays (o "gerar mesmo assim") gera no feriado', async () => {
+    holidayMap['2026-07-21'] = { date: '2026-07-21', name: 'Feriado da cidade', national: false }
+    try {
+      const { client, upserted } = makeClient([{ id: 'c1', day_of_week: 2 }])
+      const r = await generateGrid('org-1', '2026-07-21', '2026-07-21', { includeHolidays: true }, client)
+      expect(upserted[0]).toHaveLength(1)
+      expect(r.sessionsCreated).toBe(1)
+    } finally {
+      delete holidayMap['2026-07-21']
+    }
   })
 })

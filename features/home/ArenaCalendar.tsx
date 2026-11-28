@@ -8,7 +8,7 @@
 // abre o que há nele, com o caminho para entrar na aula, no torneio ou no day use.
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight, Loader2, Sun, Trophy, Users, X } from 'lucide-react'
+import { CalendarOff, ChevronLeft, ChevronRight, Loader2, Sun, Trophy, Users, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils/cn'
 import { formatDate } from '@/lib/utils/dateHelpers'
@@ -31,6 +31,7 @@ import {
 import { SessionModal } from './SessionModal'
 import { DayUseModal } from './DayUseModal'
 import type { AgendaSession } from './agendaTypes'
+import { holidayLabel, holidaysBetween, type Holiday } from '@/lib/aulas/holidays'
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
 
@@ -39,9 +40,14 @@ interface ArenaCalendarProps {
   /** Mês já carregado pelo servidor — evita um piscar vazio na primeira pintura. */
   initialMonth: string
   initialEvents: ArenaEvent[]
+  /**
+   * Feriados que a academia marcou, de uma janela larga. Os nacionais são
+   * calculados aqui para qualquer mês, então trocar de mês não refaz consulta.
+   */
+  orgHolidays?: { date: string; name: string }[]
 }
 
-export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCalendarProps) {
+export function ArenaCalendar({ todayISO, initialMonth, initialEvents, orgHolidays = [] }: ArenaCalendarProps) {
   const [month, setMonth] = useState(initialMonth)
   // Cache por mês: voltar para agosto depois de ver setembro não refaz a query.
   const [cache, setCache] = useState<Record<string, ArenaEvent[]>>({
@@ -82,6 +88,10 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
   const events = cache[month]
   const byDate = useMemo(() => groupByDate(events ?? []), [events])
   const grid = useMemo(() => buildMonthGrid(month, todayISO), [month, todayISO])
+  const holidays = useMemo(() => {
+    const cells = grid.flat()
+    return holidaysBetween(cells[0].date, cells[cells.length - 1].date, orgHolidays)
+  }, [grid, orgHolidays])
 
   function go(delta: number) {
     const next = shiftMonth(month, delta)
@@ -138,7 +148,8 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
         {grid.flat().map((cell) => {
           const items = byDate.get(cell.date) ?? []
           const counts = countByKind(items)
-          const has = items.length > 0
+          const holiday = holidays[cell.date]
+          const has = items.length > 0 || Boolean(holiday)
 
           return (
             <button
@@ -147,8 +158,8 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
               disabled={!has}
               onClick={() => setOpenDay(cell.date)}
               // Data por extenso: o leitor de tela soletraria "2026-08-15".
-              aria-label={`${formatDate(cell.date, "d 'de' MMMM")}${
-                has
+              aria-label={`${formatDate(cell.date, "d 'de' MMMM")}${holiday ? `, ${holidayLabel(holiday)}` : ''}${
+                items.length > 0
                   ? `, ${items.length} ${items.length === 1 ? 'compromisso' : 'compromissos'}`
                   : ', nada marcado'
               }`}
@@ -157,9 +168,11 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
                 'flex aspect-square flex-col items-center justify-center rounded-xl border transition-all duration-150',
                 cell.isToday
                   ? 'border-brand-500/60 bg-brand-500/10'
-                  : has
-                    ? 'border-white/[0.07] bg-white/[0.04] hover:-translate-y-0.5 hover:border-brand-500/40'
-                    : 'border-transparent',
+                  : holiday
+                    ? 'border-rose-500/40 bg-rose-500/[0.07] hover:-translate-y-0.5'
+                    : has
+                      ? 'border-white/[0.07] bg-white/[0.04] hover:-translate-y-0.5 hover:border-brand-500/40'
+                      : 'border-transparent',
                 // O dia de outro mês continua clicável (a semana da virada tem
                 // aula de verdade), mas apaga para não competir com o mês atual.
                 !cell.inMonth && 'opacity-40',
@@ -170,7 +183,9 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
                   'text-sm font-bold leading-none',
                   cell.isToday
                     ? 'text-brand-300'
-                    : counts.mine > 0
+                    : holiday
+                      ? 'text-rose-200'
+                      : counts.mine > 0
                       ? 'text-white'
                       : has
                         ? 'text-slate-200'
@@ -203,11 +218,16 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
             {KIND_LABEL[kind]}
           </span>
         ))}
+        <span className="flex items-center gap-1.5 text-[11px] text-rose-300">
+          <span className="h-2.5 w-2.5 rounded border border-rose-500/60 bg-rose-500/20" />
+          Feriado
+        </span>
       </div>
 
       {openDay && (
         <DayModal
           date={openDay}
+          holiday={holidays[openDay]}
           events={dayEvents}
           onClose={() => setOpenDay(null)}
           onOpenAula={openAula}
@@ -235,6 +255,7 @@ export function ArenaCalendar({ todayISO, initialMonth, initialEvents }: ArenaCa
 
 function DayModal({
   date,
+  holiday,
   events,
   onClose,
   onOpenAula,
@@ -242,6 +263,7 @@ function DayModal({
   loadingSession,
 }: {
   date: string
+  holiday?: Holiday
   events: ArenaEvent[]
   onClose: () => void
   onOpenAula: (sessionId: string) => void
@@ -304,6 +326,16 @@ function DayModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {holiday && (
+          <p className="mt-4 flex items-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] px-3 py-2.5 text-sm font-semibold text-rose-100">
+            <CalendarOff className="h-4 w-4 shrink-0 text-rose-300" aria-hidden />
+            {holidayLabel(holiday)}
+          </p>
+        )}
+        {holiday && events.length === 0 && (
+          <p className="mt-3 text-center text-sm text-slate-400">A academia não tem aulas neste dia.</p>
+        )}
 
         <ul className="mt-4 space-y-2">
           {events.map((event) => (

@@ -11,7 +11,7 @@ import { getAdminMonth, type AdminMonth } from './adminMonthQuery'
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
-const EMPTY: AdminMonth = { events: [], generation: {} }
+const EMPTY: AdminMonth = { events: [], generation: {}, holidays: {} }
 
 export async function loadAdminMonth(monthISO: string): Promise<AdminMonth> {
   // O mês vem do cliente: sem validar, um valor torto viraria data inválida no

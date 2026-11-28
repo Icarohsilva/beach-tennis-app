@@ -257,6 +257,12 @@ export function buildClassRules(input: ClassRulesInput): RuleSection[] {
         text: 'Horário alterado aparece marcado como "Alterada"',
         detail: 'Confira pelo app antes de sair de casa — a agenda mostra o horário novo.',
       },
+      {
+        // generateGrid pula feriado (lib/aulas/holidays.ts + org_holidays).
+        text: 'Feriado não tem aula',
+        detail:
+          'O dia aparece marcado na agenda. Se a academia decidir abrir, as aulas daquele dia aparecem normalmente para agendar.',
+      },
     ],
   })
 

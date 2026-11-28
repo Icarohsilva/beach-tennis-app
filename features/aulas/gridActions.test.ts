@@ -24,10 +24,16 @@ vi.mock('./gridNotify', () => ({
   notifyGridGenerated: vi.fn(),
 }))
 
+// Sem feriado por padrão; o teste de feriado troca o retorno.
+vi.mock('./holidayQueries', () => ({
+  getHolidayMap: vi.fn().mockResolvedValue({}),
+}))
+
 import { generateGridDay, generateGridWeek, generateGridClass } from './gridActions'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAdmin } from './authGuards'
 import { generateGrid } from './gridGeneration'
+import { getHolidayMap } from './holidayQueries'
 import { getClassRoster, type Roster } from './enrollmentRoster'
 import { notifyGridGenerated } from './gridNotify'
 
@@ -69,6 +75,7 @@ describe('generateGridDay / generateGridWeek', () => {
       semPlano: 1,
       semCota: 0,
       comPendenciaCheckin: 0,
+      holidaysSkipped: [],
     })
   })
 
@@ -108,6 +115,7 @@ describe('generateGridDay / generateGridWeek', () => {
       semPlano: 0,
       semCota: 0,
       comPendenciaCheckin: 0,
+      holidaysSkipped: [],
     })
     // A falha do roster não pode bloquear o push: sessionsCreated>0 ainda notifica.
     expect(notifyGridGenerated).toHaveBeenCalledTimes(1)
@@ -151,7 +159,7 @@ describe('generateGridClass', () => {
     const [orgId, from, to, opts] = vi.mocked(generateGrid).mock.calls[0]
     expect(orgId).toBe('org-1')
     expect(from).toBe(to) // uma data, não uma semana
-    expect(opts).toEqual({ classId: 'c1' })
+    expect(opts).toEqual({ classId: 'c1', includeHolidays: false })
     expect(result.sessionsCreated).toBe(1)
   })
 
@@ -193,5 +201,29 @@ describe('generateGridClass', () => {
     })
 
     expect((await generateGridClass('c1')).sessionsReopened).toBe(1)
+  })
+})
+
+describe('geração de UMA data num feriado', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(requireAdmin).mockResolvedValue({ userId: 'user-1', orgId: 'org-1' })
+    vi.mocked(getHolidayMap).mockImplementation(async (_c, _o, from) => ({
+      [from]: { date: from, name: 'Natal', national: true },
+    }))
+    vi.mocked(generateGrid).mockResolvedValue({ sessionsCreated: 2, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0 })
+  })
+
+  it('não gera e devolve o feriado para a tela perguntar', async () => {
+    const r = await generateGridDay(3)
+    expect(r.holiday).toMatchObject({ name: 'Natal', national: true })
+    expect(generateGrid).not.toHaveBeenCalled()
+  })
+
+  it('com "gerar mesmo assim" gera incluindo o feriado', async () => {
+    await generateGridDay(3, true)
+    const [, , , opts] = vi.mocked(generateGrid).mock.calls[0]
+    expect(opts).toEqual({ dayOfWeek: 3, includeHolidays: true })
+    expect(getHolidayMap).not.toHaveBeenCalled()
   })
 })

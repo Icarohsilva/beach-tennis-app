@@ -17,6 +17,8 @@ import { chunk, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
 import { buildSessionRows } from './sessionUtils'
 import { reconcileAllActiveEnrollments } from './creditReconciliation'
 import { restoreSessionBookings } from './reopenSessionBookings'
+import { getHolidayMap } from './holidayQueries'
+import type { Holiday } from '@/lib/aulas/holidays'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -27,7 +29,8 @@ const EMPTY = {
   studentsBooked: 0,
   quotaSkipped: 0,
   missedCheckinSkipped: 0,
-} as const
+  holidaysSkipped: [] as Holiday[],
+}
 
 export interface GenerateGridResult {
   /**
@@ -50,6 +53,12 @@ export interface GenerateGridResult {
   quotaSkipped: number
   /** Alunos fixos que ficaram sem vínculo por pendência de check-in em aberto. */
   missedCheckinSkipped: number
+  /**
+   * Feriados da janela que a geração pulou (nem criou nem reabriu aula). Vai
+   * para a resposta do admin: sem isso "gerei a semana e a quinta ficou vazia"
+   * pareceria defeito.
+   */
+  holidaysSkipped?: Holiday[]
   /** Presente quando o upsert de class_sessions falhou — chamador não deve tratar como sucesso. */
   error?: string
 }
@@ -67,7 +76,16 @@ export async function generateGrid(
   orgId: string,
   from: string, // yyyy-MM-dd
   to: string, // yyyy-MM-dd
-  opts: { dayOfWeek?: number; classId?: string } = {},
+  opts: {
+    dayOfWeek?: number
+    classId?: string
+    /**
+     * Gera também nos feriados. É o "gerar mesmo assim" do admin, que apontou
+     * para aquele dia ou aquela turma sabendo que é feriado. Toda geração em
+     * lote (semana, cron, turma nova) deixa desligado.
+     */
+    includeHolidays?: boolean
+  } = {},
   injectedClient?: AdminClient,
 ): Promise<GenerateGridResult> {
   const client = injectedClient ?? createAdminClient()
@@ -84,7 +102,16 @@ export async function generateGrid(
   const classes = (classesRaw ?? []) as { id: string; day_of_week: number }[]
   if (classes.length === 0) return EMPTY
 
-  const rows = classes.flatMap((c) => buildSessionRows(c.id, c.day_of_week, from, to))
+  // Feriado (nacional ou marcado pela academia) fica fora das linhas, e por isso
+  // fora das DUAS metades: não cria a aula e não reabre a que foi cancelada. A
+  // segunda é a que importa no dia a dia: antes, o feriado cancelado à mão
+  // voltava sozinho na geração seguinte.
+  const allRows = classes.flatMap((c) => buildSessionRows(c.id, c.day_of_week, from, to))
+  const holidays = opts.includeHolidays ? {} : await getHolidayMap(client, orgId, from, to)
+  const rows = allRows.filter((r) => !holidays[r.session_date])
+  const holidaysSkipped = Object.values(holidays)
+    .filter((h) => allRows.some((r) => r.session_date === h.date))
+    .sort((a, b) => a.date.localeCompare(b.date))
   let sessionsCreated = 0
   let sessionsReopened = 0
   if (rows.length > 0) {
@@ -100,7 +127,7 @@ export async function generateGrid(
       console.error('[generateGrid] upsert de class_sessions falhou', {
         orgId, from, to, error: upsertErr.message,
       })
-      return { ...EMPTY, error: upsertErr.message }
+      return { ...EMPTY, holidaysSkipped, error: upsertErr.message }
     }
     sessionsCreated = inserted?.length ?? 0
 
@@ -123,6 +150,7 @@ export async function generateGrid(
     studentsBooked: rec.booked,
     quotaSkipped: rec.quotaSkipped,
     missedCheckinSkipped: rec.missedCheckinSkipped,
+    holidaysSkipped,
   }
 }
 
