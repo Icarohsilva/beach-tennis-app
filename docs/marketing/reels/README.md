@@ -6,6 +6,7 @@
 | `01-base-de-conhecimento-arenahub.md` | Tudo o que o ArenaHub faz (220 funcionalidades conferidas no código), preço, jornadas, objeções, regras do que pode e não pode ser prometido e links (internos marcados como "nunca publicar"). |
 | `02-biblia-da-serie.md` | Elenco, cenários, estilo visual, voz, legendas, música, hashtags, fórmulas de descrição e os 7 quadros fixos. |
 | `03-roteiros-30-dias.md` | 90 roteiros prontos, 3 por dia, a partir de 30/11/2026. |
+| `05-prompts-gemini-elenco-e-cenarios.md` | Prompts para o Gemini gerar o elenco (com poses) e os cenários que o modelo de vídeo anima. |
 
 ## Como montar o Projeto no Claude
 
