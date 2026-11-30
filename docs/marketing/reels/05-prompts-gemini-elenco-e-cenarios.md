@@ -66,7 +66,7 @@ Cole exatamente como está (a mesma frase em toda geração é o que mantém o p
 ```
 Ari, a cheerful mascot shaped like a small friendly arena dome: a chubby rounded half-dome body built from thick soft sand off-white (#F3EDE2) geodesic beams, with deep navy blue (#0B1B33) glossy panels between the beams, the lattice pattern matching a geodesic stadium roof; big expressive cartoon eyes and thick sand eyebrows on the front navy panel, wide friendly smile; a warm sand gold (#D9B98C) bow tie; short thin navy arms and legs, white cartoon gloves, white sneakers with sand gold soles; holding a handheld microphone with a sand gold foam cover
 ```
-Para Ari, troque `_celular` por `_microfone`: `presenting to the audience holding the microphone up, other arm open wide, showman smile`.
+Para Ari, troque `_celular` por `_microfone`: `presenting to the audience holding the microphone up, other arm open wide, showman smile`. E tem uma pose a mais, `_piscando`: `winking at the viewer with one eye closed, microphone lowered, a sly satisfied smile, free hand giving a thumbs up` (fecha os episódios).
 
 **Dona Cida** (dona de arena, 52 anos)
 ```
