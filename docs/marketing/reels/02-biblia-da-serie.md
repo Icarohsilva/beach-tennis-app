@@ -2,6 +2,8 @@
 
 > Referência única para roteirizar, gerar, narrar e publicar os Reels animados com IA da série **Teatro ArenaHub**. Vale para quem escreve o roteiro, quem gera imagem e vídeo, quem grava a voz e quem posta.
 >
+> **Identidade nova (versão 2):** a marca passou a ser **azul-marinho (#0B1B33) com areia dourada (#D9B98C)** e a logo é a **cúpula geodésica** com "ArenaHub" ("Hub" em areia dourada). O laranja, o "A" no quadrado e a bolinha amarela são a identidade antiga e não aparecem mais em nenhuma imagem, legenda ou cartela.
+>
 > Versão 1, de 28/11/2026. Elenco, telas e regras conferidos no código do app nessa data.
 >
 > **O que é fonte de quê:** esta bíblia é a fonte de **forma** (elenco, cenário, estilo, voz, legenda, música, quadros). A fonte de **conteúdo** (o que o app faz, com que condição e onde fica) é [01-base-de-conhecimento-arenahub.md](01-base-de-conhecimento-arenahub.md). Se as duas discordarem sobre uma funcionalidade, vale a base de conhecimento.
@@ -36,7 +38,7 @@ Toda vez que a cortina sobe, a rotina de quem vive de aula vira espetáculo: no 
 |---|---|---|
 | Cortina abre | Ari abre a cortina com o gancho do dia | 1 a 3 s |
 | Ato 1: sem sistema | Cena reconhecível de bagunça. Cores frias e lavadas, barulho de notificação, o Caos ou o Caderninho em cena | 8 a 15 s |
-| A virada | Ari estala os dedos, uma onda laranja varre a tela | 0,5 a 1 s |
+| A virada | Ari estala os dedos, uma onda areia dourada varre a tela | 0,5 a 1 s |
 | Ato 2: com ArenaHub | A mesma cena e o mesmo personagem, agora com cores quentes e a tela real do app resolvendo | 10 a 20 s |
 | Aplauso | Ari fecha a cortina com a chamada para ação e a cartela da marca | 3 a 5 s |
 
@@ -79,7 +81,7 @@ O plano de aquisição diz que o feed é apoio e a conversa um a um é o motor. 
 - **Todos são fictícios.** Nenhum nome, rosto, logo ou história de cliente, aluno ou arena real. Nunca usar nomes da lista de prospecção nem de clientes.
 - **Os nomes batem com a base de conhecimento.** Dona Cida, Professor Rafa, Júlia, Bia e Seu Jorge são os personagens das "Ideias de cena" do documento 01. Use os mesmos nomes e visuais aqui definidos.
 - **A arena da Dona Cida é a Arena Maré Alta**, a mesma academia de demonstração usada nas gravações de tela. Assim, o nome que aparece no celular combina com a história. As outras academias (o box do Beto, o estúdio da Lu) não ganham nome próprio: chame de "o box do Beto", "o estúdio da Lu". Nome inventado pode coincidir com academia real.
-- **Ninguém usa o laranja da marca na roupa.** O laranja é do Ari e de tudo que é ArenaHub (a tela, a onda da virada, a luz de contorno do Ato 2). Isso ensina o olho do público: laranja é solução.
+- **Ninguém usa o areia dourada da marca na roupa.** O areia dourada é do Ari e de tudo que é ArenaHub (a tela, a onda da virada, a luz de contorno do Ato 2). Isso ensina o olho do público: areia dourada é solução.
 - **Cada personagem tem um objeto-âncora** que aparece em toda cena (o apito do Rafa, o tablet da Júlia, o chapéu do Seu Jorge). Ajuda a IA a manter o personagem e ajuda o público a reconhecer em meio segundo.
 - **Roupa sem logo e sem texto legível.** Nada de marca esportiva, escudo de time ou estampa com palavra.
 - **Visual travado.** Roupa, cabelo, cores e objeto-âncora não mudam entre episódios. A única variação permitida é a de "Ato 2" descrita em cada ficha.
@@ -111,7 +113,7 @@ cool desaturated color grade, bluish grey shadows, flickering fluorescent light,
 **LUZ DO ATO 2 (com ArenaHub):**
 
 ```
-warm color grade, golden key light, glowing orange rim light (#EA580C) on the character, clean and calm mood, soft bokeh
+warm color grade, golden key light, glowing warm sand gold rim light (#D9B98C) on the character, clean and calm mood, soft bokeh
 ```
 
 **NEGATIVE (cole no campo de prompt negativo, quando houver):**
@@ -120,7 +122,7 @@ warm color grade, golden key light, glowing orange rim light (#EA580C) on the ch
 photorealistic, live action, real person likeness, celebrity, anime, flat 2D, sketch, text, letters, numbers, watermark, signature, brand logos, sports brand logos, phone brand logos, social media logos, extra fingers, deformed hands, distorted face, horror, gore, sexualized, revealing clothing, blurry, low resolution
 ```
 
-Algumas ferramentas ignoram código de cor (#EA580C). Por isso cada prompt traz também o nome da cor em inglês.
+Algumas ferramentas ignoram código de cor (#D9B98C). Por isso cada prompt traz também o nome da cor em inglês.
 
 ### Resumo do elenco
 
@@ -143,25 +145,25 @@ Algumas ferramentas ignoram código de cor (#EA580C). Por isso cada prompt traz 
 
 ### 2.1 Ari, o apresentador
 
-- **Idade aparente:** nenhuma. É o ícone do app que ganhou vida.
+- **Idade aparente:** nenhuma. É a cúpula da logo do ArenaHub que ganhou vida: uma arena em miniatura.
 - **Modalidade:** todas. Mora no palco.
 - **Papel:** abre e fecha a cortina, faz a virada, responde a plateia. É quem diz preço, condição e chamada final, sempre com a informação correta.
 - **Personalidade:** apresentador de auditório de bairro. Caloroso, um pouco dramático, adora uma pausa de suspense. Nunca debocha de quem está sofrendo: ri junto e resolve.
 - **Bordão:** "Abre a cortina!" (na abertura). Na virada ele estala os dedos e diz "Segundo ato!".
 - **Voz:** média, calorosa, com sorriso na voz, ritmo de apresentador. Escolha uma voz e nunca troque.
-- **Visual travado:**
-  - Corpo: um quadrado de cantos bem arredondados, fofinho, um pouco mais alto que largo, laranja vivo **#EA580C** (o laranja do ícone do app), acabamento acetinado.
-  - Rosto na metade de cima do corpo: olhos grandes e expressivos, sobrancelhas brancas grossas, sorriso largo.
-  - Na metade de baixo, o **"A" branco do logo**, em relevo, como um brasão.
-  - Uma **bolinha amarela** (o amarelo do ponto do logo, aproximadamente **#FACC15**; confira no arquivo `public/brand/arenahub-symbol.png`) flutua perto do canto superior direito dele, no mesmo lugar do ponto no logo. É a "luz" dele e, nas cenas de quadra, vira bola de beach tennis.
-  - Braços e pernas finos azul-marinho **#0c1220**, luvas brancas de desenho, tênis brancos com sola laranja, gravata-borboleta azul-marinho.
-  - Objeto-âncora: microfone de mão com espuma laranja.
-- **Nunca:** trocar a cor, tirar o "A", usar outra letra ou outra fonte, dar roupa a ele (só a gravata), colocar o logo escrito "ArenaHub" no corpo dele. O logo escrito entra só na cartela final, por cima do vídeo, a partir dos arquivos de `public/brand`.
+- **Visual travado (identidade nova: azul-marinho e areia dourada):**
+  - Corpo: uma meia-cúpula gordinha e arredondada, feita das vigas geodésicas da logo em **areia clara quase branca #F3EDE2**, com painéis **azul-marinho #0B1B33** brilhantes entre as vigas. O desenho das vigas é o mesmo da cúpula da logo.
+  - Rosto no painel azul da frente: olhos grandes e expressivos, sobrancelhas grossas cor de areia, sorriso largo.
+  - Gravata-borboleta **areia dourada #D9B98C**.
+  - Braços e pernas finos azul-marinho, luvas brancas de desenho, tênis brancos com sola areia dourada.
+  - Objeto-âncora: microfone de mão com espuma areia dourada.
+  - Sem bolinha amarela e sem o "A" laranja: isso era a identidade antiga.
+- **Nunca:** trocar as cores, mudar o desenho das vigas, dar roupa a ele (só a gravata), escrever "ArenaHub" no corpo dele. O logo escrito entra só na cartela final, por cima do vídeo.
 
 **Prompt base:**
 
 ```
-Ari, a cheerful mascot that is a living app icon: a chubby soft rounded-square body, slightly taller than wide, in vivid burnt orange (#EA580C) with a satin finish; big expressive cartoon eyes and thick white eyebrows on the upper half of the body, wide friendly smile; on the lower half a bold white geometric letter A embossed like a badge; a small glowing yellow ball (#FACC15) floating near his upper right corner; thin dark navy (#0c1220) arms and legs, white cartoon gloves, white sneakers with orange soles, a dark navy bow tie; holding a handheld microphone with an orange foam cover; confident showman pose, full body, plain dark navy background
+Ari, a cheerful mascot shaped like a small friendly arena dome: a chubby rounded half-dome body built from thick soft sand off-white (#F3EDE2) geodesic beams, with deep navy blue (#0B1B33) glossy panels between the beams, the lattice pattern matching a geodesic stadium roof; big expressive cartoon eyes and thick sand eyebrows on the front navy panel, wide friendly smile; a warm sand gold (#D9B98C) bow tie; short thin navy arms and legs, white cartoon gloves, white sneakers with sand gold soles; holding a handheld microphone with a sand gold foam cover
 ```
 
 ---
@@ -430,17 +432,17 @@ Use esta tabela para escolher o personagem a partir da funcionalidade (os códig
 
 - Todo cenário é gerado **vazio** (sem personagem) como "placa de fundo". O personagem entra depois, com o prompt dele, ou é composto por cima. Isso deixa o cenário igual entre episódios.
 - Cenário nenhum tem placa, letreiro, logo ou texto legível. O nome da academia, quando precisar aparecer, entra na edição.
-- Cada cenário tem duas luzes: **Ato 1** (fria, lavada, bagunçada) e **Ato 2** (quente, organizada, contorno laranja). Use os blocos de luz da seção 2.
+- Cada cenário tem duas luzes: **Ato 1** (fria, lavada, bagunçada) e **Ato 2** (quente, organizada, contorno areia dourada). Use os blocos de luz da seção 2.
 - Os cenários representam lugares inventados. Não recrie fachada, quadra ou estúdio de academia real.
 
 ### 3.1 Palco do Teatro ArenaHub
 
 - **Uso:** abertura e encerramento de todo episódio, quadro de objeções, anúncios do Ari.
-- **Elementos fixos:** cortina de veludo pesada em laranja profundo **#9a3412** com dobras mais claras em **#EA580C** onde a luz bate; arco do palco azul-marinho **#0c1220** com fio dourado discreto; piso de madeira escura encerada; um canhão de luz quente com névoa leve; silhueta de encostos de poltrona em primeiro plano.
+- **Elementos fixos:** cortina de veludo pesada em areia dourada profundo **#9a3412** com dobras mais claras em **#D9B98C** onde a luz bate; arco do palco azul-marinho **#0c1220** com fio dourado discreto; piso de madeira escura encerada; um canhão de luz quente com névoa leve; silhueta de encostos de poltrona em primeiro plano.
 - **Emblema:** o símbolo do ArenaHub no alto do arco é **colocado na edição** a partir de `public/brand/arenahub-symbol-transparent.png`. Não peça para a IA desenhar o logo: ela distorce.
 
 ```
-Empty intimate theater stage seen from the audience, heavy velvet curtains in deep burnt orange (#9A3412) with brighter orange folds (#EA580C) where the light hits, dark navy proscenium arch (#0c1220) with thin warm gold trim, polished dark wood stage floor, a single warm spotlight cone with light haze, silhouettes of a few audience seat backs in the dark foreground, empty space at center stage for characters, no text, no logos, vertical 9:16
+empty intimate theater stage seen from the audience, heavy velvet curtains in deep navy blue (#0B1B33) with soft sand gold (#D9B98C) highlights on the folds, a proscenium arch shaped like a geodesic dome arch in warm sand gold trim, polished dark wood stage floor, a single warm spotlight cone with light haze, silhouettes of a few audience seat backs in the dark foreground, vertical 9:16
 ```
 
 ### 3.2 Quadra de areia (a Arena Maré Alta)
@@ -491,7 +493,7 @@ Indoor swimming school pool, six lanes with lane ropes, clear turquoise water wi
 ### 3.7 Campinho da escolinha
 
 - **Uso:** escolinha de futebol do Davi; responsável; turmas kids.
-- **Elementos fixos:** campo pequeno de grama sintética, dois gols pequenos com rede branca, cones amarelos e azuis (nunca laranja), alambrado com rede, algumas bolas, banco simples com mochilas e garrafinhas, sol de fim de tarde.
+- **Elementos fixos:** campo pequeno de grama sintética, dois gols pequenos com rede branca, cones amarelos e azuis (nunca areia dourada), alambrado com rede, algumas bolas, banco simples com mochilas e garrafinhas, sol de fim de tarde.
 
 ```
 Small kids football field with green artificial turf, two small goals with white nets, yellow and blue training cones, a chain link fence with netting, a few footballs, a simple bench with small backpacks and water bottles, late afternoon sun, empty field ready for characters, no text, no logos, vertical 9:16
@@ -521,10 +523,10 @@ Acrescente para o Ato 1: `corkboard and counter completely covered with messy pa
 ### 3.10 Camarim (bastidores)
 
 - **Uso:** quadro de bastidores e de novidades.
-- **Elementos fixos:** espelho de camarim com lâmpadas redondas quentes em volta, notebook aberto mostrando uma interface desfocada e abstrata, caneca de café, arara com uma gravata-borboleta pequena (a do Ari), roteiro enrolado com fita laranja.
+- **Elementos fixos:** espelho de camarim com lâmpadas redondas quentes em volta, notebook aberto mostrando uma interface desfocada e abstrata, caneca de café, arara com uma gravata-borboleta pequena (a do Ari), roteiro enrolado com fita areia dourada.
 
 ```
-Cozy backstage theater dressing room, vanity mirror framed with warm round light bulbs, an open laptop on the desk showing a blurred abstract interface, a coffee mug, a small clothes rack with a tiny navy bow tie, a rolled script tied with an orange ribbon, warm and intimate mood, empty room ready for characters, no text, no logos, vertical 9:16
+Cozy backstage theater dressing room, vanity mirror framed with warm round light bulbs, an open laptop on the desk showing a blurred abstract interface, a coffee mug, a small clothes rack with a tiny navy bow tie, a rolled script tied with an sand gold ribbon, warm and intimate mood, empty room ready for characters, no text, no logos, vertical 9:16
 ```
 
 ---
@@ -548,16 +550,16 @@ Cozy backstage theater dressing room, vanity mirror framed with warm round light
 | Fundo | #0c1220 |
 | Card | #151e31 |
 | Borda | #26334d |
-| Laranja de destaque | #f97316 |
-| Laranja do ícone e do Ari | #EA580C |
-| Laranja profundo (fim do gradiente) | #9a3412 |
+| Areia dourada de destaque | #D9B98C |
+| Areia dourada do ícone e do Ari | #D9B98C |
+| Areia dourada profundo (fim do gradiente) | #9a3412 |
 | Texto | #ffffff |
 | Texto secundário | #94a3b8 |
 
-- **Gradiente diagonal** de #f97316 para #9a3412 só em peças de destaque: cortina, botão "Criar conta grátis", cartela final.
+- **Gradiente diagonal** de #D9B98C para #9a3412 só em peças de destaque: cortina, botão "Criar conta grátis", cartela final.
 - **Ato 1:** dessaturado, sombras azuladas, luz fluorescente piscando, cenário bagunçado.
-- **Ato 2:** quente, luz dourada, contorno laranja nos personagens, cenário arrumado.
-- **Laranja é solução.** Só o Ari, a tela do app, a onda da virada e o contorno do Ato 2 são laranja. O Caos e o Caderninho nunca.
+- **Ato 2:** quente, luz dourada, contorno areia dourada nos personagens, cenário arrumado.
+- **Areia dourada é solução.** Só o Ari, a tela do app, a onda da virada e o contorno do Ato 2 são areia dourada. O Caos e o Caderninho nunca.
 - **Tipografia na tela:** Sora (Bold e ExtraBold) para legenda e título; Inter para texto pequeno (rodapé, observação).
 
 ### 4.3 Câmera e animação
@@ -575,12 +577,12 @@ A regra mais importante desta seção: **a IA nunca desenha a tela do app.** Ela
 
 1. **Gravação real aplicada no celular do personagem.** Grave a tela do app na academia de demonstração **Arena Maré Alta**, com os alunos fictícios dela (Marina Souza, Rafael Teixeira, Diego Nogueira, Patrícia Reis e os demais), logado como aluno de demonstração para as telas do aluno. Na edição, aplique a gravação no celular que o personagem segura (troca de tela). É a forma mais fiel.
 2. **Tela real em destaque.** A câmera "mergulha" no celular e a gravação real ocupa de 60% a 70% do quadro, com moldura de celular genérica, por 2 a 4 segundos. Depois volta para a cena.
-3. **Tela estilizada.** Quando precisar de um visual mais desenhado, redesenhe a tela real de forma simplificada: os mesmos blocos, na mesma ordem, com **as mesmas palavras** que estão no app. Pode flutuar como um painel de luz laranja ao lado do personagem. Nunca acrescente botão, número ou função.
+3. **Tela estilizada.** Quando precisar de um visual mais desenhado, redesenhe a tela real de forma simplificada: os mesmos blocos, na mesma ordem, com **as mesmas palavras** que estão no app. Pode flutuar como um painel de luz areia dourada ao lado do personagem. Nunca acrescente botão, número ou função.
 
 **Regras da tela:**
 
 - Moldura de celular genérica: preta, cantos arredondados, sem marca e sem formato de câmera de um fabricante específico.
-- O app é tema escuro com laranja. O app do aluno usa a cor da marca de cada academia; na Arena Maré Alta é laranja.
+- O app é tema escuro com areia dourada. O app do aluno usa a cor da marca de cada academia; na Arena Maré Alta é areia dourada.
 - Nunca mostrar dado real de aluno: nome, telefone, situação financeira. Só a academia de demonstração.
 - Nome de botão citado na narração ou na legenda tem de ser o nome que está na tela. Na dúvida, abra o app e confira.
 - Use o nome do menu, nunca o endereço da página. Os caminhos abaixo servem para a equipe achar a tela.
@@ -589,7 +591,7 @@ A regra mais importante desta seção: **a IA nunca desenha a tela do app.** Ela
 
 | Tela | Onde achar (para a equipe) | O que aparece de verdade | Serve para |
 |---|---|---|---|
-| Início do aluno | `/home` | Menu de baixo com Explorar, Arena, o botão redondo laranja da Home no meio, Liga e Perfil; próximas aulas; cartão com as regras da academia | Rotina do aluno, regras escritas |
+| Início do aluno | `/home` | Menu de baixo com Explorar, Arena, o botão redondo areia dourada da Home no meio, Liga e Perfil; próximas aulas; cartão com as regras da academia | Rotina do aluno, regras escritas |
 | Agendar | `/agendar` | Aulas do dia e da semana, entrar na aula, sair, entrar na fila de espera | Reserva, cancelamento, fila |
 | Aviso da fila | notificação no celular | Título "Você entrou na aula" | Fila de espera |
 | Perfil | `/perfil` | Assinar a agenda no Google Agenda; pedir férias | Agenda externa, férias |
@@ -613,18 +615,18 @@ Sobre o botão WhatsApp da cobrança: ele existe, mas o envio sozinho depende de
 
 | Transição | Quando usar | Como é |
 |---|---|---|
-| **Cortina** (assinatura) | Abertura e encerramento de todo episódio | Cortina laranja abre de baixo para cima no começo e fecha no fim. 0,6 a 1 s, som de "vush" e palmas curtas |
-| **Estalo laranja** (a virada) | Passagem do Ato 1 para o Ato 2 | Ari estala os dedos, uma onda laranja circular sai da mão dele e varre a tela; por onde passa, o cinza vira cor. 0,5 s, som de estalo e um "ding" |
+| **Cortina** (assinatura) | Abertura e encerramento de todo episódio | Cortina areia dourada abre de baixo para cima no começo e fecha no fim. 0,6 a 1 s, som de "vush" e palmas curtas |
+| **Estalo areia dourada** (a virada) | Passagem do Ato 1 para o Ato 2 | Ari estala os dedos, uma onda areia dourada circular sai da mão dele e varre a tela; por onde passa, o cinza vira cor. 0,5 s, som de estalo e um "ding" |
 | **Enxame do Caos** | Entrada do vilão, só no Ato 1 | Balões de conversa cobrem a tela tremendo e se abrem como cortina, revelando a cena |
 | **Mergulho na tela** | Mostrar o app | A câmera aproxima do celular até a gravação real ocupar o quadro; sai pelo mesmo movimento invertido |
 | **Holofote** | Troca de personagem que fala | Tudo escurece e um canhão de luz acende só em quem fala |
 | **Corte seco na batida** | Humor e tendência | Corte exato no tempo da música, sem efeito |
 
-Regras: no máximo quatro transições por vídeo além da cortina; nada de transição pronta de aplicativo de edição cheia de brilho e rotação; a onda laranja é exclusiva da virada (não use em outro momento, para não gastar o efeito).
+Regras: no máximo quatro transições por vídeo além da cortina; nada de transição pronta de aplicativo de edição cheia de brilho e rotação; a onda areia dourada é exclusiva da virada (não use em outro momento, para não gastar o efeito).
 
 ### 4.6 Logo e cartela final
 
-- Cartela de 2 a 3 segundos sobre fundo #0c1220: símbolo do ArenaHub, o nome com "Arena" em branco e "Hub" em laranja, o botão **"Criar conta grátis"** no gradiente laranja e o endereço **arenahub.website**.
+- Cartela de 2 a 3 segundos sobre fundo #0c1220: símbolo do ArenaHub, o nome com "Arena" em branco e "Hub" em areia dourada, o botão **"Criar conta grátis"** no gradiente areia dourada e o endereço **arenahub.website**.
 - Linha de apoio opcional, em Inter: "R$ 49,90 por mês, alunos ilimitados. Primeiro mês grátis, sem cartão."
 - O logo vem sempre dos arquivos de `public/brand` (símbolo e logo), nunca gerado por IA.
 
@@ -735,7 +737,7 @@ O gancho são os primeiros 2 a 3 segundos: fala curta + imagem forte. Teste dois
 - **3 a 6 palavras por bloco**, no máximo 2 linhas. Um bloco por respiração da fala.
 - Cada bloco fica na tela o tempo da fala dele (em geral de 1,2 a 2,4 segundos).
 - Fonte **Sora ExtraBold** (ou Bold), branca **#ffffff**, com contorno ou sombra escura para ler sobre qualquer fundo. Em fundo claro, use uma tarja #151e31 com 85% de opacidade atrás do texto.
-- **Uma palavra-chave por bloco em laranja #f97316**: a palavra que carrega a ideia ("sozinho", "crédito", "fila", "R$ 49,90", "grátis").
+- **Uma palavra-chave por bloco em areia dourada #D9B98C**: a palavra que carrega a ideia ("sozinho", "crédito", "fila", "R$ 49,90", "grátis").
 - Posição: centro um pouco abaixo do meio, dentro da área segura (seção 4.1). Nunca em cima do rosto nem da tela do celular.
 - Caixa normal (só a primeira letra maiúscula). Caixa alta só numa palavra de impacto, e não em todo bloco.
 - Números em algarismo ("1 hora", "5 horas", "R$ 49,90"). Preço sempre com centavos.
@@ -748,7 +750,7 @@ O gancho são os primeiros 2 a 3 segundos: fala curta + imagem forte. Teste dois
 
 Narração: "Abriu vaga, o primeiro da fila entra na aula sozinho e recebe o aviso."
 
-| Bloco | Texto (a palavra em negrito sai em laranja) |
+| Bloco | Texto (a palavra em negrito sai em areia dourada) |
 |---|---|
 | 1 | Abriu **vaga** |
 | 2 | o primeiro da **fila** |
@@ -978,7 +980,7 @@ Quem é dono de arena costuma dar aula cedo e à noite, e pega o celular depois 
 - **Estrutura de cenas:**
   1. 0 a 3 s: cortina e gancho de dor ("Esse é o som de uma arena sem sistema.").
   2. 3 a 17 s (Ato 1): a cena de bagunça, com o Caos ou o Caderninho. Cores frias. Duas ou três falas curtas.
-  3. 17 a 18 s: estalo do Ari, onda laranja.
+  3. 17 a 18 s: estalo do Ari, onda areia dourada.
   4. 18 a 36 s (Ato 2): a mesma cena com o app, tela real em destaque, condição da funcionalidade na legenda.
   5. 36 a 42 s: moral em uma frase do Ari ("A regra é sua. O app só não deixa ninguém discutir.") e chamada, cortina fecha.
 - **Personagens típicos:** um dono ou professor + um aluno + um vilão.
@@ -1117,7 +1119,7 @@ Quem é dono de arena costuma dar aula cedo e à noite, e pega o celular depois 
 - [ ] Nenhum logo de terceiro desenhado; marcas citadas só da lista permitida e só com funcionalidade real.
 - [ ] Personagens com o visual travado da ficha (cor da roupa, objeto-âncora).
 - [ ] Narração dentro da contagem de palavras; pronúncia de ArenaHub e Wellhub certa.
-- [ ] Legenda em blocos de 3 a 6 palavras, uma palavra laranja por bloco, dentro da área segura.
+- [ ] Legenda em blocos de 3 a 6 palavras, uma palavra areia dourada por bloco, dentro da área segura.
 - [ ] Nenhum travessão em narração, legenda, capa e descrição. Nenhum jargão técnico.
 - [ ] Música com licença guardada ou escolhida na biblioteca do Instagram.
 - [ ] Cartela final com "Criar conta grátis" e arenahub.website; logo dos arquivos oficiais.

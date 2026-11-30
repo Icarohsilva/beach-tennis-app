@@ -2,6 +2,9 @@
 
 Imagens que o Gemini gera **uma vez** e o modelo de vídeo (pasta `video/`) reaproveita em todos os episódios: o Claude monta o teatro animando essas imagens (entradas, troca de pose, balões, legendas, tela do app).
 
+> **Identidade nova (versão 2):** a marca passou a ser **azul-marinho (#0B1B33) com areia dourada (#D9B98C)** e a logo é a **cúpula geodésica** com "ArenaHub" ("Hub" em areia dourada). O laranja, o "A" no quadrado e a bolinha amarela são a identidade antiga e não aparecem mais em nenhuma imagem, legenda ou cartela.
+
+
 ## Como gerar (leia antes)
 
 1. **Comece pela ficha de cada personagem** (prompt "Ficha" abaixo). Gere até ficar do jeito que você quer e guarde essa imagem.
@@ -60,7 +63,7 @@ Cole exatamente como está (a mesma frase em toda geração é o que mantém o p
 
 **Ari, o apresentador (mascote)**
 ```
-Ari, a cheerful mascot that is a living app icon: a chubby soft rounded-square body, slightly taller than wide, in vivid burnt orange (#EA580C) with a satin finish; big expressive cartoon eyes and thick white eyebrows on the upper half of the body, wide friendly smile; on the lower half a bold white geometric letter A embossed like a badge; a small glowing yellow ball (#FACC15) floating near his upper right corner; thin dark navy (#0c1220) arms and legs, white cartoon gloves, white sneakers with orange soles, a dark navy bow tie; holding a handheld microphone with an orange foam cover
+Ari, a cheerful mascot shaped like a small friendly arena dome: a chubby rounded half-dome body built from thick soft sand off-white (#F3EDE2) geodesic beams, with deep navy blue (#0B1B33) glossy panels between the beams, the lattice pattern matching a geodesic stadium roof; big expressive cartoon eyes and thick sand eyebrows on the front navy panel, wide friendly smile; a warm sand gold (#D9B98C) bow tie; short thin navy arms and legs, white cartoon gloves, white sneakers with sand gold soles; holding a handheld microphone with a sand gold foam cover
 ```
 Para Ari, troque `_celular` por `_microfone`: `presenting to the audience holding the microphone up, other arm open wide, showman smile`.
 
@@ -137,7 +140,7 @@ Para cada um: `[STYLE] [CENÁRIO], vertical 9:16 composition, empty space in the
 
 | Arquivo | CENÁRIO |
 |---|---|
-| `cenario_palco` | `empty intimate theater stage seen from the audience, heavy velvet curtains in deep burnt orange (#9A3412) with brighter orange folds (#EA580C), dark navy proscenium arch (#0c1220) with thin warm gold trim, polished dark wood stage floor, a single warm spotlight cone with light haze, silhouettes of a few audience seat backs in the dark foreground` |
+| `cenario_palco` | `empty intimate theater stage seen from the audience, heavy velvet curtains in deep navy blue (#0B1B33) with soft sand gold (#D9B98C) highlights on the folds, a proscenium arch shaped like a geodesic dome arch in warm sand gold trim, polished dark wood stage floor, a single warm spotlight cone with light haze, silhouettes of a few audience seat backs in the dark foreground` |
 | `cenario_palco-cortina-fechada` | o mesmo palco com `the curtains fully closed` |
 | `cenario_quadra-areia` | `outdoor beach tennis arena at golden hour in a Brazilian city, two sand courts with white boundary tapes and tensioned nets, tall poles with floodlights, a simple covered bench area with a small fridge and green coconuts, palm trees and city buildings softly blurred in the background, footprints in the sand, a few yellow balls` |
 | `cenario_padel` | `indoor padel court with tempered glass back walls and black metal mesh side fences, blue artificial turf with white lines, a net at center, bright even LED lighting` |
@@ -148,4 +151,4 @@ Para cada um: `[STYLE] [CENÁRIO], vertical 9:16 composition, empty space in the
 | `cenario_tatame` | `martial arts academy room, blue and grey interlocking tatami mats, padded walls, heavy punching bags, a rack with folded gis and belts, warm overhead lights` |
 | `cenario_recepcao` | `small sports academy reception area, a wooden counter with a tablet stand and a service bell, a corkboard on the wall, a round wall clock, a water cooler, potted plants, a glass door looking onto a sports court` |
 
-**Versão "Ato 1" (sem sistema) de qualquer cenário:** acrescente `cool desaturated color grade, bluish grey shadows, flickering fluorescent light, cluttered chaotic mood, papers scattered`. **Versão "Ato 2" (com ArenaHub):** acrescente `warm color grade, golden key light, soft glowing orange accents (#EA580C), clean and calm mood`. Para o palco e a quadra de areia vale gerar as duas versões.
+**Versão "Ato 1" (sem sistema) de qualquer cenário:** acrescente `cool desaturated color grade, bluish grey shadows, flickering fluorescent light, cluttered chaotic mood, papers scattered`. **Versão "Ato 2" (com ArenaHub):** acrescente `warm color grade, golden key light, soft glowing warm sand gold accents (#D9B98C), clean and calm mood`. Para o palco e a quadra de areia vale gerar as duas versões.
