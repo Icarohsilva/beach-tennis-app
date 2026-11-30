@@ -238,12 +238,12 @@ Julia, a Brazilian woman aged 24, dark skin, voluminous natural afro puff hairst
 - **Bordão:** "Tô dentro!"
 - **Voz:** confiante, direta.
 - **Visual travado:** pele morena clara; cabelo castanho escuro numa trança lateral única; viseira branca; top esportivo **verde-menta (#34D399)**, sem logo; saia esportiva plissada branca; manguito de compressão preto no braço esquerdo; tênis branco.
-- **Objeto-âncora:** raquete de beach tennis presa nas costas e uma medalha dourada lisa (sem escrita) numa fita no pescoço.
+- **Objeto-âncora:** raqueteira (mochila de raquete) azul-marinho e verde-menta nas costas e uma medalha dourada lisa (sem escrita) numa fita no pescoço.
 
 **Prompt base:**
 
 ```
-Bia, a Brazilian woman aged 29, athletic build, light tan skin, long dark brown hair in a single side braid, white sports visor, mint green (#34D399) sports top with no logos, white pleated sports skirt, black compression sleeve on her left arm, white sneakers, a plain gold medal with no engraving on a ribbon around her neck, a solid beach tennis paddle racket strapped to her back, confident competitive smirk, full body, neutral standing pose, plain dark navy background
+Bia, a Brazilian woman aged 29, athletic build, light tan skin, long dark brown hair in a single side braid, white sports visor, mint green (#34D399) sports top with no logos, white pleated sports skirt, black compression sleeve on her left arm, white sneakers, a plain gold medal with no engraving on a ribbon around her neck, a navy blue and mint green padded beach tennis racket backpack worn on her back with both shoulder straps, confident competitive smirk, full body, neutral standing pose, plain dark navy background
 ```
 
 ---

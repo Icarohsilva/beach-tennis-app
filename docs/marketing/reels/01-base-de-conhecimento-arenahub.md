@@ -211,7 +211,7 @@ Turmas, grade semanal, agenda do aluno, entrar e sair da aula, créditos, cota, 
 - **Ganho com o ArenaHub:** abriu o app, viu a próxima aula, quanto falta para ela, a semana toda da arena e o mês inteiro. Tocar numa aula abre a ficha com entrar, sair e fila (A8).
 - **Onde fica no app:** tela inicial do aluno (/home): blocos "Agenda da academia", "Calendário da arena" e o card "Sua próxima aula".
 - **Atenção:** só aparecem aulas que a academia já gerou. A faixa mostra 7 dias a partir de hoje.
-- **Ideia de cena:** Bia, de raquete nas costas, abre o celular e um relógio salta da tela: "Sua próxima aula: hoje, 19h, faltam 2h10". Atrás dela, uma faixa colorida de dias passa como trem, com bolinhas de aula, troféu de torneio e sol de day use.
+- **Ideia de cena:** Bia, de raqueteira nas costas, abre o celular e um relógio salta da tela: "Sua próxima aula: hoje, 19h, faltam 2h10". Atrás dela, uma faixa colorida de dias passa como trem, com bolinhas de aula, troféu de torneio e sol de day use.
 
 #### A8. Ficha da aula: quem vai, vagas e o botão certo
 
