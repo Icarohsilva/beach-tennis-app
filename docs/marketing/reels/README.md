@@ -1,0 +1,19 @@
+# Teatro ArenaHub: material do projeto de Reels animados
+
+| Arquivo | O que é |
+|---|---|
+| `00-prompt-do-projeto.md` | Instruções para colar no Projeto do Claude que gera os vídeos. |
+| `01-base-de-conhecimento-arenahub.md` | Tudo o que o ArenaHub faz (220 funcionalidades conferidas no código), preço, jornadas, objeções, regras do que pode e não pode ser prometido e links (internos marcados como "nunca publicar"). |
+| `02-biblia-da-serie.md` | Elenco, cenários, estilo visual, voz, legendas, música, hashtags, fórmulas de descrição e os 7 quadros fixos. |
+| `03-roteiros-30-dias.md` | 90 roteiros prontos, 3 por dia, a partir de 30/11/2026. |
+
+## Como montar o Projeto no Claude
+
+1. Crie um projeto novo (ex.: "Teatro ArenaHub").
+2. Em **Instruções**, cole o conteúdo do `00-prompt-do-projeto.md` (a partir da linha horizontal).
+3. Em **Conhecimento**, anexe os arquivos `01`, `02` e `03`.
+4. Peça: "Me dá os 3 vídeos de hoje".
+
+## Manter atualizado
+
+Quando sair funcionalidade nova, peça ao projeto um vídeo "Novidade" e acrescente na base o trecho que ele sugerir (seção 3 e "Histórico de evoluções"). Depois reanexe o `01` atualizado no projeto.
