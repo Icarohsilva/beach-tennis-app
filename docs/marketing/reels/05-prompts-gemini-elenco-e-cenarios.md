@@ -54,6 +54,7 @@ Comece cada prompt com: `Use the attached image as the character reference, keep
 | `_comemorando` | `celebrating with relief and joy, one fist raised, big smile, eyes closed happily` |
 | `_apontando` | `pointing to the side with one arm fully extended, looking at the viewer with a knowing smile` |
 | `_celular` | `holding a smartphone toward the viewer with the screen facing out, screen plain blank white, proud smile` |
+| `_olhando-celular` | `looking down at a smartphone held in both hands, thumbs on the screen as if typing, screen facing herself and not visible to the viewer, amused half smile` |
 
 O `_celular` tem tela branca de propósito: eu coloco a tela de verdade do ArenaHub por cima, no vídeo.
 
