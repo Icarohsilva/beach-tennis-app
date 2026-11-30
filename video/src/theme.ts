@@ -4,11 +4,13 @@ import '@fontsource/sora/600.css'
 import '@fontsource/sora/800.css'
 
 export const C = {
-  bg: '#0c1220',
-  card: '#151e31',
-  border: '#26334d',
-  orange: '#EA580C',
-  orangeLight: '#f97316',
+  bg: '#0b1b33',
+  card: '#13284a',
+  border: '#24426b',
+  sand: '#D9B98C', // areia dourada: o "Hub" da logo, destaque de texto
+  sandDeep: '#A8834F', // dourado fundo: fim dos gradientes
+  sandLight: '#F3EDE2', // areia clara: a cúpula e o "Arena"
+  navy: '#0B1B33', // texto sobre fundo de areia (branco ali não se lê)
   yellow: '#FACC15',
   white: '#ffffff',
   muted: '#94a3b8',

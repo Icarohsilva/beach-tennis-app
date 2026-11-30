@@ -23,9 +23,14 @@ const symbolPx = {
 }
 
 const SYMBOL = '/brand/arenahub-symbol-transparent.png'
+// A cúpula é larga (512x214): a caixa segue a proporção, senão o object-contain a
+// encolheria a um terço da altura da wordmark.
+const SYMBOL_RATIO = 512 / 214
 
 export function Logo({ size = 'md', variant = 'full', logoUrl, orgName }: Props) {
   const px = symbolPx[size]
+  const symbolW = Math.round(px * 1.6)
+  const symbolH = Math.round(symbolW / SYMBOL_RATIO)
 
   // Override por academia: renderiza a logo enviada, sem a wordmark ArenaHub.
   if (logoUrl) {
@@ -44,16 +49,16 @@ export function Logo({ size = 'md', variant = 'full', logoUrl, orgName }: Props)
 
   if (variant === 'icon') {
     return (
-      <Image src={SYMBOL} alt="ArenaHub" width={px} height={px} priority className="object-contain" />
+      <Image src={SYMBOL} alt="ArenaHub" width={symbolW} height={symbolH} priority className="object-contain" />
     )
   }
 
   return (
     <span className={`inline-flex items-center gap-2 font-extrabold tracking-tight ${textSizes[size]}`}>
-      <Image src={SYMBOL} alt="" aria-hidden width={px} height={px} priority className="object-contain" />
+      <Image src={SYMBOL} alt="" aria-hidden width={symbolW} height={symbolH} priority className="object-contain" />
       <span aria-label="ArenaHub">
         <span className="text-white">Arena</span>
-        <span className="text-brand-500">Hub</span>
+        <span className="text-brand-400">Hub</span>
       </span>
     </span>
   )

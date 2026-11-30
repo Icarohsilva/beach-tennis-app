@@ -76,7 +76,7 @@ export function QuadraViva({ className }: { className?: string }) {
     const desenhar = (tempo: number) => {
       const t = paradinho ? 0 : (tempo - inicio) / 1000
       ctx.clearRect(0, 0, w, h)
-      ctx.strokeStyle = '#f97316'
+      ctx.strokeStyle = '#d9b98c'
       ctx.lineCap = 'round'
 
       // O brilho varre a quadra do fundo para a frente, como uma passada de luz.
@@ -134,7 +134,7 @@ export function QuadraViva({ className }: { className?: string }) {
           const f0 = c / cols + 0.012
           const f1 = (c + 1) / cols - 0.012
           ctx.globalAlpha = brilho * 0.1
-          ctx.fillStyle = '#f97316'
+          ctx.fillStyle = '#d9b98c'
           ctx.beginPath()
           ctx.moveTo(a.e + (a.dir - a.e) * f0, a.y)
           ctx.lineTo(a.e + (a.dir - a.e) * f1, a.y)

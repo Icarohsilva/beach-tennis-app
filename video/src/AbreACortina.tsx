@@ -4,6 +4,8 @@
 import type { ReactNode } from 'react'
 import {
   AbsoluteFill,
+  Img,
+  staticFile,
   Easing,
   interpolate,
   Sequence,
@@ -60,21 +62,18 @@ const Glow = () => {
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at 50% ${y}%, rgba(234,88,12,0.28), transparent 55%)`,
+        background: `radial-gradient(circle at 50% ${y}%, rgba(217, 185, 140,0.28), transparent 55%)`,
       }}
     />
   )
 }
 
-/** O "A" do logo, que é o mascote/apresentador. */
+/** A cúpula da logo (o Ari, nos vídeos de teatro, é ela com vida). */
 const Mascot = ({ size = 220 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 100 100">
-    <rect width="100" height="100" rx="26" fill={C.orange} />
-    <path fill="#fff" d="M30 78 L45 26 L55 26 L70 78 L59 78 L56 68 L44 68 L41 78 Z M47 58 L53 58 L50 46 Z" />
-  </svg>
+  <Img src={staticFile('cupula.png')} style={{ width: size * 1.6, height: 'auto' }} />
 )
 
-/** Legenda grande, com a palavra-chave em laranja. */
+/** Legenda grande, com a palavra-chave em areia dourada. */
 const Caption = ({ children, delay = 0 }: { children: ReactNode; delay?: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -99,7 +98,7 @@ const Caption = ({ children, delay = 0 }: { children: ReactNode; delay?: number 
     </div>
   )
 }
-const Hl = ({ children }: { children: ReactNode }) => <span style={{ color: C.orangeLight }}>{children}</span>
+const Hl = ({ children }: { children: ReactNode }) => <span style={{ color: C.sand }}>{children}</span>
 
 /** 0-3 s: a cortina abre e o apresentador faz a pergunta. */
 const Hook = () => {
@@ -115,7 +114,7 @@ const Hook = () => {
         bottom: 0,
         width: '52%',
         [side]: 0,
-        background: 'repeating-linear-gradient(90deg, #9a3412 0 60px, #c2410c 60px 120px)',
+        background: 'repeating-linear-gradient(90deg, #0b1b33 0 60px, #16305a 60px 120px)',
         boxShadow: 'inset 0 0 120px rgba(0,0,0,0.55)',
         transform: `translateX(${(side === 'left' ? -1 : 1) * open * 100}%)`,
       }}
@@ -250,12 +249,12 @@ const AgendaScene = () => {
                   textAlign: 'center',
                   fontSize: 26,
                   fontWeight: 800,
-                  background: i === 1 ? `linear-gradient(${C.orangeLight}, #c2410c)` : C.card,
-                  color: i === 1 ? '#fff' : C.muted,
+                  background: i === 1 ? `linear-gradient(${C.sand}, ${C.sandDeep})` : C.card,
+                  color: i === 1 ? C.navy : C.muted,
                 }}
               >
                 {d.toUpperCase()}
-                <div style={{ fontSize: 36, color: '#fff', marginTop: 4 }}>{8 + i}</div>
+                <div style={{ fontSize: 36, color: i === 1 ? C.navy : '#fff', marginTop: 4 }}>{8 + i}</div>
               </div>
             ))}
           </div>
@@ -270,7 +269,7 @@ const AgendaScene = () => {
                   key={c.name}
                   style={{
                     background: C.card,
-                    border: `3px solid ${mine ? C.orangeLight : C.border}`,
+                    border: `3px solid ${mine ? C.sand : C.border}`,
                     borderRadius: 32,
                     padding: '28px 30px',
                     transform: `translateX(${(1 - s) * 300}px)`,
@@ -301,7 +300,7 @@ const AgendaScene = () => {
                     </div>
                   )}
                   {mine && (
-                    <div style={{ marginTop: 18, fontSize: 30, color: C.orangeLight, fontWeight: 800 }}>
+                    <div style={{ marginTop: 18, fontSize: 30, color: C.sand, fontWeight: 800 }}>
                       ✓ Você está na aula
                     </div>
                   )}
@@ -358,7 +357,8 @@ const Benefits = () => {
                 width: 96,
                 height: 96,
                 borderRadius: 28,
-                background: C.orange,
+                background: C.sand,
+                color: C.navy,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -386,7 +386,7 @@ const Closing = () => {
         <Mascot size={260} />
       </div>
       <div style={{ fontSize: 110, fontWeight: 800, opacity: s }}>
-        Arena<span style={{ color: C.orangeLight }}>Hub</span>
+        Arena<span style={{ color: C.sand }}>Hub</span>
       </div>
       <div style={{ fontSize: 50, fontWeight: 600, opacity: pop(frame, fps, 12) }}>1º mês grátis, sem cartão</div>
       <div
@@ -394,7 +394,8 @@ const Closing = () => {
           marginTop: 20,
           padding: '26px 60px',
           borderRadius: 999,
-          background: `linear-gradient(90deg, ${C.orangeLight}, #c2410c)`,
+          background: `linear-gradient(90deg, ${C.sand}, ${C.sandDeep})`,
+          color: C.navy,
           fontSize: 54,
           fontWeight: 800,
           opacity: pop(frame, fps, 22),

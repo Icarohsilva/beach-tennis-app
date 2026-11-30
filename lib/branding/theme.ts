@@ -10,6 +10,8 @@ type Scale = readonly [string, string, string, string, string, string, string, s
 
 // chave = hex do tom 500 (a cor da allowlist). Índice 5 sempre === a chave.
 const SCALES: Record<string, Scale> = {
+  // areia: o 400 é a areia da logo; o 500 é mais fundo para aguentar texto branco
+  '#a8834f': ['#faf6ef', '#f3eadb', '#eadbc2', '#e2cda8', '#d9b98c', '#a8834f', '#8e6c3d', '#74572f', '#5a4325', '#3f2f1a'],
   '#f97316': ['#fff7ed', '#ffedd5', '#fed7aa', '#fdba74', '#fb923c', '#f97316', '#ea580c', '#c2410c', '#9a3412', '#7c2d12'],
   '#7c3aed': ['#ede9fe', '#ddd6fe', '#c4b5fd', '#a78bfa', '#8b5cf6', '#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#2e1065'],
   '#2563eb': ['#dbeafe', '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af', '#1e3a8a', '#172554'],

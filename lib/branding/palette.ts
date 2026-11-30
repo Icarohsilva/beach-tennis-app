@@ -4,7 +4,8 @@
 // Todas têm contraste garantido no tema escuro e com texto branco.
 
 export const ALLOWED_BRAND_COLORS = [
-  '#f97316', // laranja (default ArenaHub)
+  '#a8834f', // areia dourada (default ArenaHub)
+  '#f97316', // laranja (o default antigo: academia que o escolheu continua com ele)
   '#7c3aed', // violeta
   '#2563eb', // azul
   '#059669', // esmeralda
@@ -16,7 +17,7 @@ export const ALLOWED_BRAND_COLORS = [
 
 export type BrandColor = (typeof ALLOWED_BRAND_COLORS)[number]
 
-export const DEFAULT_BRAND_COLOR: BrandColor = '#f97316'
+export const DEFAULT_BRAND_COLOR: BrandColor = '#a8834f'
 
 const ALLOWED_SET = new Set<string>(ALLOWED_BRAND_COLORS)
 

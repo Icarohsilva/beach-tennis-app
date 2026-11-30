@@ -3,23 +3,25 @@
 @tailwind utilities;
 
 :root {
-  /* Defaults da marca ArenaHub (laranja). Academias sobrescrevem via accentVars()
-     injetado no wrapper de cada layout. Triplas RGB para casar com
-     rgb(var(--brand-N) / <alpha-value>) no tailwind.config.ts. */
-  --brand-50: 255 247 237;
-  --brand-100: 255 237 213;
-  --brand-200: 254 215 170;
-  --brand-300: 253 186 116;
-  --brand-400: 251 146 60;
-  --brand-500: 249 115 22;
-  --brand-600: 234 88 12;
-  --brand-700: 194 65 12;
-  --brand-800: 154 52 18;
-  --brand-900: 124 45 18;
+  /* Defaults da marca ArenaHub (areia dourada sobre azul-marinho). Academias
+     sobrescrevem via accentVars() injetado no wrapper de cada layout. Triplas RGB
+     para casar com rgb(var(--brand-N) / <alpha-value>) no tailwind.config.ts.
+     O 400 é a areia da logo (#D9B98C); 500 a 700 são dourados mais fundos porque
+     há botão e chip com texto BRANCO em bg-brand-500/600/700. */
+  --brand-50: 250 246 239;
+  --brand-100: 243 234 219;
+  --brand-200: 234 219 194;
+  --brand-300: 226 205 168;
+  --brand-400: 217 185 140;
+  --brand-500: 168 131 79;
+  --brand-600: 142 108 61;
+  --brand-700: 116 87 47;
+  --brand-800: 90 67 37;
+  --brand-900: 63 47 26;
 }
 
 html {
-  background-color: #0c1220;
+  background-color: #0b1b33;
   /* Rede de segurança, não substituto: um único elemento que estoura fazia a página
      inteira rolar de lado no celular, sintoma que aparecia como "texto deformado".
      `clip` e não `hidden` de propósito — `hidden` cria contexto de rolagem e quebra

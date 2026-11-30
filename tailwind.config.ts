@@ -49,9 +49,9 @@ const config: Config = {
           900: 'rgb(var(--brand-900) / <alpha-value>)',
         },
         surface: {
-          DEFAULT: '#0c1220',
-          card:    '#151e31',
-          border:  '#26334d',
+          DEFAULT: '#0b1b33',
+          card:    '#13284a',
+          border:  '#24426b',
         },
       },
     },

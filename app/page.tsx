@@ -24,8 +24,8 @@ export default function LandingPage() {
             <Image
               src="/brand/arenahub-symbol-transparent.png"
               alt=""
-              width={30}
-              height={30}
+              width={44}
+              height={18}
               priority
               className={s.logoBadge}
             />
@@ -437,8 +437,8 @@ export default function LandingPage() {
               <Image
                 src="/brand/arenahub-symbol-transparent.png"
                 alt=""
-                width={26}
-                height={26}
+                width={38}
+                height={16}
                 className={s.logoBadge}
               />
               Arena<span className={s.dot}>Hub</span>

@@ -24,9 +24,9 @@
   font-weight: 700;
   font-size: 16px;
   text-decoration: none;
-  color: #fff;
+  color: #0b1b33;
   background: linear-gradient(135deg, var(--brand), var(--brand-3));
-  box-shadow: 0 8px 28px rgba(249, 115, 22, 0.45);
+  box-shadow: 0 8px 28px rgba(217, 185, 140, 0.45);
 }
 @media (max-width: 720px) { .bar { display: block; } }
 @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }

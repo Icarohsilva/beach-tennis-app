@@ -511,15 +511,23 @@ mudam só a cor.
 
 ### Design System
 
-Dark theme with orange brand. Key Tailwind tokens:
+Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:
+"Arena" em areia clara #F3EDE2, "Hub" em areia dourada #D9B98C). Key Tailwind tokens:
 
 ```
-bg-surface        #0c1220  (page background)
-bg-surface-card   #151e31  (cards/panels)
-border-surface-border  #26334d
-text-brand-500    #f97316  (primary orange)
+bg-surface        #0b1b33  (page background, azul-marinho)
+bg-surface-card   #13284a  (cards/panels)
+border-surface-border  #24426b
+text-brand-400    #d9b98c  (areia da logo: destaque em texto, o "Hub" do Logo)
+text-brand-500    #a8834f  (dourado: cor-base da escala, default de academia sem cor)
 Gradiente de marca: bg-gradient-to-br from-brand-600 to-brand-800 (headers/CTAs de destaque)
 ```
+
+A escala `brand` default (`:root` em `app/globals.css` e `'#a8834f'` em
+`lib/branding/theme.ts`) põe a areia clara no **400** e dourados mais fundos de 500 a 700
+de propósito: há botão e chip com texto **branco** em `bg-brand-500/600/700`, e branco sobre
+#D9B98C não se lê. O laranja antigo (`#f97316`) continua na allowlist: academia que o
+escolheu explicitamente segue laranja; só quem nunca escolheu cor muda.
 
 UI primitives live in [components/ui/](components/ui/): `Button`, `Card`, `Badge`, `Input`, `BottomNav`. Always use these rather than raw HTML elements for consistency.
 

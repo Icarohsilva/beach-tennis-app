@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { SportsPicker } from '@/components/ui/SportsPicker'
 import { formatCep, isCompleteCep, fetchAddressByCep } from '@/lib/arenas/cep'
 import { completeOnboarding } from '@/features/organizations/actions'
+import { DEFAULT_BRAND_COLOR } from '@/lib/branding/palette'
 
 interface OnboardingInitial {
   cep: string
@@ -176,7 +177,7 @@ export function OnboardingForm({ initial }: { initial: OnboardingInitial }) {
               Cor da marca
               <input
                 type="color"
-                value={brandColor || '#f97316'}
+                value={brandColor || DEFAULT_BRAND_COLOR}
                 onChange={(e) => setBrandColor(e.target.value)}
                 className="mt-1 block h-9 w-16 bg-surface-card border border-surface-border rounded-lg"
               />
