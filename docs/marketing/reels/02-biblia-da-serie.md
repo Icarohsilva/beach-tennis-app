@@ -243,7 +243,7 @@ Julia, a Brazilian woman aged 24, dark skin, voluminous natural afro puff hairst
 **Prompt base:**
 
 ```
-Bia, a Brazilian woman aged 29, athletic build, light tan skin, long dark brown hair in a single side braid, white sports visor, mint green (#34D399) sports top with no logos, white pleated sports skirt, black compression sleeve on her left arm, white sneakers, a plain gold medal with no engraving on a ribbon around her neck, a navy blue and mint green padded beach tennis racket backpack worn on her back with both shoulder straps, confident competitive smirk, full body, neutral standing pose, plain dark navy background
+Bia, a Brazilian woman aged 29, athletic build, light tan skin, long dark brown hair in a single side braid, white sports visor, mint green (#34D399) sports top with no logos, white pleated sports skirt, black compression sleeve on her left arm only, white sneakers, a plain gold medal with no engraving on a ribbon around her neck, a navy blue and mint green padded beach tennis racket backpack worn on her back with both shoulder straps, confident competitive smirk, full body, neutral standing pose, plain dark navy background
 ```
 
 ---

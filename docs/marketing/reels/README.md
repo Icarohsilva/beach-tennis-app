@@ -7,6 +7,7 @@
 | `02-biblia-da-serie.md` | Elenco, cenários, estilo visual, voz, legendas, música, hashtags, fórmulas de descrição e os 7 quadros fixos. |
 | `03-roteiros-30-dias.md` | 90 roteiros prontos, 3 por dia, a partir de 30/11/2026. |
 | `05-prompts-gemini-elenco-e-cenarios.md` | Prompts para o Gemini gerar o elenco (com poses) e os cenários que o modelo de vídeo anima. |
+| `06-lote-dia-01.md` | Os prompts completos (prontos para colar) de tudo que os 3 vídeos do Dia 01 usam, com a lista de arquivos. |
 
 ## Como montar o Projeto no Claude
 
