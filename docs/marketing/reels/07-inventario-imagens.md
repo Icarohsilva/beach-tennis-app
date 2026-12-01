@@ -43,7 +43,7 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 
 ## Caos do WhatsApp
 
-- [ ] `caos_ficha.png`
+- [x] `caos_ficha.png`
 - [ ] `caos_neutro.png`
 - [ ] `caos_atacando.png`
 - [ ] `caos_derrotado.png`
