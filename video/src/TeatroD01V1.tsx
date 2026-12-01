@@ -16,12 +16,12 @@ import {
 } from 'remotion'
 import { C, FONT } from './theme'
 
-const FPS = 30
-const s = (sec: number) => Math.round(sec * FPS)
-const T = (name: string) => staticFile(`teatro/${name}.png`)
-const SC = (name: string) => staticFile(`teatro/cenarios/${name}.png`)
+export const FPS = 30
+export const s = (sec: number) => Math.round(sec * FPS)
+export const T = (name: string) => staticFile(`teatro/${name}.png`)
+export const SC = (name: string) => staticFile(`teatro/cenarios/${name}.png`)
 
-const pop = (frame: number, fps: number, delay = 0) =>
+export const pop = (frame: number, fps: number, delay = 0) =>
   spring({ frame: frame - delay, fps, config: { damping: 13, mass: 0.6 } })
 
 /** Falas: arquivo, segundo em que começa. */
@@ -60,7 +60,7 @@ export const TeatroD01V1 = () => (
 
 // ---------- peças ----------
 
-const Bg = ({ src, zoom = 0.06, dim = 0 }: { src: string; zoom?: number; dim?: number }) => {
+export const Bg = ({ src, zoom = 0.06, dim = 0 }: { src: string; zoom?: number; dim?: number }) => {
   const f = useCurrentFrame()
   const k = 1 + interpolate(f, [0, 300], [0, zoom], { extrapolateRight: 'clamp' })
   return (
@@ -72,7 +72,7 @@ const Bg = ({ src, zoom = 0.06, dim = 0 }: { src: string; zoom?: number; dim?: n
 }
 
 /** Personagem de pé: entra pelo lado com mola e fica respirando. */
-const Pose = ({
+export const Pose = ({
   name, from = 'bottom', height, x = 540, bottom = 150, delay = 0, flip = false,
 }: {
   name: string; from?: 'left' | 'right' | 'bottom'; height: number; x?: number; bottom?: number; delay?: number; flip?: boolean
@@ -99,7 +99,7 @@ const Pose = ({
   )
 }
 
-const Caption = ({ children, delay = 0 }: { children: ReactNode; delay?: number }) => {
+export const Caption = ({ children, delay = 0 }: { children: ReactNode; delay?: number }) => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const p = pop(frame, fps, delay)
@@ -118,9 +118,9 @@ const Caption = ({ children, delay = 0 }: { children: ReactNode; delay?: number 
     </>
   )
 }
-const Hl = ({ children }: { children: ReactNode }) => <span style={{ color: C.sand }}>{children}</span>
+export const Hl = ({ children }: { children: ReactNode }) => <span style={{ color: C.sand }}>{children}</span>
 
-const Curtains = ({ open }: { open: number }) => (
+export const Curtains = ({ open }: { open: number }) => (
   <AbsoluteFill style={{ pointerEvents: 'none' }}>
     {(['left', 'right'] as const).map((side) => (
       <div
@@ -235,10 +235,10 @@ const TelaDoApp = () => {
   )
 }
 
-const Card = ({ children, style }: { children: ReactNode; style?: React.CSSProperties }) => (
+export const Card = ({ children, style }: { children: ReactNode; style?: React.CSSProperties }) => (
   <div style={{ background: C.card, border: `2px solid ${C.border}`, borderRadius: 30, padding: 26, ...style }}>{children}</div>
 )
-const Badge = ({ children, color, bg }: { children: ReactNode; color: string; bg: string }) => (
+export const Badge = ({ children, color, bg }: { children: ReactNode; color: string; bg: string }) => (
   <span style={{ background: bg, color, borderRadius: 999, padding: '6px 18px', fontSize: 26, fontWeight: 800 }}>{children}</span>
 )
 
