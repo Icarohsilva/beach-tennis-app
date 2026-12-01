@@ -12,7 +12,7 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 ## Ari
 
 - [x] `ari_ficha.png`
-- [ ] `ari_microfone.png`
+- [x] `ari_microfone.png`
 - [ ] `ari_apontando.png`
 - [ ] `ari_falando.png`
 - [ ] `ari_estalando.png`
