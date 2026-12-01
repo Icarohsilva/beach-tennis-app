@@ -38,7 +38,7 @@ export interface NotifyUsersParams {
 function buildEmailHtml(title: string, body: string): string {
   return `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-      <h2 style="color: #f97316;">${title}</h2>
+      <h2 style="color: #d9b98c;">${title}</h2>
       <p style="color: #1f2937; white-space: pre-line;">${body}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
       <p style="color: #9ca3af; font-size: 12px;">Esta é uma mensagem automática da sua academia.</p>

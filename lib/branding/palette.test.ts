@@ -3,10 +3,10 @@ import { describe, it, expect } from 'vitest'
 import { ALLOWED_BRAND_COLORS, DEFAULT_BRAND_COLOR, isAllowedBrandColor } from './palette'
 
 describe('palette', () => {
-  it('tem 8 cores e o laranja como default', () => {
-    expect(ALLOWED_BRAND_COLORS).toHaveLength(8)
-    expect(DEFAULT_BRAND_COLOR).toBe('#f97316')
-    expect(ALLOWED_BRAND_COLORS[0]).toBe('#f97316')
+  it('tem 9 cores e a areia dourada como default', () => {
+    expect(ALLOWED_BRAND_COLORS).toHaveLength(9)
+    expect(DEFAULT_BRAND_COLOR).toBe('#a8834f')
+    expect(ALLOWED_BRAND_COLORS[0]).toBe('#a8834f')
   })
 
   it('aceita cores da allowlist (case-insensitive)', () => {

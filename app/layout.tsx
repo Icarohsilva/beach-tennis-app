@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#ea580c',
+  themeColor: '#0b1b33',
   // viewport-fit=cover: sem ele env(safe-area-inset-*) resolve 0 e o `pb-safe` da
   // BottomNav e dos modais bottom-sheet não tem efeito nenhum. Com ele, o conteúdo
   // passa a poder ir até a borda, então quem é fixo no rodapé precisa do padding

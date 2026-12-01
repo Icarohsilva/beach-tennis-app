@@ -62,7 +62,7 @@ export function CoverImageCard({ tournamentId, coverImageUrl, shareUrl }: CoverI
         className="relative w-full rounded-lg overflow-hidden mb-2"
         style={{
           height: 80,
-          background: currentUrl ? undefined : 'linear-gradient(135deg,#1e3a5f,#f97316)',
+          background: currentUrl ? undefined : 'linear-gradient(135deg,#0b1b33,#a8834f)',
         }}
       >
         {currentUrl ? (
