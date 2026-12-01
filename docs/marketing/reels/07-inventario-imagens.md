@@ -38,15 +38,15 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 
 - [x] `caderninho_ficha.png`
 - [x] `caderninho_neutro.png`
-- [ ] `caderninho_desespero.png`
-- [ ] `caderninho_aposentado.png`
+- [x] `caderninho_desespero.png`
+- [x] `caderninho_aposentado.png`
 
 ## Caos do WhatsApp
 
 - [x] `caos_ficha.png`
-- [ ] `caos_neutro.png`
-- [ ] `caos_atacando.png`
-- [ ] `caos_derrotado.png`
+- [x] `caos_neutro.png`
+- [x] `caos_atacando.png`
+- [x] `caos_derrotado.png`
 
 ## Cenários, cenas e objetos
 
