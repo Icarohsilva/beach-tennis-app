@@ -7,8 +7,8 @@ import { Fade, Fala, PhoneFrame } from './teatroKit'
 import { C, FONT } from './theme'
 
 const VOZ: [string, number][] = [
-  ['v3_01', 0.9], ['v3_02', 1.9], ['v3_03', 5.3], ['v3_04', 10.3], ['v3_05', 12.9],
-  ['v3_06', 15.2], ['v3_07', 17.2], ['v3_08', 24.2], ['v3_09', 30.0],
+  ['v3_01', 0.7], ['v3_02', 2.1], ['v3_03', 5.1], ['v3_04', 8.3], ['v3_05', 10.3],
+  ['v3_06', 12.2], ['v3_07', 14.0], ['v3_08', 19.2], ['v3_09', 24.0],
 ]
 
 export const TeatroD01V3 = () => (
@@ -16,21 +16,23 @@ export const TeatroD01V3 = () => (
     {VOZ.map(([f, at]) => (
       <Sequence key={f} from={s(at)}><Audio src={staticFile(`audio/d01v3/${f}.wav`)} /></Sequence>
     ))}
-    <Sequence durationInFrames={s(5)}><Relogio /></Sequence>
-    <Sequence from={s(5)} durationInFrames={s(5)}><Grupo /></Sequence>
-    <Sequence from={s(10)} durationInFrames={s(5)}><Sabado /></Sequence>
-    <Sequence from={s(15)} durationInFrames={s(2)}><Calma /></Sequence>
-    <Sequence from={s(17)} durationInFrames={s(7)}><Painel /></Sequence>
-    <Sequence from={s(24)} durationInFrames={s(6)}><Sininho /></Sequence>
-    <Sequence from={s(30)}><Final /></Sequence>
+    <Sequence from={s(3.1)}><Audio src={staticFile('audio/whoosh.wav')} volume={0.5} /></Sequence>
+    <Sequence from={s(24.9)}><Audio src={staticFile('audio/whoosh.wav')} volume={0.5} /></Sequence>
+    <Sequence durationInFrames={s(4.9)}><Relogio /></Sequence>
+    <Sequence from={s(4.9)} durationInFrames={s(3.2)}><Grupo /></Sequence>
+    <Sequence from={s(8.1)} durationInFrames={s(3.9)}><Sabado /></Sequence>
+    <Sequence from={s(12)} durationInFrames={s(1.8)}><Calma /></Sequence>
+    <Sequence from={s(13.8)} durationInFrames={s(5.2)}><Painel /></Sequence>
+    <Sequence from={s(19)} durationInFrames={s(4.7)}><Sininho /></Sequence>
+    <Sequence from={s(23.7)}><Final /></Sequence>
   </AbsoluteFill>
 )
 
 /** 0 a 5 s: relógio 5:47 e o enxame do Caos abrindo como cortina. */
 const Relogio = () => {
   const frame = useCurrentFrame()
-  const swarm = frame > s(0.8)
-  const open = interpolate(frame, [s(3), s(4.6)], [0, 1], { easing: Easing.inOut(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const swarm = frame > s(0.6)
+  const open = interpolate(frame, [s(2.9), s(4.5)], [0, 1], { easing: Easing.inOut(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const tremor = swarm ? Math.sin(frame * 2.3) * 8 : 0
   return (
     <AbsoluteFill>
@@ -41,7 +43,7 @@ const Relogio = () => {
       </AbsoluteFill>
       {swarm && (
         <>
-          <Pose name="caos_atacando" height={1100} x={540} bottom={420} delay={s(0.8)} />
+          <Pose name="caos_atacando" height={1100} x={540} bottom={420} delay={s(0.6)} />
           <Curtains open={open} />
         </>
       )}
@@ -51,7 +53,7 @@ const Relogio = () => {
 }
 
 const Figurinha = ({ i, frame, x, label }: { i: number; frame: number; x: number; label: string }) => {
-  const t0 = 12 + i * 5
+  const t0 = 8 + i * 3
   const y = interpolate(frame, [t0, t0 + 26], [-300, 330 + (i % 3) * 55], { easing: Easing.out(Easing.quad), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   const cores = ['#f43f5e', '#22c55e', '#f59e0b', '#38bdf8', '#a78bfa']
   return (
@@ -72,7 +74,7 @@ const Grupo = () => {
       <Pose name="caos_neutro" from="right" height={520} x={860} bottom={460} delay={s(1)} />
       <Fala left={70} top={230} delay={s(0.4)} width={620}>Gente, sábado tem aulão de futevôlei!</Fala>
       {stickers.map((l, i) => (
-        <Figurinha key={i} i={i} frame={frame - s(1.6)} x={50 + ((i * 197) % 700)} label={l} />
+        <Figurinha key={i} i={i} frame={frame - s(1.0)} x={50 + ((i * 197) % 700)} label={l} />
       ))}
       <Caption delay={s(0.5)}>Sábado tem <Hl>aulão</Hl></Caption>
     </AbsoluteFill>
@@ -83,8 +85,8 @@ const Grupo = () => {
 const Sabado = () => (
   <AbsoluteFill>
     <Bg src={SC('cena_dois-alunos-e-cachorro')} />
-    <Pose name="caos_atacando" from="right" height={560} x={830} bottom={470} delay={s(2.4)} />
-    <Fala left={80} top={300} delay={s(2.9)} width={520}>Que aulão? Ninguém avisou!</Fala>
+    <Pose name="caos_atacando" from="right" height={560} x={830} bottom={470} delay={s(1.9)} />
+    <Fala left={80} top={300} delay={s(2.2)} width={520}>Que aulão? Ninguém avisou!</Fala>
     <Caption delay={4}>Dois alunos e um <Hl>cachorro</Hl></Caption>
   </AbsoluteFill>
 )
@@ -92,7 +94,7 @@ const Sabado = () => (
 /** "Calma, Dona Cida": o Ari atravessa a tela do celular dela. */
 const Calma = () => {
   const frame = useCurrentFrame()
-  const r = interpolate(frame, [s(1.2), s(2)], [0, 170], { easing: Easing.in(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const r = interpolate(frame, [s(1.0), s(1.8)], [0, 170], { easing: Easing.in(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-futevolei-amanhecer_ato1')} />
@@ -114,8 +116,8 @@ const Check = ({ on, children }: { on: boolean; children: string }) => (
 /** Painel: Notificações, do rascunho ao "Enviar notificação". */
 const Painel = () => {
   const frame = useCurrentFrame()
-  const titulo = 'Aulão de futevôlei no sábado'.slice(0, Math.max(0, Math.floor((frame - 24) / 2.2)))
-  const enviado = frame > s(5.2)
+  const titulo = 'Aulão de futevôlei no sábado'.slice(0, Math.max(0, Math.floor((frame - 10) / 1.7)))
+  const enviado = frame > s(4.2)
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-futevolei-amanhecer_ato1')} dim={0.75} zoom={0.02} />
@@ -134,20 +136,20 @@ const Painel = () => {
           <div>
             <div style={{ fontSize: 22, color: C.muted, fontWeight: 700, marginBottom: 6 }}>Canais</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Check on={frame > s(2.6)}>Push</Check>
+              <Check on={frame > s(1.9)}>Push</Check>
               <Check on={false}>E-mail</Check>
               <Check on={false}>WhatsApp</Check>
             </div>
           </div>
           <div>
             <div style={{ fontSize: 22, color: C.muted, fontWeight: 700, marginBottom: 6 }}>Destinatários</div>
-            <div style={{ background: C.card, border: `2px solid ${C.sand}`, borderRadius: 18, padding: '14px 18px', fontSize: 28, fontWeight: 700, opacity: interpolate(frame, [s(3), s(3.5)], [0.3, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) }}>Todos os alunos ativos</div>
+            <div style={{ background: C.card, border: `2px solid ${C.sand}`, borderRadius: 18, padding: '14px 18px', fontSize: 28, fontWeight: 700, opacity: interpolate(frame, [s(2.3), s(2.8)], [0.3, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) }}>Todos os alunos ativos</div>
           </div>
-          <div style={{ textAlign: 'center', padding: '24px 0', borderRadius: 24, fontSize: 32, fontWeight: 800, background: `linear-gradient(90deg, ${C.sand}, ${C.sandDeep})`, color: C.navy, transform: `scale(${frame > s(4.9) && frame < s(5.2) ? 0.96 : 1})` }}>
+          <div style={{ textAlign: 'center', padding: '24px 0', borderRadius: 24, fontSize: 32, fontWeight: 800, background: `linear-gradient(90deg, ${C.sand}, ${C.sandDeep})`, color: C.navy, transform: `scale(${frame > s(3.9) && frame < s(4.2) ? 0.96 : 1})` }}>
             Enviar notificação
           </div>
           {enviado && (
-            <div style={{ padding: '20px 24px', borderRadius: 20, background: '#14532d', color: '#bbf7d0', fontSize: 28, fontWeight: 700, textAlign: 'center', opacity: interpolate(frame, [s(5.2), s(5.5)], [0, 1], { extrapolateRight: 'clamp' }) }}>
+            <div style={{ padding: '20px 24px', borderRadius: 20, background: '#14532d', color: '#bbf7d0', fontSize: 28, fontWeight: 700, textAlign: 'center', opacity: interpolate(frame, [s(4.2), s(4.5)], [0, 1], { extrapolateRight: 'clamp' }) }}>
               Notificação enviada para 42 alunos com sucesso!
             </div>
           )}
@@ -180,12 +182,12 @@ const Sininho = () => {
             <Badge color="#fff" bg="#16a34a">Evento</Badge>
           </Card>
           {cobrir.map((l, i) => {
-            const y = interpolate(frame, [s(2) + i * 8, s(2) + i * 8 + 18, s(3.6) + i * 4], [-260, 300 + i * 40, 1600], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+            const y = interpolate(frame, [s(1.6) + i * 6, s(1.6) + i * 6 + 14, s(3) + i * 3], [-260, 300 + i * 40, 1600], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
             return <div key={l} style={{ position: 'absolute', left: 40 + i * 150, top: y, padding: '14px 22px', borderRadius: 20, fontSize: 30, fontWeight: 800, background: ['#f43f5e', '#22c55e', '#f59e0b', '#38bdf8'][i], transform: `rotate(${(i % 2 ? 1 : -1) * 8}deg)` }}>{l}</div>
           })}
         </div>
       </PhoneFrame>
-      <Pose name="caos_derrotado" from="right" height={460} x={860} bottom={400} delay={s(3.4)} />
+      <Pose name="caos_derrotado" from="right" height={460} x={860} bottom={400} delay={s(2.7)} />
       <Caption>Fica no <Hl>sininho</Hl> 🔔<br />e chega no <Hl>celular</Hl></Caption>
     </AbsoluteFill>
   )
@@ -194,8 +196,8 @@ const Sininho = () => {
 const Final = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const close = interpolate(frame, [s(1.4), s(2.2)], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
-  const p = pop(frame, fps, s(1.2))
+  const close = interpolate(frame, [s(0.9), s(1.6)], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+  const p = pop(frame, fps, s(1.0))
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_palco')} />

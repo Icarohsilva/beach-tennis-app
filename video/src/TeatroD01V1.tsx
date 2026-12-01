@@ -27,13 +27,13 @@ export const pop = (frame: number, fps: number, delay = 0) =>
 /** Falas: arquivo, segundo em que começa. */
 const VOZ: [string, number][] = [
   ['v1_01', 0.3],
-  ['v1_02', 3.0],
-  ['v1_03', 7.0],
-  ['v1_04', 10.0],
-  ['v1_05', 16.0],
-  ['v1_06', 22.0],
-  ['v1_07', 26.0],
-  ['v1_08', 27.3],
+  ['v1_02', 2.9],
+  ['v1_03', 5.1],
+  ['v1_04', 7.3],
+  ['v1_05', 10.6],
+  ['v1_06', 13.6],
+  ['v1_07', 17.0],
+  ['v1_08', 17.9],
 ]
 
 export const TeatroD01V1 = () => (
@@ -43,16 +43,17 @@ export const TeatroD01V1 = () => (
         <Audio src={staticFile(`audio/d01v1/${f}.wav`)} />
       </Sequence>
     ))}
-    <Sequence durationInFrames={s(3)}>
+    <Sequence from={s(2.4)}><Audio src={staticFile('audio/whoosh.wav')} volume={0.5} /></Sequence>
+    <Sequence durationInFrames={s(2.3)}>
       <Abertura />
     </Sequence>
-    <Sequence from={s(3)} durationInFrames={s(7)}>
+    <Sequence from={s(2.3)} durationInFrames={s(4.7)}>
       <Quadra />
     </Sequence>
-    <Sequence from={s(10)} durationInFrames={s(16)}>
+    <Sequence from={s(7)} durationInFrames={s(9.9)}>
       <TelaDoApp />
     </Sequence>
-    <Sequence from={s(26)}>
+    <Sequence from={s(16.9)}>
       <Final />
     </Sequence>
   </AbsoluteFill>
@@ -155,7 +156,7 @@ const Abertura = () => {
 const Quadra = () => {
   const frame = useCurrentFrame()
   const open = interpolate(frame, [4, 34], [0, 1], { easing: Easing.inOut(Easing.cubic), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
-  const bia2 = frame >= s(4) // 7 s: Bia fala
+  const bia2 = frame >= s(2.7) // 5 s: Bia fala
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-areia_ato2')} zoom={0.08} />
@@ -170,7 +171,7 @@ const Quadra = () => {
       {bia2 && (
         <>
           <Pose name="bia_falando" height={1050} x={560} bottom={110} delay={0} />
-          <Balao frame={frame - s(4)} />
+          <Balao frame={frame - s(2.7)} />
           <Caption>Antes eu perguntava no <Hl>grupo</Hl></Caption>
         </>
       )}
@@ -181,10 +182,10 @@ const Quadra = () => {
 /** Balão do grupo: digita "Tem vaga hoje?" e apaga. */
 const Balao = ({ frame }: { frame: number }) => {
   const full = 'Tem vaga hoje 18h?'
-  const typed = Math.min(full.length, Math.floor(frame / 3))
-  const erasing = frame > 55 ? Math.max(0, full.length - Math.floor((frame - 55) / 2)) : typed
-  const text = full.slice(0, frame > 55 ? erasing : typed)
-  const alpha = frame > 55 + full.length * 2 ? 0 : 1
+  const typed = Math.min(full.length, Math.floor(frame / 2))
+  const erasing = frame > 38 ? Math.max(0, full.length - Math.floor(frame - 38)) : typed
+  const text = full.slice(0, frame > 38 ? erasing : typed)
+  const alpha = frame > 38 + full.length ? 0 : 1
   return (
     <div
       style={{
@@ -206,8 +207,8 @@ const TelaDoApp = () => {
   const { fps } = useVideoConfig()
   const p = pop(frame, fps, 0)
   const sec = frame / FPS // 0 = 10 s do vídeo
-  const tela = sec < 6 ? 'home' : sec < 13.5 ? 'ficha' : 'lotada'
-  const ari = sec < 13.5 ? 'ari_falando' : 'ari_apontando'
+  const tela = sec < 3.4 ? 'home' : sec < 7.3 ? 'ficha' : 'lotada'
+  const ari = sec < 7.3 ? 'ari_falando' : 'ari_apontando'
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-areia_ato2')} dim={0.72} zoom={0.02} />
@@ -221,8 +222,8 @@ const TelaDoApp = () => {
       >
         <div style={{ width: '100%', height: '100%', borderRadius: 62, overflow: 'hidden', background: C.bg, position: 'relative' }}>
           {tela === 'home' && <Home frame={frame} />}
-          {tela === 'ficha' && <Ficha frame={frame - s(6)} />}
-          {tela === 'lotada' && <Lotada frame={frame - s(13.5)} />}
+          {tela === 'ficha' && <Ficha frame={frame - s(3.4)} />}
+          {tela === 'lotada' && <Lotada frame={frame - s(7.3)} />}
         </div>
       </div>
       <Pose name={ari} from="right" height={420} x={900} bottom={400} delay={14} />
@@ -290,7 +291,7 @@ const Home = ({ frame }: { frame: number }) => (
 const NOMES = ['Marina', 'Pedro', 'Camila', 'Rafa', 'Ju', 'Thiago']
 
 const Ficha = ({ frame }: { frame: number }) => {
-  const tap = frame > s(6.2)
+  const tap = frame > s(3.0)
   return (
     <div style={{ padding: '56px 34px', fontSize: 30 }}>
       <div style={{ fontSize: 26, color: C.muted, fontWeight: 700 }}>SEGUNDA · 18:00 – 19:00</div>
@@ -348,14 +349,14 @@ const Lotada = ({ frame }: { frame: number }) => (
 const Final = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const card = frame > s(2.2)
-  const p = pop(frame, fps, s(2.2))
+  const card = frame > s(2.5)
+  const p = pop(frame, fps, s(2.5))
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-areia_ato2')} zoom={0.05} />
       <Pose name="bia_comemorando" from="left" height={1000} x={330} bottom={110} delay={0} />
-      <Pose name="ari_piscando" from="right" height={640} x={800} bottom={200} delay={s(1.1)} />
-      {!card && <Caption delay={s(1.2)}><Hl>Salva</Hl> e marca o dono 🎾</Caption>}
+      <Pose name="ari_piscando" from="right" height={640} x={800} bottom={200} delay={s(0.7)} />
+      {!card && <Caption delay={s(0.8)}><Hl>Salva</Hl> e marca o dono 🎾</Caption>}
       {card && (
         <AbsoluteFill style={{ background: `rgba(11,27,51,${0.94 * p})`, alignItems: 'center', justifyContent: 'center', gap: 36 }}>
           <Img src={staticFile('cupula.png')} style={{ width: 460, transform: `scale(${p})` }} />

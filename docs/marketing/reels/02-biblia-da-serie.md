@@ -647,6 +647,8 @@ Regras: no máximo quatro transições por vídeo além da cortina; nada de tran
 
 ## 5. Voz e narração
 
+**Regra de ouro da fala:** a narração e as falas dos personagens são só o que a pessoa diria. Efeito e direção de cena ("abre a cortina", "segundo ato", "corta para") nunca são faladas: viram efeito sonoro e imagem na ficha de montagem. Frases curtas, ritmo ligeiro e sem pausa longa entre elas.
+
 ### 5.1 Tom
 
 - Conversa de igual para igual com quem tem academia. Português do Brasil simples, frases curtas.
