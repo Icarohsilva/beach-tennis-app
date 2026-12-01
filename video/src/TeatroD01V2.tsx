@@ -7,8 +7,8 @@ import { Fade, Fala, Nota, PhoneFrame } from './teatroKit'
 import { C, FONT } from './theme'
 
 const VOZ: [string, number][] = [
-  ['v2_01', 0.2], ['v2_02', 3.2], ['v2_03', 9.3], ['v2_04', 11.0], ['v2_05', 15.0],
-  ['v2_06', 16.2], ['v2_07', 24.2], ['v2_08', 31.3], ['v2_09', 38.3],
+  ['v2_01', 0.2], ['v2_02', 2.7], ['v2_03', 7.3], ['v2_04', 8.7],
+  ['v2_06', 12.2], ['v2_07', 16.5], ['v2_08', 21.3], ['v2_09', 25.3],
 ]
 
 export const TeatroD01V2 = () => (
@@ -16,15 +16,16 @@ export const TeatroD01V2 = () => (
     {VOZ.map(([f, at]) => (
       <Sequence key={f} from={s(at)}><Audio src={staticFile(`audio/d01v2/${f}.wav`)} /></Sequence>
     ))}
-    <Sequence><Audio src={staticFile('audio/d01v2/plim.wav')} volume={0.6} /></Sequence>
-    <Sequence durationInFrames={s(3)}><Plim /></Sequence>
-    <Sequence from={s(3)} durationInFrames={s(6)}><Domingo /></Sequence>
-    <Sequence from={s(9)} durationInFrames={s(6)}><Coro /></Sequence>
-    <Sequence from={s(15)} durationInFrames={s(1)}><SegundoAto /></Sequence>
-    <Sequence from={s(16)} durationInFrames={s(8)}><NovaTurma /></Sequence>
-    <Sequence from={s(24)} durationInFrames={s(7)}><GerarSemana /></Sequence>
-    <Sequence from={s(31)} durationInFrames={s(7)}><Fixos /></Sequence>
-    <Sequence from={s(38)}><Final /></Sequence>
+    <Sequence durationInFrames={s(2.5)}><Audio src={staticFile('audio/d01v2/plim.wav')} volume={0.6} /></Sequence>
+    <Sequence from={s(11.05)}><Audio src={staticFile('audio/whoosh.wav')} volume={0.6} /></Sequence>
+    <Sequence durationInFrames={s(2.5)}><Plim /></Sequence>
+    <Sequence from={s(2.5)} durationInFrames={s(4.6)}><Domingo /></Sequence>
+    <Sequence from={s(7.1)} durationInFrames={s(3.9)}><Coro /></Sequence>
+    <Sequence from={s(11)} durationInFrames={s(1)}><SegundoAto /></Sequence>
+    <Sequence from={s(12)} durationInFrames={s(4.3)}><NovaTurma /></Sequence>
+    <Sequence from={s(16.3)} durationInFrames={s(4.8)}><GerarSemana /></Sequence>
+    <Sequence from={s(21.1)} durationInFrames={s(4)}><Fixos /></Sequence>
+    <Sequence from={s(25.1)}><Final /></Sequence>
   </AbsoluteFill>
 )
 
@@ -33,14 +34,14 @@ const Plim = () => {
   const frame = useCurrentFrame()
   const pulses: number[] = []
   let t = 0, gap = 13
-  while (t < 82) { pulses.push(t); t += gap; gap = Math.max(2, gap * 0.82) }
+  while (t < 68) { pulses.push(t); t += gap; gap = Math.max(2, gap * 0.82) }
   const flash = pulses.reduce((a, p) => Math.max(a, interpolate(frame - p, [0, 6], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })), 0)
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: 120 + flash * 90, height: 120 + flash * 90, borderRadius: '50%', background: C.sand, opacity: 0.25 + flash * 0.6, boxShadow: `0 0 ${60 * flash}px ${C.sand}` }} />
       </AbsoluteFill>
-      <Fade at={s(1.6)} dur={s(1.3)}><Bg src={SC('cenario_palco-cortina-fechada')} /></Fade>
+      <Fade at={s(1.2)} dur={s(1.1)}><Bg src={SC('cenario_palco-cortina-fechada')} /></Fade>
       <Caption delay={s(0.3)}>O <Hl>som</Hl> de uma arena<br />sem sistema</Caption>
     </AbsoluteFill>
   )
@@ -106,8 +107,8 @@ const Botao = ({ children, on }: { children: string; on?: boolean }) => (
 const NovaTurma = () => {
   const frame = useCurrentFrame()
   const nome = 'Terça 18h · Intermediário'
-  const typed = nome.slice(0, Math.max(0, Math.floor((frame - 40) / 2.2)))
-  const criar = frame > s(6.2)
+  const typed = nome.slice(0, Math.max(0, Math.floor((frame - 14) / 1.6)))
+  const criar = frame > s(3.5)
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_banco-noite_ato2')} dim={0.7} zoom={0.02} />
@@ -119,7 +120,7 @@ const NovaTurma = () => {
             <div style={{ flex: 1, textAlign: 'center', padding: '16px 0', borderRadius: 20, fontSize: 28, fontWeight: 800, background: C.card, border: `2px solid ${C.border}` }}>Gerar semana</div>
           </div>
           <Card style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <Campo rotulo="Nome da turma" valor={typed + (frame % 16 < 8 && frame < s(4) ? '|' : '')} />
+            <Campo rotulo="Nome da turma" valor={typed + (frame % 16 < 8 && frame < s(3.2) ? '|' : '')} />
             <div style={{ display: 'flex', gap: 14 }}><Campo rotulo="Dia da semana" valor="Terça" /><Campo rotulo="Espaço" valor="Espaço 1" /></div>
             <div style={{ display: 'flex', gap: 14 }}><Campo rotulo="Início" valor="18:00" /><Campo rotulo="Fim" valor="19:00" /><Campo rotulo="Vagas" valor="8" /></div>
             <Botao on={criar}>{criar ? '✓ Turma criada' : 'Criar Turma'}</Botao>
@@ -136,7 +137,7 @@ const NovaTurma = () => {
 /** "Gerar semana" e, em Configurações, a geração automática. */
 const GerarSemana = () => {
   const frame = useCurrentFrame()
-  const config = frame > s(3.2)
+  const config = frame > s(2.2)
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_banco-noite_ato2')} dim={0.7} zoom={0.02} />
@@ -146,10 +147,10 @@ const GerarSemana = () => {
             <div style={{ fontSize: 44, fontWeight: 800, marginBottom: 18 }}>Grade de Aulas</div>
             <div style={{ display: 'flex', gap: 14, marginBottom: 26 }}>
               <div style={{ flex: 1, textAlign: 'center', padding: '16px 0', borderRadius: 20, fontSize: 28, fontWeight: 800, background: C.card, border: `2px solid ${C.border}` }}>+ Nova Turma</div>
-              <div style={{ flex: 1, textAlign: 'center', padding: '16px 0', borderRadius: 20, fontSize: 28, fontWeight: 800, background: frame > 40 ? '#16a34a' : C.sand, color: frame > 40 ? '#fff' : C.navy, transform: `scale(${frame > 40 && frame < 50 ? 0.95 : 1})` }}>Gerar semana</div>
+              <div style={{ flex: 1, textAlign: 'center', padding: '16px 0', borderRadius: 20, fontSize: 28, fontWeight: 800, background: frame > 22 ? '#16a34a' : C.sand, color: frame > 22 ? '#fff' : C.navy, transform: `scale(${frame > 22 && frame < 32 ? 0.95 : 1})` }}>Gerar semana</div>
             </div>
-            {frame > 55 && (
-              <Card style={{ fontSize: 34, fontWeight: 800, textAlign: 'center', opacity: interpolate(frame, [55, 70], [0, 1], { extrapolateRight: 'clamp' }) }}>
+            {frame > 36 && (
+              <Card style={{ fontSize: 34, fontWeight: 800, textAlign: 'center', opacity: interpolate(frame, [36, 48], [0, 1], { extrapolateRight: 'clamp' }) }}>
                 12 sessões · 7 reservados
               </Card>
             )}
@@ -159,7 +160,7 @@ const GerarSemana = () => {
             <div style={{ fontSize: 44, fontWeight: 800, marginBottom: 18 }}>Configurações</div>
             <Card style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
               <div style={{ display: 'flex', gap: 18, alignItems: 'center', fontSize: 32, fontWeight: 700 }}>
-                <span style={{ width: 50, height: 50, borderRadius: 12, background: frame > s(4.4) ? C.sand : 'transparent', border: `3px solid ${C.sand}`, color: C.navy, fontSize: 34, textAlign: 'center', lineHeight: '46px', flexShrink: 0 }}>{frame > s(4.4) ? '✓' : ''}</span>
+                <span style={{ width: 50, height: 50, borderRadius: 12, background: frame > s(3.3) ? C.sand : 'transparent', border: `3px solid ${C.sand}`, color: C.navy, fontSize: 34, textAlign: 'center', lineHeight: '46px', flexShrink: 0 }}>{frame > s(3.3) ? '✓' : ''}</span>
                 Gerar a grade da próxima semana automaticamente
               </div>
               <div style={{ display: 'flex', gap: 14 }}><Campo rotulo="Dia" valor="Domingo" /><Campo rotulo="Hora" valor="18:00" /></div>
@@ -170,7 +171,7 @@ const GerarSemana = () => {
       </PhoneFrame>
       <Pose name="ari_falando" from="right" height={420} x={900} bottom={400} delay={10} />
       <Caption>Um toque: <Hl>Gerar semana</Hl><br />ou no <Hl>automático</Hl></Caption>
-      <Nota delay={s(3.4)}>A geração automática vem desligada: a academia liga.</Nota>
+      <Nota delay={s(2.3)}>A geração automática vem desligada: a academia liga.</Nota>
     </AbsoluteFill>
   )
 }
@@ -181,7 +182,7 @@ const Fixos = () => {
   const { fps } = useVideoConfig()
   const nomes = ['Marina', 'Pedro', 'Camila', 'Rafa', 'Ju', 'Thiago']
   const dias = ['SEG', 'TER', 'QUA', 'QUI']
-  const aviso = pop(frame, fps, s(2.6))
+  const aviso = pop(frame, fps, s(1.7))
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_quadra-areia_ato2')} dim={0.65} zoom={0.02} />
@@ -190,7 +191,7 @@ const Fixos = () => {
           <div key={d} style={{ background: 'rgba(19,40,74,0.92)', border: `2px solid ${C.border}`, borderRadius: 26, padding: 18, minHeight: 520 }}>
             <div style={{ textAlign: 'center', fontSize: 32, fontWeight: 800, color: C.sand, marginBottom: 14 }}>{d}</div>
             {nomes.slice(0, 5 - (i % 2)).map((n, j) => {
-              const p = pop(frame, fps, 8 + (i * 5 + j) * 3)
+              const p = pop(frame, fps, 6 + (i * 5 + j) * 2)
               return (
                 <div key={n} style={{ margin: '10px 0', padding: '12px 0', borderRadius: 18, textAlign: 'center', fontSize: 26, fontWeight: 700, background: C.sand, color: C.navy, transform: `scale(${p})`, opacity: p }}>{n}</div>
               )
@@ -203,9 +204,9 @@ const Fixos = () => {
         <div style={{ fontSize: 40, fontWeight: 800 }}>Novas aulas na Arena Maré Alta</div>
         <div style={{ fontSize: 32 }}>A grade da semana já está disponível. Agende sua aula!</div>
       </div>
-      <Pose name="ari_apontando" from="left" height={520} x={230} bottom={330} delay={s(1)} />
+      <Pose name="ari_apontando" from="left" height={520} x={230} bottom={330} delay={s(0.5)} />
       <Caption>Os <Hl>fixos</Hl> já entram<br />e o aviso chega no <Hl>app</Hl> 🔔</Caption>
-      <Nota delay={s(3)}>Fixo com plano ativo ou parceiro confirmado.</Nota>
+      <Nota delay={s(2.1)}>Fixo com plano ativo ou parceiro confirmado.</Nota>
     </AbsoluteFill>
   )
 }
@@ -214,8 +215,8 @@ const Fixos = () => {
 const Final = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const card = frame > s(4.4)
-  const p = pop(frame, fps, s(4.4))
+  const card = frame > s(2.8)
+  const p = pop(frame, fps, s(2.8))
   return (
     <AbsoluteFill>
       <Bg src={SC('cenario_palco')} />

@@ -14,8 +14,8 @@ export const Root = () => (
     width={1080}
     height={1920}
   />
-  <Composition id="TeatroD01V1" component={TeatroD01V1} durationInFrames={900} fps={30} width={1080} height={1920} />
-  <Composition id="TeatroD01V2" component={TeatroD01V2} durationInFrames={1350} fps={30} width={1080} height={1920} />
-  <Composition id="TeatroD01V3" component={TeatroD01V3} durationInFrames={990} fps={30} width={1080} height={1920} />
+  <Composition id="TeatroD01V1" component={TeatroD01V1} durationInFrames={672} fps={30} width={1080} height={1920} />
+  <Composition id="TeatroD01V2" component={TeatroD01V2} durationInFrames={945} fps={30} width={1080} height={1920} />
+  <Composition id="TeatroD01V3" component={TeatroD01V3} durationInFrames={822} fps={30} width={1080} height={1920} />
   </>
 )

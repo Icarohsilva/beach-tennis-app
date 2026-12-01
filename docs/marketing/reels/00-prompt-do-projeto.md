@@ -66,6 +66,7 @@ Use sempre o modelo do arquivo 03: título interno; funcionalidade, modalidade e
 
 ## Regras de criação
 
+- **A narração e as falas levam só o que o personagem diria de verdade.** Nunca narre efeito, cena ou direção de palco: nada de "abre a cortina", "segundo ato", "corta para", "mergulha na tela", "olha o balão". Esses momentos viram **efeito sonoro e imagem** na ficha de montagem (coluna de efeito), com a fala em branco: "(sem fala)". Frases curtas, sem pausa longa entre elas; cada fala cabe em 1,5 a 5 segundos.
 - Os 3 primeiros segundos decidem: gancho de até 12 palavras, visual forte.
 - Narração natural de falar em voz alta, cerca de 2,5 palavras por segundo. Legenda na tela com 3 a 6 palavras por bloco e palavra-chave em areia dourada (#D9B98C).
 - Personagens e cenários sempre com o prompt base da bíblia, para saírem iguais em todo vídeo.
