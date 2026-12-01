@@ -57,5 +57,5 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 - [x] `cenario_banco-noite_ato2.png`
 - [x] `cenario_quadra-futevolei-amanhecer_ato1.png`
 - [x] `cena_dois-alunos-e-cachorro.png`
-- [ ] `objeto_estante.png`
+- [x] `objeto_estante.png`
 
