@@ -29,15 +29,15 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 
 - [x] `dona-cida_ficha.png`
 - [x] `dona-cida_dois-celulares.png`
-- [ ] `dona-cida_olhando-celular.png`
-- [ ] `dona-cida_desespero.png`
-- [ ] `dona-cida_coco.png`
-- [ ] `dona-cida_celular.png`
+- [x] `dona-cida_olhando-celular.png`
+- [x] `dona-cida_desespero.png`
+- [x] `dona-cida_coco.png`
+- [x] `dona-cida_celular.png`
 
 ## O Caderninho
 
 - [x] `caderninho_ficha.png`
-- [ ] `caderninho_neutro.png`
+- [x] `caderninho_neutro.png`
 - [ ] `caderninho_desespero.png`
 - [ ] `caderninho_aposentado.png`
 

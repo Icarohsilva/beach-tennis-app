@@ -16,7 +16,8 @@ const [, , src, out] = process.argv
     const m = Math.min(r, b) - g // quanto mais alto, mais magenta
     // 50 = começa a sumir, 100 = fundo total (o fundo do Gemini varia de 115 a 160)
     const a = m <= 50 ? 1 : m >= 100 ? 0 : 1 - (m - 50) / 50
-    data[p + 3] = Math.round(a * 255)
+    // a*a puxa a borda para dentro: some o fio rosado que o fundo deixa na pele
+    data[p + 3] = Math.round(a * a * 255)
     if (a > 0 && m > 20) {
       // despill: tira o excesso de magenta da borda, puxando R e B para perto de G
       const lim = g + 20
