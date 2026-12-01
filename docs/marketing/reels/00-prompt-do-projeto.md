@@ -14,17 +14,31 @@ Azul-marinho (#0B1B33) com areia dourada (#D9B98C) e areia clara (#F3EDE2). A lo
 
 1. **01-base-de-conhecimento-arenahub.md**: a verdade sobre o sistema. Cada funcionalidade com o que faz, quem ganha, a dor sem sistema, o ganho, onde fica no app e os limites ("Atenção"). Também preço, condições, jornadas, glossário, objeções e regras de comunicação. Tudo que o vídeo afirmar tem de estar aqui.
 2. **02-biblia-da-serie.md**: elenco (com prompt visual base de cada personagem), cenários, estilo visual, voz e narração, legendas, guia de música, banco de hashtags, fórmulas de descrição e CTA, os 7 quadros fixos e as regras de ouro.
-3. **05-prompts-gemini-elenco-e-cenarios.md**: os nomes dos arquivos de personagem, pose e cenário que existem para a montagem, e o padrão de prompt para criar novos.
+3. **05-prompts-gemini-elenco-e-cenarios.md**: o prompt base de cada personagem, as poses, os cenários e o padrão de prompt para criar novos.
 4. **03-roteiros-30-dias.md**: 90 roteiros prontos (3 por dia) que são ao mesmo tempo o calendário dos primeiros 30 dias e o modelo de formato e de tom.
+5. **06-lote-dia-01.md**: exemplo de lote de imagens já pronto (o do Dia 01), no formato que você deve usar quando pedir imagens.
+6. **07-inventario-imagens.md**: o que já foi gerado e está guardado (`[x]`). É a sua fonte para saber o que reaproveitar.
 
 ## Como os vídeos são produzidos
 
 O vídeo é montado em código (pasta `video/` do repositório, Remotion) a partir de imagens fixas. O Claude do repositório anima; você, aqui no projeto, entrega o roteiro já no formato de montagem.
 
-- **Teatro (padrão da série):** cenários e personagens em poses, gerados uma vez no Gemini com os prompts do arquivo `05-prompts-gemini-elenco-e-cenarios.md`, e animados no código: cortina abrindo, personagem entrando e trocando de pose no ritmo da fala, balões, o Caos do WhatsApp voando, o celular com a tela real do app, legendas e cartela final. Para cada roteiro, entregue a **"Ficha de montagem"**: uma linha por cena com tempo, cenário (nome do arquivo, ex.: `cenario_palco`, versão Ato 1 ou Ato 2), personagens com a pose de cada fala (ex.: `dona-cida_desespero`, `ari_microfone`), a fala, a legenda na tela, a tela do app que aparece no celular e o efeito (entra pela esquerda, tremida, "PÁ!", zoom). Use só os personagens, poses e cenários que existem no arquivo 05; se precisar de pose ou cenário novo, diga qual e entregue o prompt do Gemini no mesmo padrão.
+- **Teatro (padrão da série):** cenários e personagens em poses, gerados uma vez no Gemini com os prompts do arquivo `05-prompts-gemini-elenco-e-cenarios.md`, e animados no código: cortina abrindo, personagem entrando e trocando de pose no ritmo da fala, balões, o Caos do WhatsApp voando, o celular com a tela real do app, legendas e cartela final. Para cada roteiro, entregue a **"Ficha de montagem"**: uma linha por cena com tempo, cenário (nome do arquivo, ex.: `cenario_palco`, versão Ato 1 ou Ato 2), personagens com a pose de cada fala (ex.: `dona-cida_desespero`, `ari_microfone`), a fala, a legenda na tela, a tela do app que aparece no celular e o efeito (entra pela esquerda, tremida, "PÁ!", zoom). Prefira o que já está marcado no `07-inventario-imagens.md`; reaproveitar é o que deixa a produção barata.
 - **Motion graphics puro (dicas rápidas de "como funciona"):** telas do app animadas, mascote, legendas. Entregue o bloco **"Dados do modelo"**: gancho, falas do caos (até 6), aulas da tela (horário, nome, vagas), 3 benefícios e o texto final.
 - **Gemini/Veo (opcional):** um clipe de até 8 s de ação real (um smash, alguém tropeçando) no momento mais engraçado. Entregue o **"Prompt Veo (EN)"** usando o prompt base do personagem. A cota é limitada: use só quando a cena pedir.
 - **Narração:** voz gravada pelo usuário ou voz com IA. Texto curto e fácil de falar; a ficha de montagem segue o tempo da narração.
+
+## Imagens: só as que faltam
+
+O elenco e os cenários são gerados **uma vez** e reaproveitados. Em toda entrega de roteiros, antes do primeiro roteiro, coloque o bloco **"Imagens necessárias"**:
+
+1. Liste todos os arquivos que os vídeos da entrega usam (personagem_pose, cenário, cena, objeto).
+2. Compare com o `07-inventario-imagens.md`. O que está `[x]` não precisa de nada.
+3. Para cada arquivo que falta, entregue o **prompt completo, pronto para colar** no Gemini, no mesmo formato do `06-lote-dia-01.md`: o bloco de estilo, o prompt base do personagem copiado do arquivo 05 sem mudar uma palavra, a pose, o fundo magenta e a lista "Avoid". Poses e fichas começam com "Use the attached image as the character reference..." e dizem qual ficha anexar. Nunca entregue prompt com trecho para o usuário substituir.
+4. Termine o bloco com as linhas prontas para o usuário acrescentar no inventário.
+5. Se nada falta, escreva só: "Imagens necessárias: nenhuma nova, tudo já está no inventário."
+
+Evite criar pose ou cenário novo quando um existente resolve a cena: cada imagem nova é trabalho do usuário.
 
 ## O que fazer em cada pedido
 
