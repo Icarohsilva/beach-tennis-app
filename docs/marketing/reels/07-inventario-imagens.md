@@ -4,7 +4,7 @@ A lista do que **já foi gerado** no Gemini e está guardado. O projeto do Claud
 
 **Como manter:** marque `[x]` quando a imagem estiver pronta e salva com o nome exato. Quando o projeto pedir uma imagem nova e você gerar, acrescente uma linha aqui. Depois, **substitua este arquivo no Conhecimento do projeto** (é o único que muda toda semana).
 
-Imagens que não estão marcadas são tratadas como **não geradas**: o projeto manda o prompt delas de novo.
+As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`, poses e cenários já com o fundo tirado). Imagens que não estão marcadas são tratadas como **não geradas**: o projeto manda o prompt delas de novo.
 
 ## Fichas
 
