@@ -36,7 +36,7 @@ As imagens ficam no repositório em `video/public/teatro/` (fichas em `fichas/`,
 
 ## O Caderninho
 
-- [ ] `caderninho_ficha.png`
+- [x] `caderninho_ficha.png`
 - [ ] `caderninho_neutro.png`
 - [ ] `caderninho_desespero.png`
 - [ ] `caderninho_aposentado.png`
