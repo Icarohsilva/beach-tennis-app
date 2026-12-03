@@ -165,12 +165,11 @@ export default async function AdminDashboardPage() {
   // aulas não gera grade nem edita turma; o calendário seria um mostruário de
   // botões que ele não pode apertar.
   const currentMonth = monthOf(today)
-  const calendar =
-    orgId && canAccessArea('aulas', isOwner)
-      ? await getAdminMonth({ orgId, monthISO: currentMonth, todayISO: today })
-      : null
 
-  const [setupChecklist, attentionQueue, openSlots, dayUseTimeline] = await Promise.all([
+  const [calendar, setupChecklist, attentionQueue, openSlots, dayUseTimeline] = await Promise.all([
+    orgId && canAccessArea('aulas', isOwner)
+      ? getAdminMonth({ orgId, monthISO: currentMonth, todayISO: today })
+      : Promise.resolve(null),
     getSetupChecklist(adminClient, orgId!),
     getAttentionQueue(adminClient, { orgId: orgId!, trialsPending: trials.length }),
     getOpenSlotsToday(adminClient, { orgId: orgId!, today }),
@@ -181,9 +180,9 @@ export default async function AdminDashboardPage() {
     (a, b) => a.start.localeCompare(b.start),
   )
 
-  const pulse = timeline.length === 0
+  const pulse = classTimeline.length === 0
     ? 'Nenhuma aula na agenda de hoje.'
-    : `${timeline.length} ${timeline.length === 1 ? 'aula' : 'aulas'} hoje · ${dayBooked} ${dayBooked === 1 ? 'aluno esperado' : 'alunos esperados'}`
+    : `${classTimeline.length} ${classTimeline.length === 1 ? 'aula' : 'aulas'} hoje · ${dayBooked} ${dayBooked === 1 ? 'aluno esperado' : 'alunos esperados'}`
 
   const heroActions = [
     ...(canAccessArea('aulas', isOwner)
