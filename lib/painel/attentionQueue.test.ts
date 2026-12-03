@@ -19,6 +19,20 @@ describe('buildAttentionSignals', () => {
     const signals = buildAttentionSignals({ ...zero, dayUseReceiptsToReview: 1, dayUseUnpaid: 1 })
     for (const signal of signals) expect(signal.href.startsWith('/admin/')).toBe(true)
   })
+
+  it('inclui os três sinais com id, rótulo e href corretos quando todos têm contagem', () => {
+    const signals = buildAttentionSignals({
+      trialsPending: 0,
+      dayUseReceiptsToReview: 2,
+      wellhubChecksToReview: 1,
+      dayUseUnpaid: 3,
+    })
+    expect(signals).toEqual([
+      { id: 'dayuse-receipts', label: 'Comprovante de day use a conferir', count: 2, href: '/admin/grade/dayuse' },
+      { id: 'wellhub', label: 'Check-in Wellhub a conferir', count: 1, href: '/admin/wellhub' },
+      { id: 'dayuse-unpaid', label: 'Day use confirmado sem pagamento', count: 3, href: '/admin/grade/dayuse' },
+    ])
+  })
 })
 
 describe('totalAttentionCount', () => {
@@ -29,5 +43,23 @@ describe('totalAttentionCount', () => {
       wellhubChecksToReview: 0,
       dayUseUnpaid: 3,
     })).toBe(6)
+  })
+
+  it('é zero quando tudo está zerado', () => {
+    expect(totalAttentionCount({
+      trialsPending: 0,
+      dayUseReceiptsToReview: 0,
+      wellhubChecksToReview: 0,
+      dayUseUnpaid: 0,
+    })).toBe(0)
+  })
+
+  it('conta trialsPending mesmo sozinho, mesmo não aparecendo como sinal listado', () => {
+    expect(totalAttentionCount({
+      trialsPending: 10,
+      dayUseReceiptsToReview: 0,
+      wellhubChecksToReview: 0,
+      dayUseUnpaid: 0,
+    })).toBe(10)
   })
 })
