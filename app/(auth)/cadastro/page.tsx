@@ -378,11 +378,15 @@ function CadastroInner() {
 
 export default function CadastroPage() {
   return (
-    <>
+    // isolate: cria stacking context próprio pra o -z-10 do AuthPhotoBackground
+    // ficar atrás só do conteúdo aqui dentro, não atrás do bg-surface opaco do
+    // app/(auth)/layout.tsx — sem isso a foto carrega mas fica invisível,
+    // pintada por baixo do fundo sólido do layout (confirmado no browser).
+    <div className="isolate">
       <AuthPhotoBackground />
       <Suspense fallback={null}>
         <CadastroInner />
       </Suspense>
-    </>
+    </div>
   )
 }

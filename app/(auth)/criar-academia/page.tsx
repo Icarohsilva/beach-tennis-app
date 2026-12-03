@@ -66,7 +66,11 @@ export default function CriarAcademiaPage() {
   }
 
   return (
-    <>
+    // isolate: cria stacking context próprio pra o -z-10 do AuthPhotoBackground
+    // ficar atrás só do Card aqui dentro, não atrás do bg-surface opaco do
+    // app/(auth)/layout.tsx — sem isso a foto carrega mas fica invisível,
+    // pintada por baixo do fundo sólido do layout (confirmado no browser).
+    <div className="isolate">
       <AuthPhotoBackground />
       <Card>
       <div className="h-1.5 -mx-4 -mt-4 mb-6 rounded-t-xl bg-gradient-to-r from-brand-500 to-brand-700" />
@@ -131,6 +135,6 @@ export default function CriarAcademiaPage() {
         <Link href="/login" className="hover:text-brand-400">Já tem conta? Entrar</Link>
       </div>
     </Card>
-    </>
+    </div>
   )
 }
