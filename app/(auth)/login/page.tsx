@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
-import { AuthPhotoBackground } from '@/components/auth/AuthPhotoBackground'
+import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
 
 /**
  * Só caminho relativo desta origem. `//host` e `https://host` são recusados:
@@ -102,15 +102,10 @@ function LoginInner() {
 
 export default function LoginPage() {
   return (
-    // isolate: cria stacking context próprio pra o -z-10 do AuthPhotoBackground
-    // ficar atrás só do Card aqui dentro, não atrás do bg-surface opaco do
-    // app/(auth)/layout.tsx — sem isso a foto carrega mas fica invisível,
-    // pintada por baixo do fundo sólido do layout (confirmado no browser).
-    <div className="isolate">
-      <AuthPhotoBackground />
+    <AuthPhotoScreen>
       <Suspense fallback={null}>
         <LoginInner />
       </Suspense>
-    </div>
+    </AuthPhotoScreen>
   )
 }

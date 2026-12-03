@@ -14,7 +14,7 @@ import { formatWhatsApp, parseWhatsApp } from '@/lib/utils/phone'
 import { Card } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { SportsPicker } from '@/components/ui/SportsPicker'
-import { AuthPhotoBackground } from '@/components/auth/AuthPhotoBackground'
+import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
 import * as Sentry from '@sentry/nextjs'
 
 function CadastroInner() {
@@ -378,15 +378,10 @@ function CadastroInner() {
 
 export default function CadastroPage() {
   return (
-    // isolate: cria stacking context próprio pra o -z-10 do AuthPhotoBackground
-    // ficar atrás só do conteúdo aqui dentro, não atrás do bg-surface opaco do
-    // app/(auth)/layout.tsx — sem isso a foto carrega mas fica invisível,
-    // pintada por baixo do fundo sólido do layout (confirmado no browser).
-    <div className="isolate">
-      <AuthPhotoBackground />
+    <AuthPhotoScreen>
       <Suspense fallback={null}>
         <CadastroInner />
       </Suspense>
-    </div>
+    </AuthPhotoScreen>
   )
 }
