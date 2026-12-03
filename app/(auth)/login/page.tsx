@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
+import { AuthPhotoBackground } from '@/components/auth/AuthPhotoBackground'
 
 /**
  * Só caminho relativo desta origem. `//host` e `https://host` são recusados:
@@ -101,8 +102,11 @@ function LoginInner() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
-      <LoginInner />
-    </Suspense>
+    <>
+      <AuthPhotoBackground />
+      <Suspense fallback={null}>
+        <LoginInner />
+      </Suspense>
+    </>
   )
 }
