@@ -1,6 +1,7 @@
 import type { createAdminClient } from '@/lib/supabase/server'
 import { totalFreeSpots, type SlotOccupancy } from '@/lib/painel/openSlots'
 import { buildWhatsAppShareUrl } from '@/lib/utils/whatsappLink'
+import { countOccupiedBySlot } from '@/lib/painel/dayUseOccupancy'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -34,14 +35,7 @@ export async function getOpenSlotsToday(
     .select('slot_id, status, hold_until')
     .in('slot_id', slotIds)
 
-  const now = Date.now()
-  const occupiedBySlot = new Map<string, number>()
-  for (const b of (bookingsRaw ?? []) as { slot_id: string; status: string; hold_until: string | null }[]) {
-    const holdValid = b.hold_until ? new Date(b.hold_until).getTime() > now : false
-    if (b.status === 'confirmed' || (b.status === 'pending_payment' && holdValid)) {
-      occupiedBySlot.set(b.slot_id, (occupiedBySlot.get(b.slot_id) ?? 0) + 1)
-    }
-  }
+  const occupiedBySlot = countOccupiedBySlot(bookingsRaw ?? [])
 
   const occupancy: SlotOccupancy[] = slots.map((s) => ({
     slotId: s.id,
