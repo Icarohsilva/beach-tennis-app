@@ -12,6 +12,7 @@ describe('types', () => {
       start_time: '18:00', end_time: '19:00',
       max_students: 8, is_active: true, court: 1,
       gender_restriction: null,
+      teacher_id: null, teacher_class_value_cents: null, teacher_split_percent: null,
     }
     expect(c.court).toBe(1)
   })

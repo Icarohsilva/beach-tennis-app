@@ -8,6 +8,10 @@ const fromMock = vi.fn().mockReturnValue({ insert: insertMock })
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({ from: fromMock }),
   getCurrentOrgId: vi.fn().mockResolvedValue('org-1'),
+  // Dono por padrão nestes testes: eles não exercitam a trava de repasse
+  // (isso vive em lib/aulas/classTeacherFields.test.ts), e os dados de teste
+  // não têm campo de repasse mesmo.
+  getStaffContext: vi.fn().mockResolvedValue({ isOwner: true }),
 }))
 
 vi.mock('next/cache', () => ({

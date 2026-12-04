@@ -1,11 +1,12 @@
 'use server'
 
-import { createAdminClient, getCurrentOrgId } from '@/lib/supabase/server'
+import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { generateGrid } from './gridGeneration'
 import { brtToday, addDaysStr } from '@/lib/utils/gridSchedule'
 import { getOrgSports } from '@/lib/arenas/orgSports'
 import { normalizeSportForOrg } from '@/lib/arenas/sports'
+import { sanitizeTeacherFields } from '@/lib/aulas/classTeacherFields'
 import type { ClassType, Gender } from '@/types'
 
 export interface ClassFormData {
@@ -27,9 +28,14 @@ export interface ClassFormData {
   end_time: string
   max_students: number
   court: number
+  teacher_id?: string | null
+  teacher_class_value_cents?: number | null
+  teacher_split_percent?: number | null
 }
 
-export async function createClass(data: ClassFormData): Promise<{ error?: string }> {
+export async function createClass(rawData: ClassFormData): Promise<{ error?: string }> {
+  const staff = await getStaffContext()
+  const data = sanitizeTeacherFields(rawData, staff?.isOwner ?? false)
   if (!data.name.trim()) return { error: 'Nome é obrigatório' }
   if (data.start_time >= data.end_time) return { error: 'Horário de fim deve ser depois do início' }
 
@@ -65,8 +71,10 @@ export async function createClass(data: ClassFormData): Promise<{ error?: string
 
 export async function updateClass(
   classId: string,
-  data: Partial<ClassFormData>,
+  rawData: Partial<ClassFormData>,
 ): Promise<{ error?: string }> {
+  const staff = await getStaffContext()
+  const data = sanitizeTeacherFields(rawData, staff?.isOwner ?? false)
   if (data.name !== undefined && !data.name.trim()) return { error: 'Nome é obrigatório' }
   if (data.start_time && data.end_time && data.start_time >= data.end_time) {
     return { error: 'Horário de fim deve ser depois do início' }

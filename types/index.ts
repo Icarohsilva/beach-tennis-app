@@ -244,6 +244,10 @@ export interface Class {
   max_students: number
   is_active: boolean
   court: number
+  /** Repasse de professor (opcional). Null em qualquer um = turma sem repasse configurado. */
+  teacher_id: string | null
+  teacher_class_value_cents: number | null
+  teacher_split_percent: number | null
 }
 
 export interface ClassSession {
