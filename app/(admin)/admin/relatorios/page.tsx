@@ -6,6 +6,7 @@ import { CalendarCheck, UserCheck, UserX, BellRing } from 'lucide-react'
 import { getCurrentOrgId } from '@/lib/supabase/server'
 import { getFrequencyReport } from '@/features/relatorios/query'
 import { FrequencyTable } from '@/features/relatorios/FrequencyTable'
+import { ReportTabs } from '@/features/relatorios/ReportTabs'
 import { StatCard } from '@/components/ui/StatCard'
 import { Reveal } from '@/components/ui/Reveal'
 import { SectionHeader } from '@/components/ui/SectionHeader'
@@ -51,6 +52,8 @@ export default async function RelatoriosPage({ searchParams }: PageProps) {
           </p>
         </div>
       </Reveal>
+
+      <ReportTabs active="frequencia" />
 
       {/* Período */}
       <div className="flex flex-wrap items-center gap-2">
