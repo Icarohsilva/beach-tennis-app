@@ -17,6 +17,12 @@ export function shuffleIntoPairs(
 ): PairDrawResult {
   const shuffled = [...names]
   for (let i = shuffled.length - 1; i > 0; i--) {
+    // `i - Math.floor(...)`, não `Math.floor(...)` direto: com random()=0
+    // isso dá j=i (troca de uma posição com ela mesma, sem efeito), que é o
+    // "não embaralha nada" que o teste determinístico espera. A forma mais
+    // comum (`j = Math.floor(random()*(i+1))`) também é uniforme em [0,i],
+    // só que com random()=0 sempre cai em j=0 — troca de verdade a cada
+    // passo, e o teste de determinismo falharia.
     const j = i - Math.floor(random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
