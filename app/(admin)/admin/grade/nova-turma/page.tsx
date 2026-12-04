@@ -1,12 +1,22 @@
 import Link from 'next/link'
 import { ClassForm } from '@/features/aulas/ClassForm'
 import { requirePlatformAccess } from '@/lib/billing/guard'
-import { getCurrentOrgId } from '@/lib/supabase/server'
+import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
 import { getOrgSports } from '@/lib/arenas/orgSports'
+import { getTeacherOptions } from '@/features/aulas/teacherOptions'
 
 export default async function NovaTurmaPage() {
   await requirePlatformAccess() // gate de cobranca; ver lib/billing/guard.ts
-  const orgSports = await getOrgSports(await getCurrentOrgId())
+  const adminClient = createAdminClient()
+  const orgId = await getCurrentOrgId()
+  const [orgSports, staff, { data: org }] = await Promise.all([
+    getOrgSports(orgId),
+    getStaffContext(),
+    adminClient.from('organizations').select('owner_id').eq('id', orgId).single(),
+  ])
+  const teachers = staff?.isOwner
+    ? await getTeacherOptions(adminClient, { orgId: orgId!, ownerId: org?.owner_id ?? null })
+    : []
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -20,7 +30,7 @@ export default async function NovaTurmaPage() {
           A turma fica visível para todos os alunos da academia.
         </p>
       </div>
-      <ClassForm orgSports={orgSports} />
+      <ClassForm orgSports={orgSports} isOwner={staff?.isOwner ?? false} teachers={teachers} />
     </div>
   )
 }
