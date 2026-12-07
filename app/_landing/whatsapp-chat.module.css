@@ -99,9 +99,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
   overflow: hidden;
-  box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  box-shadow: var(--lift-3);
   animation: panelIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   backdrop-filter: blur(20px);
 }

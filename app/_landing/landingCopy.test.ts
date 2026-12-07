@@ -93,6 +93,59 @@ describe('decisões de tratamento da landing', () => {
     expect(tsx.toLowerCase()).not.toMatch(/placeholder|logo aqui|your logo|lorem/)
   })
 
+  it('os rótulos de seção não são caixa alta espaçada', () => {
+    const css = readFileSync('app/landing.module.css', 'utf8')
+    const i = css.indexOf('.labelUp')
+    expect(css.slice(i, css.indexOf('}', i))).not.toContain('text-transform: uppercase')
+  })
+
+  it('recursos e passos têm relevo, e o ícone do recurso é um nicho afundado', () => {
+    const css = readFileSync('app/landing.module.css', 'utf8')
+    const bloco = (sel: string) => {
+      const i = css.search(new RegExp(`^\\${sel}\\s*\\{`, 'm'))
+      return css.slice(i, css.indexOf('}', i))
+    }
+    expect(bloco('.feat')).toContain('var(--lift-2)')
+    expect(bloco('.step')).toContain('var(--lift-2)')
+    expect(bloco('.featIc')).toContain('var(--well)')
+  })
+
+  it('a copy dos recursos cita a regra pela constante, sem número digitado', () => {
+    const renderizado = semComentarios(page)
+    expect(renderizado).toContain('classRuleHighlights()')
+    // "5h" digitado envelhece em silêncio quando CANCELLATION_WINDOW_HOURS mudar.
+    expect(renderizado).not.toMatch(/\b5h\b/)
+    expect(renderizado).not.toContain('dor de cabeça')
+  })
+
+  it('a seção da demo não confronta caderno nem WhatsApp', () => {
+    const demo = page.slice(page.indexOf('id="demo"'), page.indexOf('id="alunos"'))
+    expect(demo.toLowerCase()).not.toContain('caderno')
+    expect(demo).not.toMatch(/sem\s+WhatsApp/i)
+  })
+
+  it('o Reveal só envolve os dois blocos em que a entrada é parte do argumento', () => {
+    // Quando toda seção entra deslizando, nada entra: é o default genérico que
+    // a página está deixando. Fica a placa da Liga e as placas 3D do Wellhub.
+    const usos = page.match(/<Reveal[\s>]/g) ?? []
+    expect(usos).toHaveLength(2)
+    expect(page).toMatch(/<Reveal>\s*<LigaShowcase/)
+    expect(page).toMatch(/<Reveal>\s*<WellhubStage/)
+  })
+
+  it('o título de seção tem escala fluida e tracking fechado', () => {
+    const css = readFileSync('app/landing.module.css', 'utf8')
+    const i = css.indexOf('.khead h2')
+    const regra = css.slice(i, css.indexOf('}', i))
+    expect(regra).toMatch(/clamp\(/)
+    expect(regra).toMatch(/letter-spacing:\s*-0\.0[3-9]/)
+  })
+
+  it('o CTA fixo e a bolha do WhatsApp usam os degraus de elevação', () => {
+    expect(readFileSync('app/_landing/sticky-cta.module.css', 'utf8')).toContain('var(--lift-3)')
+    expect(readFileSync('app/_landing/whatsapp-chat.module.css', 'utf8')).toContain('var(--lift-3)')
+  })
+
   it('"Arena" e "Hub" são um item flex só, não dois', () => {
     // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
     // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de
@@ -102,8 +155,15 @@ describe('decisões de tratamento da landing', () => {
     expect(embrulhadas).toHaveLength(2) // cabeçalho e rodapé
   })
 
-  it('nenhum rótulo de botão termina em seta', () => {
-    expect(page).not.toMatch(/→\s*</)
+  it('nenhum rótulo de botão termina em seta, em nenhum componente da landing', () => {
+    // Inclui StickyCta e os demais de app/_landing: a guarda olhava só page.tsx e
+    // o CTA fixo do rodapé seguiu com "Criar conta grátis →".
+    const componentes = readdirSync('app/_landing')
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => `app/_landing/${f}`)
+    for (const arquivo of ['app/page.tsx', ...componentes]) {
+      expect(semComentarios(readFileSync(arquivo, 'utf8')), arquivo).not.toMatch(/\u2192/)
+    }
   })
 
   it('o hero não confronta mais o caderninho nem o grupo de WhatsApp', () => {

@@ -12,7 +12,7 @@
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: linear-gradient(135deg, #10162a, #0b1b33);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 90px rgba(217, 185, 140, 0.12);
+  box-shadow: var(--lift-3);
   overflow: hidden;
 }
 .bar {

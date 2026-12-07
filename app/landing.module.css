@@ -158,11 +158,23 @@
 }
 
 .labelUp {
+  /* Uma linha de quadra em areia + texto em caixa normal. O rótulo em CAIXA
+     ALTA espaçada é o tell mais repetido de template de SaaS; a linha dá o mesmo
+     papel de marcador sem o grito. As palavras ficam. */
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: var(--brand-2);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.labelUp::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--brand-3), var(--brand-2));
 }
 
 /* ============================================================
@@ -430,18 +442,19 @@
   margin: 0 auto 56px;
 }
 .khead h2 {
-  font-size: 44px;
+  /* Fluido de 320px a 1200px: um degrau seco de 44px para 32px deixa o tablet
+     com a pior versão dos dois. Tracking mais fechado no display. */
+  font-size: clamp(1.9rem, 1.1rem + 3.4vw, 2.75rem);
   font-weight: 800;
-  margin: 12px 0 14px;
-  line-height: 1.08;
+  letter-spacing: -0.035em;
+  margin: 14px 0 14px;
+  line-height: 1.06;
 }
 .khead p {
-  color: var(--mut);
-  font-size: 18px;
+  color: var(--mut-2);
+  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
 }
 @media (max-width: 720px) {
-  .khead h2 { font-size: 32px; }
-  .khead p { font-size: 16px; }
   .blk { padding: 72px 0; }
 }
 
@@ -466,13 +479,17 @@
 }
 .feat {
   position: relative;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 20px;
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--r-2);
   padding: 28px;
-  backdrop-filter: blur(20px);
-  transition: all 0.3s;
+  box-shadow: var(--lift-2);
+  transition: transform 0.25s, box-shadow 0.25s;
   overflow: hidden;
+}
+.feat:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--lift-3);
 }
 .feat::before {
   content: '';
@@ -494,20 +511,21 @@
 }
 .feat:hover::before { opacity: 1; }
 .featIc {
+  /* Nicho afundado: o ícone é leitura, não ação, então desce em vez de subir. */
   width: 52px;
   height: 52px;
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(217, 185, 140, 0.25), rgba(217, 185, 140, 0.05));
+  background: rgba(3, 10, 22, 0.55);
+  box-shadow: var(--well);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
   margin-bottom: 18px;
-  border: 1px solid rgba(217, 185, 140, 0.25);
   color: var(--brand-2);
 }
-.feat h3 { font-size: 19px; margin-bottom: 8px; }
-.feat p { color: var(--mut); font-size: 14.5px; line-height: 1.55; }
+.feat h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+.feat p { color: var(--mut-2); font-size: 14.5px; line-height: 1.55; }
 
 /* ===== Steps (como funciona) ===== */
 .steps {
@@ -520,11 +538,11 @@
 }
 .step {
   position: relative;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--r-2);
   padding: 28px;
-  backdrop-filter: blur(12px);
+  box-shadow: var(--lift-2);
 }
 .stepN {
   display: inline-flex;
@@ -539,10 +557,11 @@
   font-weight: 800;
   font-size: 17px;
   margin-bottom: 16px;
-  box-shadow: 0 4px 14px rgba(217, 185, 140, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 4px rgba(3, 8, 18, 0.55),
+    0 8px 18px rgba(168, 131, 79, 0.35);
 }
-.step h3 { font-size: 19px; margin-bottom: 6px; }
-.step p { color: var(--mut); font-size: 14.5px; }
+.step h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+.step p { color: var(--mut-2); font-size: 14.5px; }
 
 /* ===== Split (para alunos) ===== */
 .split {
