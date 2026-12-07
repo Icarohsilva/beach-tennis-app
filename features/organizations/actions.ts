@@ -128,6 +128,37 @@ export async function createAcademy(input: CreateAcademyInput): Promise<CreateAc
     .eq('user_id', created.user.id)
     .eq('organization_id', org.id)
 
+  // A Liga nasce LIGADA em academia nova. O default de DEFAULT_LIGA_SETTINGS segue
+  // desligado, e é ele que vale para quem já existe: a leitura é estrita
+  // (`liga_enabled === 'true'`, features/liga/settings.ts), então inverter aquele
+  // default alcançaria retroativamente TODA academia que nunca gravou a chave —
+  // inclusive quem desligou de propósito. Semear na criação liga só quem nasce daqui
+  // para a frente, que é exatamente o recorte desejado.
+  //
+  // O motivo do default desligado ("ranking quase vazio em academia que não preencheu
+  // a modalidade das turmas") pesa menos hoje: sportForAttendance cai no esporte único
+  // da academia quando a turma não tem modalidade, e completeOnboarding já coleta
+  // `sports`. Academia de uma modalidade pontua sem ninguém preencher nada; a de várias
+  // vê "N aulas não estão pontuando" no admin, que é o empurrão previsto.
+  //
+  // Depois da criação do usuário DE PROPÓSITO: system_settings.organization_id
+  // referencia organizations(id) SEM on delete cascade (20260616000100), ao contrário
+  // de platform_subscriptions acima. Gravar antes faria o rollback da org falhar por
+  // FK e deixaria academia órfã com o owner_document consumido — e ele é único global,
+  // então a pessoa nunca mais conseguiria recadastrar com o mesmo CPF/CNPJ.
+  //
+  // Best-effort: falhar aqui deixa a Liga desligada e o dono liga em Configurações.
+  // Nunca derruba um cadastro que já deu certo.
+  const { error: ligaErr } = await admin
+    .from('system_settings')
+    .upsert(
+      { organization_id: org.id, key: 'liga_enabled', value: 'true' },
+      { onConflict: 'organization_id,key' },
+    )
+  if (ligaErr) {
+    console.error('[createAcademy] falha ao ligar a Liga na academia nova', ligaErr)
+  }
+
   // Registra o aceite dos termos + contrato SaaS + DPA. Já rodamos 100% server-side
   // com created.user.id confiável — sem o risco de IDOR do fluxo de cadastro de aluno
   // (ver features/legal/actions.ts). Best-effort: não reverte a criação da academia.
