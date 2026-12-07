@@ -2,6 +2,7 @@
 import { createAdminClient, getActiveMembership, getActiveOrgId, getAuthUser, getCurrentOrg } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { SubscriptionCard } from '@/features/financeiro/SubscriptionCard'
 import { PaymentHistory } from '@/features/financeiro/PaymentHistory'
 import { MedicalForm } from '@/features/perfil/MedicalForm'
@@ -237,6 +238,21 @@ export default async function PerfilPage() {
         <div className="bg-surface-card border border-surface-border rounded-xl p-4">
           <NotificationToggle />
         </div>
+      </section>
+
+      {/* Ferramentas */}
+      <section>
+        <SectionHeader title="Ferramentas" />
+        <Link
+          href="/ferramentas"
+          className="flex items-center justify-between gap-3 rounded-xl border border-surface-border bg-surface-card p-4 transition-colors hover:border-brand-500/40"
+        >
+          <div>
+            <p className="text-sm font-semibold text-white">Placar, sorteio de duplas e mais</p>
+            <p className="mt-0.5 text-xs text-slate-400">Funciona mesmo sem aula marcada.</p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" />
+        </Link>
       </section>
 
       {/* Agenda externa */}

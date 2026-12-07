@@ -26,6 +26,13 @@ import { DayTimeline, type TimelineSession } from '@/features/painel/DayTimeline
 import { OccupancyPanel } from '@/features/painel/OccupancyPanel'
 import { AdminCalendar } from '@/features/painel/AdminCalendar'
 import { getAdminMonth } from '@/features/painel/adminMonthQuery'
+import { getSetupChecklist } from '@/features/painel/setupChecklistQuery'
+import { SetupChecklist } from '@/features/painel/SetupChecklist'
+import { getAttentionQueue } from '@/features/painel/attentionQueueQuery'
+import { AttentionQueue } from '@/features/painel/AttentionQueue'
+import { getOpenSlotsToday } from '@/features/painel/openSlotsQuery'
+import { OpenSlotsCard } from '@/features/painel/OpenSlotsCard'
+import { getDayUseTimelineToday } from '@/features/painel/dayUseTodayQuery'
 import { monthOf } from '@/lib/home/arenaAgenda'
 import { TrialCardActions } from './TrialCardActions'
 import Link from 'next/link'
@@ -119,7 +126,7 @@ export default async function AdminDashboardPage() {
     bookedBySession.set(b.session_id, (bookedBySession.get(b.session_id) ?? 0) + 1)
   }
 
-  const timeline: TimelineSession[] = sessions
+  const classTimeline: TimelineSession[] = sessions
     .map((s) => {
       const cls = Array.isArray(s.class) ? s.class[0] : s.class
       return {
@@ -130,13 +137,15 @@ export default async function AdminDashboardPage() {
         booked: bookedBySession.get(s.id) ?? 0,
         capacity: cls.max_students,
         kids: cls.type === 'kids',
+        kind: 'turma' as const,
+        href: `/admin/grade/${s.id}`,
       }
     })
     .sort((a, b) => a.start.localeCompare(b.start))
 
-  const dayBooked = timeline.reduce((sum, s) => sum + s.booked, 0)
-  const dayCapacity = timeline.reduce((sum, s) => sum + s.capacity, 0)
-  const byFill = [...timeline].sort(
+  const dayBooked = classTimeline.reduce((sum, s) => sum + s.booked, 0)
+  const dayCapacity = classTimeline.reduce((sum, s) => sum + s.capacity, 0)
+  const byFill = [...classTimeline].sort(
     (a, b) => b.booked / (b.capacity || 1) - a.booked / (a.capacity || 1),
   )
   const fullest = byFill[0]
@@ -156,14 +165,24 @@ export default async function AdminDashboardPage() {
   // aulas não gera grade nem edita turma; o calendário seria um mostruário de
   // botões que ele não pode apertar.
   const currentMonth = monthOf(today)
-  const calendar =
-    orgId && canAccessArea('aulas', isOwner)
-      ? await getAdminMonth({ orgId, monthISO: currentMonth, todayISO: today })
-      : null
 
-  const pulse = timeline.length === 0
+  const [calendar, setupChecklist, attentionQueue, openSlots, dayUseTimeline] = await Promise.all([
+    orgId && canAccessArea('aulas', isOwner)
+      ? getAdminMonth({ orgId, monthISO: currentMonth, todayISO: today })
+      : Promise.resolve(null),
+    getSetupChecklist(adminClient, orgId!),
+    getAttentionQueue(adminClient, { orgId: orgId!, trialsPending: trials.length }),
+    getOpenSlotsToday(adminClient, { orgId: orgId!, today }),
+    getDayUseTimelineToday(adminClient, { orgId: orgId!, today }),
+  ])
+
+  const timeline: TimelineSession[] = [...classTimeline, ...dayUseTimeline].sort(
+    (a, b) => a.start.localeCompare(b.start),
+  )
+
+  const pulse = classTimeline.length === 0
     ? 'Nenhuma aula na agenda de hoje.'
-    : `${timeline.length} ${timeline.length === 1 ? 'aula' : 'aulas'} hoje · ${dayBooked} ${dayBooked === 1 ? 'aluno esperado' : 'alunos esperados'}`
+    : `${classTimeline.length} ${classTimeline.length === 1 ? 'aula' : 'aulas'} hoje · ${dayBooked} ${dayBooked === 1 ? 'aluno esperado' : 'alunos esperados'}`
 
   const heroActions = [
     ...(canAccessArea('aulas', isOwner)
@@ -185,6 +204,12 @@ export default async function AdminDashboardPage() {
       <Reveal step={0}>
         <AdminHero orgName={org?.name ?? 'Painel'} pulse={pulse} actions={heroActions} />
       </Reveal>
+
+      {!setupChecklist.complete && (
+        <Reveal step={1} as="section">
+          <SetupChecklist items={setupChecklist.items} />
+        </Reveal>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Alunos ativos" value={activeStudents ?? 0} icon={Users} step={1} href="/admin/alunos" />
@@ -234,6 +259,8 @@ export default async function AdminDashboardPage() {
               emptiest={emptiest}
             />
 
+            {openSlots && <OpenSlotsCard data={openSlots} />}
+
             <div className="glass rounded-2xl border border-white/[0.07] p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Ações rápidas
@@ -257,10 +284,11 @@ export default async function AdminDashboardPage() {
         </Reveal>
       </div>
 
-      {trials.length > 0 && (
+      {attentionQueue.total > 0 && (
         <Reveal step={7} as="section">
-          <SectionHeader title="Aulas experimentais pendentes" href="/admin/alunos" linkLabel="ver alunos" />
+          <SectionHeader title="Precisa de você" />
           <div className="space-y-2">
+            <AttentionQueue signals={attentionQueue.signals} />
             {trials.map((t) => (
               <Card key={t.id} glass className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">

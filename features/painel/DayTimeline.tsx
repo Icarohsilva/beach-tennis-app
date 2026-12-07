@@ -10,12 +10,14 @@ import { OccupancyBar } from '@/components/ui/OccupancyBar'
 export interface TimelineSession {
   id: string
   className: string
-  /** 'HH:MM:SS' */
+  /** 'HH:MM:SS' ou 'HH:MM' — toMinutes() lê só as duas primeiras partes. */
   start: string
   end: string
   booked: number
   capacity: number
   kids: boolean
+  kind: 'turma' | 'day_use'
+  href: string
 }
 
 /** Converte 'HH:MM:SS' em minutos desde a meia-noite. */
@@ -64,7 +66,7 @@ export function DayTimeline({ sessions }: { sessions: TimelineSession[] }) {
               <NowMarker label={`${pad(Math.floor(nowMin / 60))}:${pad(nowMin % 60)}`} />
             )}
 
-            <Link href={`/admin/grade/${session.id}`} className="group block">
+            <Link href={session.href} className="group block">
               <div
                 className={cn(
                   'glass relative overflow-hidden rounded-2xl border p-3.5 transition-all duration-200 group-hover:-translate-y-0.5',
@@ -95,6 +97,11 @@ export function DayTimeline({ sessions }: { sessions: TimelineSession[] }) {
                         {session.className}
                       </p>
                       {session.kids && <Badge variant="kids">KIDS</Badge>}
+                      {session.kind === 'day_use' && (
+                        <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                          DAY USE
+                        </span>
+                      )}
                       {isLive && (
                         <span className="flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 text-[10px] font-bold text-brand-300">
                           <span className="relative flex h-1.5 w-1.5">
@@ -121,7 +128,9 @@ export function DayTimeline({ sessions }: { sessions: TimelineSession[] }) {
                   </div>
 
                   <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-400 transition-colors group-hover:text-brand-400">
-                    <span className="hidden sm:inline">Chamada</span>
+                    <span className="hidden sm:inline">
+                      {session.kind === 'turma' ? 'Chamada' : 'Ver'}
+                    </span>
                     <ChevronRight className="h-4 w-4" />
                   </span>
                 </div>

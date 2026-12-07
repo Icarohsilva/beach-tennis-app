@@ -51,6 +51,9 @@ const TURMA: Class = {
   max_students: 8,
   is_active: true,
   court: 1,
+  teacher_id: null,
+  teacher_class_value_cents: null,
+  teacher_split_percent: null,
 }
 
 const STANDINGS: StandingRow[] = [

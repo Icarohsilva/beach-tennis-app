@@ -14,6 +14,7 @@ import { formatWhatsApp, parseWhatsApp } from '@/lib/utils/phone'
 import { Card } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { SportsPicker } from '@/components/ui/SportsPicker'
+import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
 import * as Sentry from '@sentry/nextjs'
 
 function CadastroInner() {
@@ -377,8 +378,10 @@ function CadastroInner() {
 
 export default function CadastroPage() {
   return (
-    <Suspense fallback={null}>
-      <CadastroInner />
-    </Suspense>
+    <AuthPhotoScreen>
+      <Suspense fallback={null}>
+        <CadastroInner />
+      </Suspense>
+    </AuthPhotoScreen>
   )
 }

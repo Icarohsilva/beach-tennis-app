@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
 
 export default function CriarAcademiaPage() {
   const router = useRouter()
@@ -65,7 +66,8 @@ export default function CriarAcademiaPage() {
   }
 
   return (
-    <Card>
+    <AuthPhotoScreen>
+      <Card>
       <div className="h-1.5 -mx-4 -mt-4 mb-6 rounded-t-xl bg-gradient-to-r from-brand-500 to-brand-700" />
       <h2 className="text-lg font-semibold text-white mb-1">Crie sua academia</h2>
       <p className="text-slate-400 text-sm mb-6">Comece a gerenciar suas aulas em minutos.</p>
@@ -128,5 +130,6 @@ export default function CriarAcademiaPage() {
         <Link href="/login" className="hover:text-brand-400">Já tem conta? Entrar</Link>
       </div>
     </Card>
+    </AuthPhotoScreen>
   )
 }

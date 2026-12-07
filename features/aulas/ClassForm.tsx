@@ -8,11 +8,18 @@ import { Input } from '@/components/ui/Input'
 import { createClass } from './class-form-actions'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, decodeAudience, type Audience } from './classAudience'
+import type { TeacherOption } from './teacherOptions'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
-export function ClassForm({ orgSports }: { orgSports: string[] }) {
+interface ClassFormProps {
+  orgSports: string[]
+  isOwner: boolean
+  teachers: TeacherOption[]
+}
+
+export function ClassForm({ orgSports, isOwner, teachers }: ClassFormProps) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,6 +30,9 @@ export function ClassForm({ orgSports }: { orgSports: string[] }) {
     setError(null)
     const fd = new FormData(e.currentTarget)
     const { type, gender_restriction } = decodeAudience(fd.get('audience') as Audience)
+    const teacherId = (fd.get('teacher_id') as string) || null
+    const teacherValueReais = fd.get('teacher_class_value') as string
+    const teacherSplit = fd.get('teacher_split_percent') as string
     const result = await createClass({
       name: fd.get('name') as string,
       description: fd.get('description') as string,
@@ -34,6 +44,9 @@ export function ClassForm({ orgSports }: { orgSports: string[] }) {
       end_time: fd.get('end_time') as string,
       max_students: Number(fd.get('max_students')),
       court: Number(fd.get('court')),
+      teacher_id: teacherId,
+      teacher_class_value_cents: teacherId && teacherValueReais ? Math.round(Number(teacherValueReais) * 100) : null,
+      teacher_split_percent: teacherId && teacherSplit ? Number(teacherSplit) : null,
     })
     setPending(false)
     if (result.error) { setError(result.error); return }
@@ -109,6 +122,35 @@ export function ClassForm({ orgSports }: { orgSports: string[] }) {
           <Input name="max_students" type="number" required min="1" max="20" defaultValue="8" />
         </div>
       </div>
+      {isOwner && (
+        <div className="rounded-lg border border-surface-border p-3 space-y-3">
+          <p className="text-sm font-semibold text-white">Repasse (opcional)</p>
+          <p className="text-xs text-slate-500">
+            Defina um professor e um valor por aula pra calcular o repasse mensal. Deixe
+            em branco se esta turma não tem repasse.
+          </p>
+          <div>
+            <label className="text-sm text-slate-400 block mb-1">Professor</label>
+            <select name="teacher_id" className={SELECT_CLS} defaultValue="">
+              <option value="">Sem professor</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>{t.fullName}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm text-slate-400 block mb-1">Valor da aula (R$)</label>
+              <Input name="teacher_class_value" type="number" min="0" step="0.01" placeholder="40.00" />
+            </div>
+            <div>
+              <label className="text-sm text-slate-400 block mb-1">% do professor</label>
+              <Input name="teacher_split_percent" type="number" min="0" max="100" step="1" defaultValue="50" />
+            </div>
+          </div>
+        </div>
+      )}
+
       {error && <p className="text-red-400 text-sm">{error}</p>}
       <div className="flex gap-3 pt-2">
         <Button type="submit" disabled={pending}>
