@@ -26,6 +26,7 @@ export function DeleteAcademySection({
   const { confirm, dialog } = useConfirm()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [orphanedPaths, setOrphanedPaths] = useState<string[] | null>(null)
 
   async function handleDelete() {
     const { ok, text } = await confirm({
@@ -44,8 +45,44 @@ export function DeleteAcademySection({
         setError(res.error)
         return
       }
+      // Postgres não apaga arquivo de storage por SQL (só a Storage API) —
+      // com caminho órfão, mostra o que falta limpar na mão antes de sair da
+      // página; sem nenhum, a saída imediata é o caminho mais comum.
+      if (res.orphanedStoragePaths && res.orphanedStoragePaths.length > 0) {
+        setOrphanedPaths(res.orphanedStoragePaths)
+        return
+      }
       router.push('/super-admin/academias')
     })
+  }
+
+  if (orphanedPaths) {
+    return (
+      <section className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4">
+        <h2 className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+          Academia excluída — falta limpar arquivos
+        </h2>
+        <p className="mt-2 text-sm text-slate-300">
+          Esses arquivos continuam no Storage e precisam ser apagados pelo painel do Supabase
+          (Storage → bucket → caminho), um por um:
+        </p>
+        <ul className="mt-2 space-y-1">
+          {orphanedPaths.map((p) => (
+            <li key={p} className="rounded bg-surface px-2 py-1 text-xs text-slate-400">
+              <code>{p}</code>
+            </li>
+          ))}
+        </ul>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="mt-3"
+          onClick={() => router.push('/super-admin/academias')}
+        >
+          Voltar para academias
+        </Button>
+      </section>
+    )
   }
 
   return (
