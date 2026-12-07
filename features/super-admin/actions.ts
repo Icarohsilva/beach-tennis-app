@@ -40,6 +40,8 @@ export type PlatformAuditAction =
   | 'extend_trial'
   | 'grant_comp'
   | 'revoke_comp'
+  | 'message_org'
+  | 'delete_org'
 
 // A auditoria NUNCA derruba a ação: se o insert falhar, a operação já foi feita
 // e reverter seria pior. Falha vai para o log do servidor.
@@ -325,4 +327,86 @@ export async function setPlatformRefundStatus(
   if (error) return { error: 'Não foi possível atualizar a solicitação.' }
   revalidatePath('/super-admin/reembolsos')
   return {}
+}
+
+// ---------------------------------------------------------------------------
+// Contato com a academia e exclusão completa.
+// ---------------------------------------------------------------------------
+
+/**
+ * Registra, na auditoria, que um contato por WhatsApp foi iniciado com a
+ * academia. Fire-and-forget do lado do cliente: não trava a abertura do
+ * wa.me, só deixa rastro de "quando foi o último contato" — e é essa
+ * gravação que faz o botão de boas-vindas desaparecer depois de usado.
+ */
+export async function logAcademyContact(
+  orgId: string,
+  kind: 'checkin' | 'boas_vindas',
+): Promise<{ error?: string }> {
+  const gate = await requirePlatformAdmin()
+  if ('error' in gate) return { error: gate.error }
+  await recordAudit(gate.userId, orgId, 'message_org', { kind, channel: 'whatsapp' })
+  revalidatePath(`/super-admin/${orgId}`)
+  return {}
+}
+
+/**
+ * Exclusão completa e irreversível de uma academia. Revalida o nome digitado
+ * no servidor (defesa em profundidade: o cliente já trava isso antes de
+ * habilitar o botão), grava a auditoria ANTES da exclusão — depois dela a
+ * academia não existe mais para juntar com o log — e delega a exclusão de
+ * verdade à RPC `platform_delete_organization`, que tem a trava de sinal de
+ * vida e a preservação de usuário multi-academia.
+ */
+export async function deleteAcademyCompletely(
+  orgId: string,
+  confirmName: string,
+  note?: string,
+): Promise<{ error?: string; deletedProfiles?: number; orphanedStoragePaths?: string[] }> {
+  const gate = await requirePlatformAdmin()
+  if ('error' in gate) return { error: gate.error }
+  const admin = createAdminClient()
+
+  const { data: org } = await admin
+    .from('organizations')
+    .select('name, slug, city, state')
+    .eq('id', orgId)
+    .single()
+  if (!org) return { error: 'Academia não encontrada.' }
+  if (confirmName.trim() !== org.name) {
+    return { error: 'O nome digitado não confere com o nome da academia.' }
+  }
+
+  const [{ count: members }, { data: sub }] = await Promise.all([
+    admin.from('memberships').select('id', { count: 'exact', head: true }).eq('organization_id', orgId),
+    admin.from('platform_subscriptions').select('status').eq('organization_id', orgId).maybeSingle(),
+  ])
+
+  await recordAudit(
+    gate.userId,
+    orgId,
+    'delete_org',
+    {
+      name: org.name,
+      slug: org.slug,
+      city: org.city,
+      state: org.state,
+      members: members ?? 0,
+      subStatus: sub?.status ?? null,
+    },
+    note,
+  )
+
+  const { data, error } = await admin.rpc('platform_delete_organization', { target_org_id: orgId })
+  if (error) return { error: error.message }
+
+  revalidatePath('/super-admin')
+  revalidatePath('/super-admin/academias')
+  revalidatePath('/super-admin/auditoria')
+
+  const result = data as { deleted_profiles?: number; orphaned_storage_paths?: string[] } | null
+  return {
+    deletedProfiles: result?.deleted_profiles ?? 0,
+    orphanedStoragePaths: result?.orphaned_storage_paths ?? [],
+  }
 }
