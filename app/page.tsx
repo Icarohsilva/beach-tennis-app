@@ -20,7 +20,9 @@ import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquar
 // disto a landing tinha "R$ 49,90" escrito na mao: mudar o plano no codigo
 // deixava a vitrine anunciando um valor que o gateway nao cobrava mais.
 const PRICE_MONTHLY = PLATFORM_PLAN.priceMonthly.toFixed(2).replace('.', ',')
-const PRICE_DAILY = (PLATFORM_PLAN.priceMonthly / 30).toFixed(2).replace('.', ',')
+
+const QUOTE =
+  'O aplicativo ArenaHub salvou meus dias. Muito prático e fácil de manusear. Organizou minha agenda de aulas, facilitou os check-ins do Wellhub e TotalPass. O controle de presença, os créditos gerados. Tudo de bom. É um aplicativo completo. Recomendo demais.'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/arenahub.app/'
 const YOUTUBE_URL = 'https://www.youtube.com/@arenahub-app'
@@ -48,9 +50,10 @@ export default function LandingPage() {
             <span className={s.wordmark}>Arena<span className={s.dot}>Hub</span></span>
           </div>
           <div className={s.navlinks}>
+            <a href="#liga">Liga</a>
+            <a href="#wellhub">Wellhub</a>
             <a href="#rec">Recursos</a>
             <a href="#como">Como funciona</a>
-            <a href="#alunos">Para alunos</a>
             <a href="#preco">Preço</a>
             <a href="#faq">FAQ</a>
           </div>
@@ -103,7 +106,7 @@ export default function LandingPage() {
             <div className={s.freebie}>
               <span className={s.freebieItem}><span className={s.check}>✓</span> <b>1º mês grátis</b></span>
               <span className={s.freebieItem}><span className={s.check}>✓</span> Migração acompanhada</span>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> Seus dados exportáveis</span>
+              <span className={s.freebieItem}><span className={s.check}>✓</span> Integração Wellhub</span>
             </div>
           </div>
 
@@ -130,7 +133,7 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <div className={s.khead}>
             <div className={s.labelUp}>Liga e torneios</div>
-            <h2>O aluno não volta por obrigação. Volta pra <span className={s.hl}>subir de divisão</span>.</h2>
+            <h2>O aluno não volta por obrigação. Volta pra subir de divisão.</h2>
             <p>Presença vira ponto, ponto vira divisão e torneio vira história. Tudo na conta do aluno, dentro do mesmo app da sua arena.</p>
           </div>
           <Reveal>
@@ -146,7 +149,7 @@ export default function LandingPage() {
           <div className={s.wellGrid}>
             <div className={s.wellCopy}>
               <div className={s.labelUp}>Integração Wellhub</div>
-              <h2>O check-in acontece no Wellhub. A presença aparece <span className={s.hl}>sozinha</span> no ArenaHub.</h2>
+              <h2>O check-in acontece no Wellhub. A presença aparece sozinha no ArenaHub.</h2>
               <ul className={s.wellList}>
                 <li>O check-in do Wellhub vira presença na aula que o aluno reservou.</li>
                 <li>Pendência baixada e meta contada, sem ninguém digitar.</li>
@@ -165,7 +168,7 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <div className={s.khead}>
             <div className={s.labelUp}>Recursos</div>
-            <h2>Tudo num app só. <span className={s.hl}>Feito pra arena.</span></h2>
+            <h2>Tudo num app só. Feito pra arena.</h2>
             <p>Não é ERP genérico adaptado. É construído pra quem vive de agenda cheia.</p>
           </div>
           <div className={s.featGrid}>
@@ -208,7 +211,7 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <div className={s.khead}>
             <div className={s.labelUp}>Como funciona</div>
-            <h2>Da inscrição à <span className={s.hl}>primeira aula</span> em 5 minutos.</h2>
+            <h2>Da inscrição à primeira aula em 5 minutos.</h2>
           </div>
           <div className={s.steps}>
             <div className={s.step}>
@@ -235,53 +238,38 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <div className={s.khead}>
             <div className={s.labelUp}>Veja rodando</div>
-            <h2>A arena inteira <span className={s.hl}>num fluxo só</span>.</h2>
+            <h2>A arena inteira num fluxo só.</h2>
             <p>Do agendamento ao dinheiro no painel, sem trocar de ferramenta.</p>
           </div>
           <LiveDemo />
         </div>
       </section>
 
-      {/* PARA ALUNOS */}
-      <section className={s.blk} id="alunos">
+      {/* PARA ALUNOS: faixa curta, o aluno e o canal e nao o comprador */}
+      <section className={s.strip} id="alunos">
         <div className={s.wrap}>
-          <div className={s.split}>
-            <div
-              className={s.shot}
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, rgba(4,6,13,0.2), rgba(4,6,13,0.55)), url('/landing/aluno.jpg')",
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
-            >
-              <div className={`${s.floatingStat} ${s.fsTop}`}>
-                <div className={s.fsV}>Grátis</div>
-                <div className={s.fsL}>Aula experimental</div>
-              </div>
-              <div className={`${s.floatingStat} ${s.fsBot}`}>
-                <div className={s.fsV}>Sem</div>
-                <div className={s.fsL}>Compromisso</div>
-              </div>
-            </div>
-            <div className={s.splitContent}>
+          <div className={s.stripInner}>
+            <div className={s.stripCopy}>
               <div className={s.labelUp}>Para quem joga</div>
-              <h2>Achou um tempo? <span className={s.hl}>Achou uma arena.</span></h2>
-              <p>
-                Descobre arenas perto de você, vê horários, vibe e nível. Marca uma{' '}
-                <b>aula experimental gratuita</b> em segundos. Direto pelo app.
-              </p>
-              <div className={s.pin}><span className={s.pinIc}>📍</span> Busca por região e esporte</div>
-              <div className={s.pin}><span className={s.pinIc}>🎾</span> Aula experimental sem compromisso</div>
-              <div className={s.pin}><span className={s.pinIc}>⭐</span> Vê nível, horários e a galera da arena</div>
-              <div className={s.pin}><span className={s.pinIc}>🏆</span> Encontra torneios abertos na sua região</div>
-              <div style={{ marginTop: 24 }}>
-                <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/arenas">
-                  Encontrar uma arena
-                </Link>
-              </div>
+              <h3>Achou um tempo? Achou uma arena.</h3>
+              <p>Procure arenas perto de você, veja horários e marque uma aula experimental pelo app.</p>
             </div>
+            <Link className={`${s.btn} ${s.btnGhost}`} href="/arenas">
+              Encontrar uma arena
+            </Link>
           </div>
+        </div>
+      </section>
+
+      {/* DEPOIMENTO */}
+      <section className={s.blk}>
+        <div className={s.wrap}>
+          <figure className={s.quote}>
+            <blockquote>
+              <p>{QUOTE}</p>
+            </blockquote>
+            <figcaption>Academia Hudson Barros</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -290,14 +278,13 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <div className={s.khead}>
             <div className={s.labelUp}>Preço</div>
-            <h2>Um preço. <span className={s.hl}>Sem pegadinha.</span></h2>
+            <h2>Um preço. Sem pegadinha.</h2>
             <p>Sem taxa por aluno. Sem cobrança por funcionalidade. Sem surpresa na fatura.</p>
           </div>
           <div className={s.priceCard}>
-            <div className={s.priceBadge}>🎁 1º mês grátis</div>
+            <div className={s.priceBadge}>1º mês grátis</div>
             <h2>Arena profissional</h2>
             <div className={s.priceBig}>R$ {PRICE_MONTHLY}<small> /mês</small></div>
-            <div className={s.priceAnchor}>menos que uma aula avulsa · ~R$ {PRICE_DAILY}/dia</div>
             <p>Depois do mês grátis. Cancele quando quiser.</p>
             <p className={s.priceFinePrint}>
               Preço promocional de lançamento. Reajustes futuros seguem o critério do{' '}
@@ -312,14 +299,25 @@ export default function LandingPage() {
               <span className={s.priceFeat}>✓ Pix automático</span>
               <span className={s.priceFeat}>✓ Suporte por WhatsApp</span>
             </div>
-            <div className={s.priceReassure}>
-              <span>✓ 1º mês grátis</span>
-              <span>✓ Sem cartão</span>
-              <span>✓ Cancela em 1 clique</span>
-            </div>
             <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
               Criar conta grátis
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* PLATAFORMA: so o que o codigo prova */}
+      <section className={s.platform} data-platform-band>
+        <div className={s.wrap}>
+          <div className={s.platformInner}>
+            <div className={s.platformTitle}>Feito pra operar de verdade</div>
+            <ul className={s.platformList}>
+              <li>Dados separados por arena</li>
+              <li>Check-in Wellhub por webhook</li>
+              <li>Mercado Pago e Pix</li>
+              <li>Planilhas de torneio (.xlsx)</li>
+            </ul>
+            <a className={s.platformLink} href="#legal">Termos e privacidade</a>
           </div>
         </div>
       </section>
@@ -349,8 +347,8 @@ export default function LandingPage() {
               <p>A gente recebe o check-in direto deles. Não tem fila na recepção, não tem digitação de matrícula. Plugar e usar.</p>
             </details>
             <details className={s.faqItem}>
-              <summary>Preciso migrar os dados do meu caderno?</summary>
-              <p>Não precisa digitar tudo de uma vez. Você cadastra as turmas e vai adicionando os alunos conforme eles entram pelo link, sem planilha, sem migração forçada.</p>
+              <summary>E se eu já tenho alunos cadastrados em outro lugar?</summary>
+              <p>A gente monta a sua arena junto com você: turmas, horários e planos. Os alunos entram pelo seu link no ritmo deles. O histórico começa no ArenaHub no dia da virada.</p>
             </details>
             <details className={s.faqItem}>
               <summary>Meus alunos vão conseguir usar sozinhos?</summary>
@@ -368,8 +366,8 @@ export default function LandingPage() {
       <section className={s.finalCta} data-final-cta>
         <div className={s.finalCtaBg} />
         <div className={s.wrap}>
-          <h2>Sua arena lotada começa <span className={s.hl}>hoje</span>.</h2>
-          <p>1º mês grátis. Sem cartão. 5 minutos pra configurar. Depois disso, é só ver a agenda encher.</p>
+          <h2>Sua arena lotada começa hoje.</h2>
+          <p>1º mês grátis e a gente acompanha a montagem. Depois é só ver a agenda encher.</p>
           <div className={s.cluster}>
             <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
               Criar conta grátis
@@ -445,7 +443,7 @@ export default function LandingPage() {
             </a>
           </div>
         </div>
-        <div className={s.wrap}>
+        <div className={s.wrap} id="legal">
           <LegalFooterLinks className="mt-4" />
         </div>
       </footer>

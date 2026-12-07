@@ -146,6 +146,70 @@ describe('decisões de tratamento da landing', () => {
     expect(readFileSync('app/_landing/whatsapp-chat.module.css', 'utf8')).toContain('var(--lift-3)')
   })
 
+  it('o preço não é mais ancorado no barato', () => {
+    expect(page).not.toContain('menos que uma aula avulsa')
+    expect(page).not.toContain('PRICE_DAILY')
+    // O valor continua vindo de PLATFORM_PLAN, e a letra miúda do contrato fica.
+    expect(page).toContain('PLATFORM_PLAN')
+    expect(page).toContain('/legal/contrato-assinatura-saas')
+  })
+
+  it('a migração é respondida por onboarding assistido, não por importação', () => {
+    expect(page).toMatch(/monta a sua arena|montamos a sua arena/i)
+    // Não existe importador de alunos no repositório: a página não pode prometer um.
+    expect(page).not.toMatch(/import(a|ação) (dos|de) (seus )?dados/i)
+    expect(page.toLowerCase()).not.toContain('caderno')
+  })
+
+  it('a faixa de plataforma não afirma o que o código não prova', () => {
+    const renderizado = semComentarios(page)
+    for (const claim of ['LGPD', 'uptime', 'SLA', 'backup']) {
+      expect(renderizado, claim).not.toContain(claim)
+    }
+    // A arena só exporta planilha DE TORNEIO (confrontos, camisas, lista do
+    // grupo). Não há exportação da base de alunos nem do financeiro, então
+    // "seus dados exportáveis" prometeria mais do que o código entrega.
+    expect(renderizado).not.toMatch(/dados exportáve|exportação de dados|exporte seus dados/i)
+    expect(renderizado).toContain('data-platform-band')
+    expect(renderizado).toContain('href="#legal"')
+  })
+
+  it('o depoimento da Academia Hudson Barros está na página, verbatim, antes do preço', () => {
+    const texto = page.replace(/\s+/g, ' ')
+    const depoimento =
+      'O aplicativo ArenaHub salvou meus dias. Muito prático e fácil de manusear. ' +
+      'Organizou minha agenda de aulas, facilitou os check-ins do Wellhub e TotalPass. ' +
+      'O controle de presença, os créditos gerados. Tudo de bom. É um aplicativo completo. ' +
+      'Recomendo demais.'
+    expect(texto).toContain(depoimento)
+    expect(texto).toContain('Academia Hudson Barros')
+    expect(texto.indexOf(depoimento)).toBeLessThan(texto.indexOf('id="preco"'))
+  })
+
+  it('"Para alunos" virou faixa: sem foto, sem números flutuantes e fora do menu', () => {
+    expect(page).not.toContain('floatingStat')
+    expect(page).not.toContain('s.shot')
+    expect(page).not.toContain('href="#alunos"')
+    expect(page).toContain('href="/arenas"')
+  })
+
+  it('o gradiente .hl existe em um lugar só: o hero', () => {
+    // Repetido em toda seção é tell de página gerada (Decisão 9 do design doc).
+    expect(page.match(/s\.hl\b/g) ?? []).toHaveLength(1)
+    expect(page.indexOf('s.hl')).toBeLessThan(page.indexOf('{/* SPORTS'))
+  })
+
+  it('a promessa do hero não passa do que o código entrega', () => {
+    const hero = page.slice(page.indexOf('{/* HERO */}'), page.indexOf('{/* SPORTS'))
+    expect(hero).not.toMatch(/exportáve/i)
+  })
+
+  it('o cartão de preço usa o degrau mais alto', () => {
+    const css = readFileSync('app/landing.module.css', 'utf8')
+    const i = css.search(/^\.priceCard\s*\{/m)
+    expect(css.slice(i, css.indexOf('}', i))).toContain('var(--lift-3)')
+  })
+
   it('"Arena" e "Hub" são um item flex só, não dois', () => {
     // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
     // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de
