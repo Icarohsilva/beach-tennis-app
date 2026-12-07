@@ -52,6 +52,47 @@ describe('decisões de tratamento da landing', () => {
     expect(semComentarios(src)).not.toMatch(/\+\s?\d/)
   })
 
+  it('o 3D do Wellhub desliga em celular e sob movimento reduzido', () => {
+    const css = readFileSync('app/_landing/wellhub-stage.module.css', 'utf8')
+    expect(css).toContain('prefers-reduced-motion')
+    expect(css).toMatch(/@media \(max-width: 6[34]0px\)/)
+    // Desligar a perspectiva é o que impede o transform de pintar fora da tela
+    // em 320px: o 3D desenha fora da caixa de layout, o elemento "mede certo e
+    // pinta errado", e o overflow-x: clip esconde o estouro sem barra de rolagem.
+    expect(css).toMatch(/perspective:\s*none|transform:\s*none/)
+    // Sem backdrop-filter dentro do contexto 3D: os dois juntos derrubam Android
+    // de entrada. Comentário de CSS fica de fora: o arquivo explica a regra citando o nome.
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('backdrop-filter')
+  })
+
+  it('o estado em repouso do Wellhub conta a história sem animação', () => {
+    // Sob movimento reduzido o check-in tem de aparecer JÁ CHEGADO, não ausente.
+    // Por isso o texto que conta a história é estático no JSX; a animação é só
+    // o trajeto decorativo.
+    const tsx = readFileSync('app/_landing/WellhubStage.tsx', 'utf8')
+    expect(tsx).toContain('Check-in confirmado')
+    expect(tsx).toContain('via Wellhub')
+    const css = readFileSync('app/_landing/wellhub-stage.module.css', 'utf8')
+    const reduced = css.slice(css.indexOf('prefers-reduced-motion'))
+    expect(reduced).toMatch(/animation:\s*none/)
+  })
+
+  it('não promete paridade com o TotalPass no bloco de integração', () => {
+    expect(readFileSync('app/_landing/WellhubStage.tsx', 'utf8')).not.toContain('TotalPass')
+    // A seção do Wellhub, do id dela até a seguinte, sem comentários.
+    const renderizado = semComentarios(page)
+    const bloco = renderizado.slice(renderizado.indexOf('id="wellhub"'), renderizado.indexOf('id="rec"'))
+    expect(bloco).toContain('WellhubStage')
+    expect(bloco).not.toContain('TotalPass')
+  })
+
+  it('não existe placeholder de logo visível no bloco do Wellhub', () => {
+    // Regra global: nada é mergeado com placeholder de logo visível. O nome da
+    // marca em texto é referência; uma caixa desenhada fingindo ser o logo não é.
+    const tsx = readFileSync('app/_landing/WellhubStage.tsx', 'utf8')
+    expect(tsx.toLowerCase()).not.toMatch(/placeholder|logo aqui|your logo|lorem/)
+  })
+
   it('"Arena" e "Hub" são um item flex só, não dois', () => {
     // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
     // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de

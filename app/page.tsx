@@ -9,6 +9,7 @@ import { StickyCta } from './_landing/StickyCta'
 import { QuadraViva } from './_landing/QuadraViva'
 import { HeroStage } from './_landing/HeroStage'
 import { LigaShowcase } from './_landing/LigaShowcase'
+import { WellhubStage } from './_landing/WellhubStage'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquare } from 'lucide-react'
@@ -132,6 +133,29 @@ export default function LandingPage() {
           <Reveal>
             <LigaShowcase />
           </Reveal>
+        </div>
+      </section>
+
+      {/* WELLHUB: a integração, em 3D. Só o Wellhub: TotalPass segue citado onde já
+          era (recursos, preço, FAQ), nunca como placa simétrica aqui. */}
+      <section className={s.blk} id="wellhub">
+        <div className={s.wrap}>
+          <div className={s.wellGrid}>
+            <Reveal>
+              <div className={s.wellCopy}>
+                <div className={s.labelUp}>Integração Wellhub</div>
+                <h2>O check-in acontece no Wellhub. A presença aparece <span className={s.hl}>sozinha</span> no ArenaHub.</h2>
+                <ul className={s.wellList}>
+                  <li>O check-in do Wellhub vira presença na aula que o aluno reservou.</li>
+                  <li>Pendência baixada e meta contada, sem ninguém digitar.</li>
+                  <li>Arena sem a integração oficial? O aluno envia o print e o sistema lê em segundos.</li>
+                </ul>
+              </div>
+            </Reveal>
+            <Reveal>
+              <WellhubStage />
+            </Reveal>
+          </div>
         </div>
       </section>
 

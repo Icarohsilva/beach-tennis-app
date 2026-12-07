@@ -442,6 +442,8 @@ o resto da página nasce renderizado.
 
 - [ ] **Step 7: Restilizar a bolha e o CTA fixo**
 
+> **Achado na Tarefa 5:** o `StickyCta` ainda renderiza "Criar conta grátis →". A guarda de seta só olha `app/page.tsx`; nesta tarefa, tire a seta daqui **e** estenda o teste de seta para todo `.tsx` de `app/_landing`.
+
 Modify: `app/_landing/StickyCta.tsx` + seu CSS, `app/_landing/WhatsAppChat.tsx` + seu CSS. **Os
 dois ficam** — a bolha é canal de lead vivo, cortá-la é decisão comercial, não de acabamento. Só
 passam a usar os degraus da Tarefa 2 (`--lift-3` no CTA fixo, que flutua sobre tudo) em vez das

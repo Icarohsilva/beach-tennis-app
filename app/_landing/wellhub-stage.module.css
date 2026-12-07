@@ -1,0 +1,279 @@
+/* app/_landing/wellhub-stage.module.css
+   Tokens --lift-*, --r-*, --plate*, --well, --brand* vêm do `.page`.
+
+   Duas regras que moldam este arquivo inteiro:
+   1. SEM backdrop-filter dentro do contexto 3D. Os dois juntos derrubam Android
+      de entrada; a profundidade aqui vem de transform, gradiente e sombra.
+   2. O 3D só existe onde cabe. `transform` pinta fora da caixa de layout: o
+      elemento mede certo e desenha errado, e o overflow-x: clip de html/body
+      esconde o estouro sem barra de rolagem (defeito 4 do CLAUDE.md). Abaixo de
+      640px a perspectiva sai e as placas viram uma pilha comum. */
+
+.stage {
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+  display: flex;
+  justify-content: center;
+  /* A folga é do próprio 3D: a placa de cima sobe e a de baixo desce além da
+     caixa, e o stage precisa reservar o espaço para não invadir a seção vizinha. */
+  padding: 40px 0 56px;
+  min-width: 0;
+}
+
+.scene {
+  position: relative;
+  width: min(100%, 400px);
+  height: 330px;
+  transform-style: preserve-3d;
+  transform: rotateX(20deg) rotateY(-26deg);
+}
+
+/* ---- Placas ---- */
+.plate {
+  position: absolute;
+  border-radius: var(--r-2);
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: var(--lift-3);
+  padding: 14px;
+  color: #e9eef7;
+}
+.plateA {
+  top: 0;
+  left: 0;
+  width: 82%;
+  transform: translateZ(80px);
+}
+.plateB {
+  bottom: 0;
+  right: 0;
+  width: 92%;
+  transform: translateZ(0);
+}
+
+/* A sombra da placa de cima, projetada na de baixo: mesmo tamanho, deslocada
+   para baixo e para a direita (a luz vem de cima e da esquerda) e desfocada. É
+   `filter: blur`, não backdrop-filter. */
+.shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 82%;
+  height: 112px;
+  border-radius: var(--r-2);
+  background: rgba(2, 6, 16, 0.6);
+  filter: blur(18px);
+  transform: translateZ(1px) translate(34px, 70px);
+}
+
+.plateHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.plateTitle {
+  font-size: 13px;
+  font-weight: 650;
+  min-width: 0;
+}
+.plateMeta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #93a5bf;
+}
+
+/* Slot do logo: dimensionado para o arquivo oficial, ocupado por texto até lá. */
+.logoSlot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 96px;
+  height: 28px;
+  font-family: var(--font-sora), sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #f3ede2;
+}
+
+/* ---- Check-in (placa de cima) ---- */
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-1);
+  background: rgba(3, 10, 22, 0.5);
+  box-shadow: var(--well);
+}
+.confirmDot {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #86efac, #22a55a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 4px rgba(134, 239, 172, 0.14);
+}
+.confirmTitle {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.confirmSub {
+  font-size: 11.5px;
+  color: #93a5bf;
+  margin-top: 1px;
+}
+
+/* ---- Presença (placa de baixo) ---- */
+.roll {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-1);
+  background: rgba(3, 10, 22, 0.5);
+  box-shadow: var(--well);
+  font-size: 12.5px;
+}
+.personNew {
+  /* A linha que o check-in preencheu: em repouso já está assim. */
+  background: rgba(217, 185, 140, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(217, 185, 140, 0.35);
+}
+.avatar {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--plate-hi);
+  color: #e9eef7;
+}
+.personName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tagWell,
+.tagOk,
+.tagWait {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.tagWell {
+  color: #0b1b33;
+  background: var(--brand);
+}
+.tagOk {
+  color: #86efac;
+  background: rgba(134, 239, 172, 0.12);
+}
+.tagWait {
+  color: #93a5bf;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ---- O trajeto ----
+   Decorativo: em repouso é invisível (opacity 0), e o que conta a história é o
+   texto das duas placas. Só a animação o mostra, descendo da placa de cima até a
+   linha da Marina. */
+.chip {
+  position: absolute;
+  top: 78px;
+  left: 18%;
+  z-index: 3;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0b1b33;
+  background: linear-gradient(135deg, var(--brand-2), var(--brand-3));
+  box-shadow: 0 6px 16px rgba(168, 131, 79, 0.5);
+  opacity: 0;
+  transform: translateZ(80px);
+  animation: wellhub-drop 3.6s ease-in-out infinite;
+}
+@keyframes wellhub-drop {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translate3d(0, 0, 80px);
+  }
+  22% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 128px, 4px);
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 128px, 0);
+  }
+}
+
+/* ---- Celular ----
+   Abaixo de 640px a perspectiva sai e as placas viram uma pilha comum. O
+   `transform: none` é o que impede o 3D de pintar fora da tela em 320px. */
+@media (max-width: 640px) {
+  .stage {
+    perspective: none;
+    padding: 8px 0 0;
+  }
+  .scene {
+    transform: none;
+    height: auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .plate,
+  .plateA,
+  .plateB {
+    position: static;
+    width: 100%;
+    transform: none;
+  }
+  /* No DOM a placa de baixo vem primeiro (é a que o 3D pinta atrás); na pilha
+     a história se lê de cima para baixo: primeiro o check-in, depois a presença. */
+  .plateA {
+    order: 1;
+  }
+  .plateB {
+    order: 2;
+  }
+  .shadow,
+  .chip {
+    display: none;
+  }
+}
+
+/* ---- Movimento reduzido ----
+   O 3D parado continua sendo 3D e continua legível: o que sai é o movimento. O
+   check-in já está chegado (a linha da Marina e a placa de cima são estáticas). */
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    animation: none;
+    opacity: 0;
+  }
+}
