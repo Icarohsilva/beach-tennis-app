@@ -6,24 +6,36 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Plug } from 'lucide-react'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
+import { WhatsAppButton } from '@/components/ui/WhatsAppButton'
+import { Plug, HelpCircle } from 'lucide-react'
 import {
   connectIntegration,
   disconnectIntegration,
   resolvePendingCheckin,
 } from '@/features/checkin/actions'
 import { wellhubMemberName } from '@/lib/checkin/wellhub'
+import { buildWellhubRequestMessage } from '@/lib/checkin/partnerRequestMessage'
+import { buildWhatsAppShareUrl } from '@/lib/utils/whatsappLink'
 import type { OrgIntegrationView, PendingCheckin } from '@/types'
 
 interface Props {
   wellhub: OrgIntegrationView | null
   totalpass: OrgIntegrationView | null
+  orgName: string
   pending: PendingCheckin[]
   students: { id: string; full_name: string }[]
   webhookUrl: string
 }
 
-export function IntegracoesClient({ wellhub, totalpass, pending, students, webhookUrl }: Props) {
+export function IntegracoesClient({
+  wellhub,
+  totalpass,
+  orgName,
+  pending,
+  students,
+  webhookUrl,
+}: Props) {
   const router = useRouter()
   const [gymId, setGymId] = useState(wellhub?.gym_id ?? '')
   const [secret, setSecret] = useState('')
@@ -121,7 +133,11 @@ export function IntegracoesClient({ wellhub, totalpass, pending, students, webho
         </div>
       </Card>
 
+      <WellhubHelpCard orgName={orgName} webhookUrl={webhookUrl} />
+
       <TotalpassCard totalpass={totalpass} />
+
+      <TotalpassHelpCard />
 
       <Card>
         <h2 className="text-lg font-semibold text-white mb-4">Check-ins pendentes</h2>
@@ -283,5 +299,54 @@ function TotalpassCard({ totalpass }: { totalpass: OrgIntegrationView | null }) 
         </div>
       </div>
     </Card>
+  )
+}
+
+function WellhubHelpCard({ orgName, webhookUrl }: { orgName: string; webhookUrl: string }) {
+  const [copied, setCopied] = useState(false)
+  const message = buildWellhubRequestMessage({ orgName, webhookUrl })
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(message)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Sem permissão de clipboard (navegador antigo/sem HTTPS) — a tela não quebra.
+    }
+  }
+
+  return (
+    <CollapsibleCard
+      title="Como conseguir essas credenciais"
+      icon={<HelpCircle className="h-5 w-5" />}
+    >
+      <p className="text-sm text-slate-300 mb-3">
+        O Gym ID, o webhook secret e a API key são entregues pela própria Wellhub ao fechar o
+        contrato de Access Control API. Fale com quem te atende lá e peça os três, já pedindo
+        também que cadastrem a nossa URL de webhook (mostrada acima) como webhook de check-in.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <WhatsAppButton href={buildWhatsAppShareUrl(message)}>Pedir pelo WhatsApp</WhatsAppButton>
+        <Button type="button" variant="ghost" onClick={handleCopy}>
+          {copied ? 'Copiado!' : 'Copiar texto'}
+        </Button>
+      </div>
+    </CollapsibleCard>
+  )
+}
+
+function TotalpassHelpCard() {
+  return (
+    <CollapsibleCard
+      title="Como conseguir a place_api_key"
+      icon={<HelpCircle className="h-5 w-5" />}
+    >
+      <p className="text-sm text-slate-300">
+        Acesse o <strong>Portal de Parceiros da TotalPass</strong> → <strong>Integrações</strong>{' '}
+        → <strong>Configurar integrações</strong> → selecione <strong>ArenaHub</strong> →{' '}
+        <strong>Gerar place_api_key</strong>. Depois é só colar a chave aqui ao lado.
+      </p>
+    </CollapsibleCard>
   )
 }
