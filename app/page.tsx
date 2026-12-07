@@ -279,7 +279,10 @@ export default function LandingPage() {
             <blockquote>
               <p>{QUOTE}</p>
             </blockquote>
-            <figcaption>Academia Hudson Barros</figcaption>
+            <figcaption>
+              Academia Hudson Barros
+              <span className={s.quoteMeta}>Beach Tennis, Contagem/MG</span>
+            </figcaption>
           </figure>
         </div>
       </section>

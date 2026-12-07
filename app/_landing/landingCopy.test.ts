@@ -183,6 +183,8 @@ describe('decisões de tratamento da landing', () => {
       'Recomendo demais.'
     expect(texto).toContain(depoimento)
     expect(texto).toContain('Academia Hudson Barros')
+    // Prova social identificada: modalidade e cidade, como a auditoria pediu.
+    expect(texto).toContain('Beach Tennis, Contagem/MG')
     expect(texto.indexOf(depoimento)).toBeLessThan(texto.indexOf('id="preco"'))
   })
 

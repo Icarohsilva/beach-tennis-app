@@ -585,6 +585,13 @@
   letter-spacing: -0.01em;
   color: var(--ink);
 }
+.quoteMeta {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--mut);
+}
 .quote figcaption {
   margin-top: 18px;
   font-size: 13px;
