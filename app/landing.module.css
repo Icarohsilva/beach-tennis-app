@@ -17,6 +17,38 @@
   --card: rgba(255, 255, 255, 0.03);
   --card-strong: rgba(255, 255, 255, 0.05);
 
+  /* ---- Luz de quadra: profundidade num fundo escuro ----
+     Num fundo claro, relevo é sombra preta: dá de graça. Em #0b1b33 sombra
+     preta é invisível, então a profundidade aqui é MODELADA — uma única fonte
+     de luz acima e à esquerda, como o refletor de uma quadra à noite.
+
+     Toda superfície elevada tem as três partes, sempre na mesma direção:
+       1. brilho na aresta DE CIMA (inset, branco baixo) — onde a luz bate;
+       2. sombra de CONTATO, curta e dura, logo abaixo — o que cola a placa
+          na superfície de baixo e é o que o olho lê como "está apoiado";
+       3. sombra de AMBIENTE, larga e difusa, para baixo e um pouco à direita.
+     Sombra igual nos quatro lados é o erro clássico: lê como borrão, não
+     como relevo, porque nenhuma luz real vem de todos os lados ao mesmo tempo.
+
+     O raio codifica a altura: quanto mais alto, mais arredondado. Por isso
+     --r-1/2/3 andam em par com --lift-1/2/3 e não são escolhidos à parte.  */
+  --pit: #06101f;
+  --plate: #13284a;
+  --plate-hi: #1b3560;
+
+  --lift-1: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 4px rgba(3, 8, 18, 0.5),
+    0 8px 20px rgba(3, 8, 18, 0.35);
+  --lift-2: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 2px 4px rgba(3, 8, 18, 0.5),
+    0 18px 40px rgba(3, 8, 18, 0.55);
+  --lift-3: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(3, 8, 18, 0.6),
+    0 40px 80px rgba(2, 6, 16, 0.7);
+  /* O oposto: afundado. Luz some na aresta de cima, devolve na de baixo. */
+  --well: inset 0 2px 6px rgba(2, 6, 16, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+
+  --r-1: 10px;
+  --r-2: 18px;
+  --r-3: 28px;
+
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-inter), system-ui, sans-serif;
@@ -55,38 +87,63 @@
   gap: 8px;
   font-weight: 600;
   font-size: 14px;
-  padding: 10px 18px;
-  border-radius: 10px;
+  padding: 11px 20px;
+  border-radius: var(--r-1);
   border: 0;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.2s;
+  transition: box-shadow 0.2s, transform 0.2s, background 0.2s, border-color 0.2s;
   font-family: inherit;
   line-height: 1;
+}
+/* O anel de foco mora no .btn, e não em cada variante, porque trocar a sombra
+   de uma variante é exatamente onde o foco de teclado some: `box-shadow` é uma
+   propriedade só, e quem reescreve a do :hover sem lembrar do :focus-visible
+   apaga o anel sem perceber. Aqui o anel é `outline`, que nenhuma sombra
+   sobrescreve. O offset existe para o anel não encostar na borda do botão,
+   onde ele se confundiria com o brilho de aresta do relevo. */
+.btn:focus-visible {
+  outline: 3px solid #e8d3b0;
+  outline-offset: 3px;
 }
 .btnPrimary {
   background: linear-gradient(135deg, var(--brand), var(--brand-3));
   color: #0b1b33;
-  box-shadow: 0 6px 20px rgba(217, 185, 140, 0.35);
+  /* Mesma anatomia do --lift-1, com o halo trocado para a cor do botão: areia
+     sobre marinho devolve luz, não sombra. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 4px rgba(3, 8, 18, 0.55),
+    0 10px 26px rgba(168, 131, 79, 0.4);
 }
 .btnPrimary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(217, 185, 140, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 6px rgba(3, 8, 18, 0.55),
+    0 16px 38px rgba(168, 131, 79, 0.55);
+}
+/* Pressionado afunda: o brilho sai da aresta de cima e o contato encurta. Sem
+   isso o botão sobe no hover e nunca mais desce, que é o tell de relevo falso. */
+.btnPrimary:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(60, 40, 10, 0.45), 0 1px 2px rgba(3, 8, 18, 0.6);
 }
 .btnGhost {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--plate);
   color: #e2e8f0;
   border: 1px solid var(--border-strong);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--lift-1);
 }
 .btnGhost:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--plate-hi);
   border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+.btnGhost:active {
+  transform: translateY(1px);
+  box-shadow: var(--well);
 }
 .btnLg {
-  padding: 14px 26px;
+  padding: 15px 28px;
   font-size: 15px;
-  border-radius: 12px;
+  border-radius: var(--r-2);
 }
 
 /* ===== Eyebrow / Label ===== */

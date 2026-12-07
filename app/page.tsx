@@ -61,7 +61,7 @@ export default function LandingPage() {
               Entrar
             </Link>
             <Link className={`${s.btn} ${s.btnPrimary}`} href="/criar-academia">
-              Criar grátis →
+              Criar grátis
             </Link>
           </div>
         </div>
@@ -87,7 +87,7 @@ export default function LandingPage() {
             </p>
             <div className={s.cluster}>
               <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
-                Criar conta grátis →
+                Criar conta grátis
               </Link>
               <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo">
                 ▶ Ver funcionando
@@ -323,7 +323,7 @@ export default function LandingPage() {
                 <div className={s.pin}><span className={s.pinIc}>🏆</span> Encontra torneios abertos na sua região</div>
                 <div style={{ marginTop: 24 }}>
                   <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/arenas">
-                    Encontrar uma arena →
+                    Encontrar uma arena
                   </Link>
                 </div>
               </div>
@@ -367,7 +367,7 @@ export default function LandingPage() {
               <span>✓ Cancela em 1 clique</span>
             </div>
             <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
-              Criar conta grátis →
+              Criar conta grátis
             </Link>
           </div>
         </div>
@@ -423,7 +423,7 @@ export default function LandingPage() {
           <p>1º mês grátis. Sem cartão. 5 minutos pra configurar. Depois disso, é só ver a agenda encher.</p>
           <div className={s.cluster}>
             <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
-              Criar conta grátis →
+              Criar conta grátis
             </Link>
             <a
               className={`${s.btn} ${s.btnGhost} ${s.btnLg}`}
