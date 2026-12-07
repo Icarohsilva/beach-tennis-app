@@ -33,7 +33,12 @@ export function StickyCta() {
 
   return (
     <div className={`${s.bar} ${visible ? s.show : ''}`} aria-hidden={!visible}>
-      <Link className={s.cta} href="/criar-academia" tabIndex={visible ? 0 : -1}>
+      <Link
+        className={s.cta}
+        href="/criar-academia"
+        tabIndex={visible ? 0 : -1}
+        data-umami-event="cta-criar-conta-sticky"
+      >
         Criar conta grátis
       </Link>
     </div>

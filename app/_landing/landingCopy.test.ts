@@ -293,4 +293,30 @@ describe('decisões de tratamento da landing', () => {
     expect(page).toMatch(/price:\s*PLATFORM_PLAN\.priceMonthly/)
     expect(page).toContain("canonical: '/'")
   })
+
+  it('a landing mede visita e clique de conversão com o Umami, sem cookie', () => {
+    const analytics = readFileSync('app/_landing/Analytics.tsx', 'utf8')
+    expect(analytics).toContain('https://cloud.umami.is/script.js')
+    expect(analytics).toContain('a0b9417e-f980-4e3f-9698-ed2972260dc5')
+    // Só conta o domínio de produção: preview e localhost não sujam o funil.
+    expect(analytics).toContain('data-domains="arenahub.website"')
+    expect(page).toContain('<Analytics />')
+
+    // Todo caminho de cadastro e de conversa tem evento nomeado, e cada
+    // posição tem nome próprio: é o que diz QUAL botão converte.
+    const eventos = Array.from((page + readFileSync('app/_landing/StickyCta.tsx', 'utf8')).matchAll(/data-umami-event="([^"]+)"/g)).map((m) => m[1])
+    for (const nome of [
+      'cta-criar-conta-nav',
+      'cta-criar-conta-hero',
+      'cta-ver-funcionando',
+      'cta-criar-conta-preco',
+      'cta-criar-conta-final',
+      'cta-criar-conta-sticky',
+      'cta-whatsapp-final',
+      'link-sou-aluno',
+    ]) {
+      expect(eventos, nome).toContain(nome)
+    }
+    expect(new Set(eventos).size).toBe(eventos.length)
+  })
 })

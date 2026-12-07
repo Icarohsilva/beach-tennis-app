@@ -12,6 +12,7 @@ import { HeroStage } from './_landing/HeroStage'
 import { LigaShowcase } from './_landing/LigaShowcase'
 import { WellhubStage } from './_landing/WellhubStage'
 import { CheckIcon } from './_landing/CheckIcon'
+import { Analytics } from './_landing/Analytics'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { classRuleHighlights } from '@/lib/landing/showcase'
@@ -57,6 +58,7 @@ export default function LandingPage() {
 
   return (
     <div className={s.page}>
+      <Analytics />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -82,7 +84,7 @@ export default function LandingPage() {
             <a href="#como">Como funciona</a>
             <a href="#preco">Preço</a>
             <a href="#faq">FAQ</a>
-            <Link href="/arenas" className={s.navAluno}>Sou aluno</Link>
+            <Link href="/arenas" className={s.navAluno} data-umami-event="link-sou-aluno">Sou aluno</Link>
           </div>
           <div className={s.navcta}>
             <a
@@ -98,7 +100,7 @@ export default function LandingPage() {
             <Link className={`${s.btn} ${s.btnGhost}`} href="/login">
               Entrar
             </Link>
-            <Link className={`${s.btn} ${s.btnPrimary}`} href="/criar-academia">
+            <Link className={`${s.btn} ${s.btnPrimary}`} href="/criar-academia" data-umami-event="cta-criar-conta-nav">
               Criar grátis
             </Link>
           </div>
@@ -123,10 +125,10 @@ export default function LandingPage() {
               aluno voltar, subir de divisão e trazer os amigos.
             </p>
             <div className={s.cluster}>
-              <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
+              <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-hero">
                 Criar conta grátis
               </Link>
-              <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo">
+              <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo" data-umami-event="cta-ver-funcionando">
                 Ver funcionando
               </a>
             </div>
@@ -308,7 +310,7 @@ export default function LandingPage() {
               <span className={s.priceFeat}><CheckIcon size={13} /> Pix automático</span>
               <span className={s.priceFeat}><CheckIcon size={13} /> Suporte por WhatsApp</span>
             </div>
-            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
+            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-preco">
               Criar conta grátis
             </Link>
             <p className={s.priceFinePrint}>
@@ -383,12 +385,13 @@ export default function LandingPage() {
           <h2>Sua arena lotada começa hoje.</h2>
           <p>1º mês grátis e a gente acompanha a montagem. Depois é só ver a agenda encher.</p>
           <div className={s.cluster}>
-            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
+            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-final">
               Criar conta grátis
             </Link>
             <a
               className={`${s.btn} ${s.btnGhost} ${s.btnLg}`}
               href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub e queria conversar.')}`}
+              data-umami-event="cta-whatsapp-final"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -448,6 +451,7 @@ export default function LandingPage() {
             <a
               className={`${s.footerSoc} ${s.wa}`}
               href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub.')}`}
+              data-umami-event="link-whatsapp-rodape"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp"
@@ -459,7 +463,7 @@ export default function LandingPage() {
         </div>
         <div className={s.wrap}>
           <p className={s.footerAluno}>
-            Joga em uma arena? <Link href="/arenas">Encontre a sua</Link>
+            Joga em uma arena? <Link href="/arenas" data-umami-event="link-sou-aluno-rodape">Encontre a sua</Link>
           </p>
         </div>
         <div className={s.wrap} id="legal">
