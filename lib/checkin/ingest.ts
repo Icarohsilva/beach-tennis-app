@@ -6,6 +6,7 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import type { CheckinPartner } from '@/types'
 import { validateWellhubCheckin, type WellhubEnvironment } from './wellhubValidate'
+import { confirmTotalpassCheckin } from './totalpassConfirm'
 import { normalizePartnerId } from './partnerId'
 import { findSessionInWindow } from './sessionWindow'
 import { sessionStartIso } from '@/lib/utils/sessionTime'
@@ -228,9 +229,28 @@ export interface IngestPartnerCheckinInput {
   externalRef: string | null
   payload: unknown
   createdBy?: string | null
-  // Presente só para Wellhub configurado com api_key: dispara o VALIDATE que gera
-  // a transação de pagamento. Ausente → grava sem validar (fica p/ reprocessamento).
-  validate?: { apiKey: string; gymId: string; environment: WellhubEnvironment }
+  // Presente quando o parceiro exige confirmar o check-in depois de gravar
+  // (Wellhub: gera a transação de pagamento; TotalPass: confirma dentro da
+  // janela de 90min). Ausente → grava sem confirmar (fica p/ reprocessamento).
+  validate?:
+    | { partner: 'wellhub'; apiKey: string; gymId: string; environment: WellhubEnvironment }
+    | { partner: 'totalpass'; endpoint: string }
+}
+
+/** Chama o confirmador certo pelo discriminante `partner` dentro de `validate`. */
+async function runPartnerValidate(
+  validate: NonNullable<IngestPartnerCheckinInput['validate']>,
+  partnerMemberId: string,
+): Promise<{ valid: boolean; error?: string }> {
+  if (validate.partner === 'wellhub') {
+    return validateWellhubCheckin({
+      environment: validate.environment,
+      gymId: validate.gymId,
+      apiKey: validate.apiKey,
+      gympassId: partnerMemberId,
+    })
+  }
+  return confirmTotalpassCheckin({ endpoint: validate.endpoint })
 }
 
 export interface IngestResult {
@@ -292,12 +312,7 @@ export async function ingestPartnerCheckin(
     // tanto testes da Wellhub (tokens que nunca vão casar com um aluno nosso) quanto
     // usuários reais ainda não cadastrados — e sem validate não há pagamento.
     if (input.validate) {
-      const result = await validateWellhubCheckin({
-        environment: input.validate.environment,
-        gymId: input.validate.gymId,
-        apiKey: input.validate.apiKey,
-        gympassId: input.partnerMemberId,
-      })
+      const result = await runPartnerValidate(input.validate, input.partnerMemberId)
       await client
         .from('pending_checkins')
         .update({
@@ -324,12 +339,7 @@ export async function ingestPartnerCheckin(
   // Só valida inserções novas: um reenvio (idempotente) não deve revalidar/recobrar.
   // Falha na validação NÃO derruba o registro — fica marcado p/ reprocessamento.
   if (isNew && input.validate && input.externalRef) {
-    const result = await validateWellhubCheckin({
-      environment: input.validate.environment,
-      gymId: input.validate.gymId,
-      apiKey: input.validate.apiKey,
-      gympassId: input.partnerMemberId,
-    })
+    const result = await runPartnerValidate(input.validate, input.partnerMemberId)
     await client
       .from('checkins')
       .update({
