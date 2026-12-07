@@ -31,7 +31,8 @@ function chromiumLocal(): string | undefined {
     .filter((d) => d.startsWith('chromium-'))
     // Build mais novo primeiro (chromium-1194 → 1194).
     .sort((a, b) => Number(b.split('-')[1] ?? 0) - Number(a.split('-')[1] ?? 0))
-    .map((d) => `${raiz}/${d}/chrome-linux/chrome`)
+    // Builds recentes do Chromium usam chrome-linux64; os antigos, chrome-linux.
+    .flatMap((d) => [`${raiz}/${d}/chrome-linux64/chrome`, `${raiz}/${d}/chrome-linux/chrome`])
 
   return candidatos.find((p) => fs.existsSync(p))
 }

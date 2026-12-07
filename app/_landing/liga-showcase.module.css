@@ -1,0 +1,211 @@
+/* app/_landing/liga-showcase.module.css
+   Os tokens --lift-*, --well, --r-*, --plate* vêm do `.page` de
+   landing.module.css (custom property herda pelo DOM). */
+
+.board {
+  display: grid;
+  /* A coluna do celular é declarada (defeito 5 do CLAUDE.md): `grid-cols-2` sem
+     `grid-cols-1` embaixo deixa a coluna implícita crescer até o conteúdo mais
+     largo, e o excesso some sob o overflow-x: clip sem barra de rolagem. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 760px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* ---- A placa de cada peça: sobe ---- */
+.card {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--r-2);
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: var(--lift-2);
+  padding: 20px 18px 22px;
+}
+.cardTitle {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+.cardSub {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--mut-2);
+  margin: 0 0 16px;
+  max-width: 44ch;
+}
+
+/* ---- Escada ----
+   Os degraus são o recesso: leitura, não ação. O degrau em destaque é o único
+   que sobe de volta, em areia. */
+.ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 130px;
+}
+.step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  border-radius: 10px 10px 6px 6px;
+  background: rgba(3, 10, 22, 0.55);
+  box-shadow: var(--well);
+  color: #93a5bf;
+}
+.stepOn {
+  background: linear-gradient(180deg, var(--brand-2), var(--brand-3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 4px rgba(3, 8, 18, 0.55),
+    0 10px 24px rgba(168, 131, 79, 0.35);
+  color: #0b1b33;
+}
+.stepLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  /* "Diamante" tem de caber na coluna de 320px sem cortar nem quebrar. */
+  white-space: nowrap;
+}
+@media (min-width: 400px) {
+  .stepLabel { font-size: 12px; }
+}
+
+/* ---- Extrato de pontos ---- */
+.points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pointRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* gap e shrink-0 no valor: sem eles o rótulo comprido e o chip encolhem até
+     o min-content e se encostam (defeito 1 do CLAUDE.md). */
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-1);
+  background: rgba(3, 10, 22, 0.5);
+  box-shadow: var(--well);
+  font-size: 13.5px;
+}
+.pointLabel {
+  min-width: 0;
+  color: #e2e8f0;
+}
+.pointValue {
+  flex-shrink: 0;
+  font-family: var(--font-sora), sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand);
+}
+
+/* ---- Medalhas ----
+   Em linha, uma por linha, como o extrato de pontos ao lado: o card divide a
+   fileira com a chave do torneio, que é mais alta, e medalhas em fila de chips
+   deixavam metade do card vazia. */
+.medals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.medal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: var(--r-1);
+  background: var(--plate);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--lift-1);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e9eef7;
+}
+.medalIc {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, var(--brand-2), var(--brand-3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(3, 8, 18, 0.6);
+}
+
+/* ---- Chave ---- */
+.bracket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@media (min-width: 420px) {
+  .bracket {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+}
+.semis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.match {
+  border-radius: var(--r-1);
+  background: rgba(3, 10, 22, 0.5);
+  box-shadow: var(--well);
+  overflow: hidden;
+}
+.team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: #93a5bf;
+}
+.team + .team {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.team span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team b {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.teamWin {
+  color: #f3ede2;
+  font-weight: 650;
+}
+.teamWin b {
+  color: var(--brand);
+}
+.finalTag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  margin-bottom: 6px;
+}
