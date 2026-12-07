@@ -16,6 +16,7 @@ import { DocumentGate } from '@/features/documentos/DocumentGate'
 import { getPendingDocuments } from '@/features/documentos/pendingQuery'
 import { TourProvider } from '@/components/tour/TourProvider'
 import { HelpButton } from '@/components/tour/HelpButton'
+import { ToolsLink } from '@/features/ferramentas/ToolsLink'
 import { InstallGate } from '@/components/pwa/InstallGate'
 import { PullToRefresh } from '@/components/ui/PullToRefresh'
 
@@ -125,6 +126,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               Plataforma
             </Link>
           )}
+          <ToolsLink area="aluno" />
           <HelpButton variant="aluno" inline />
           <NotificationBell initialNotifications={notifications} orgName={org?.name ?? null} />
         </div>
