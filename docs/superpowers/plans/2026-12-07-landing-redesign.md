@@ -19,6 +19,7 @@
 - O bloco de integração é **só do Wellhub**. TotalPass continua citado onde já é citado, nunca como placa simétrica.
 - **Nada é mergeado com placeholder de logo visível.**
 - Nenhum rótulo de botão termina em `→`. Nenhum rótulo de seção em CAIXA ALTA espaçada.
+- **Nenhum travessão (`—`) em texto que vai para a tela.** Pedido do dono do produto durante a execução; vale para toda copy, inclusive a que as tarefas 4 a 7 escrevem. Comentário de código pode usar. Barrado por `app/_landing/landingCopy.test.ts`.
 - O preço sai de `PLATFORM_PLAN`, nunca digitado. (Já feito no commit `004e617`.)
 - Tokens de profundidade ficam **locais da landing**: `app/landing.module.css`, nunca `app/globals.css` nem `tailwind.config.ts`.
 - Só `app/page.tsx`, `app/landing.module.css` e `app/_landing/**` mudam, mais os arquivos novos em `lib/landing/`.

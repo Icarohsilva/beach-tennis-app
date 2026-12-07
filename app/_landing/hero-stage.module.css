@@ -1,0 +1,375 @@
+/* app/_landing/hero-stage.module.css
+   Os tokens --lift-*, --r-*, --plate* vêm do `.page` de landing.module.css.
+   Custom property herda pelo DOM, então este módulo lê os mesmos degraus sem
+   duplicar um único valor — mexer na luz lá muda tudo aqui junto. */
+
+.stage {
+  position: relative;
+  /* O palco é a referência de posicionamento dos satélites e do celular, que
+     saem da caixa da placa de propósito. */
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- Foto ---- */
+.photo {
+  position: absolute;
+  inset: -6% -4% 6% 10%;
+  border-radius: var(--r-3);
+  overflow: hidden;
+  /* Abaixo de 900px a foto sai: no celular a placa ocupa a largura toda e a
+     foto viraria ruído atrás de texto. O `sizes` do next/image combina com
+     isto e nem baixa o arquivo grande ali. */
+  display: none;
+}
+.photoImg {
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+/* O véu tem dois trabalhos, e por isso são dois gradientes.
+   O vertical escurece mais o TOPO, onde está o céu claro da foto: céu claro
+   atrás de texto em areia cai abaixo de AA.
+   O horizontal escurece a ESQUERDA até quase o opaco, que é onde a coluna de
+   texto começa — a foto entra por `left: 10%`, então ela e o título chegam a
+   se encostar em telas largas, e é nessa faixa que o contraste se perde.
+   À direita, onde só a placa fica por cima, o véu abre e a foto aparece: ela
+   está ali para dar atmosfera de quadra ao anoitecer, e um véu chapado em 85%
+   entregaria um retângulo preto, que é o oposto de "cenário real". */
+.photoVeil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      180deg,
+      rgba(5, 14, 28, 0.82) 0%,
+      rgba(5, 14, 28, 0.42) 45%,
+      rgba(5, 14, 28, 0.66) 100%
+    ),
+    linear-gradient(
+      100deg,
+      rgba(5, 14, 28, 0.97) 0%,
+      rgba(5, 14, 28, 0.8) 28%,
+      rgba(5, 14, 28, 0.2) 70%
+    );
+}
+
+/* ---- A placa ---- */
+.plate {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 460px;
+  border-radius: var(--r-3);
+  /* Topo mais claro descendo para o fundo: a luz vem de cima, então a face
+     superior da placa recebe mais. Fundo chapado mataria o relevo. */
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 62%, #0f2240 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: var(--lift-3);
+  padding: 14px;
+  color: #e9eef7;
+}
+
+.plateBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.plateDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--brand);
+  box-shadow: 0 0 0 3px rgba(217, 185, 140, 0.18);
+  flex-shrink: 0;
+}
+.plateTitle {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  flex: 1;
+  min-width: 0;
+}
+.plateLive {
+  font-size: 11px;
+  color: #9fb0c8;
+  flex-shrink: 0;
+}
+
+/* ---- KPIs: afundados, não elevados ----
+   São leitura, não ação. Dar relevo a tudo faz nada ter relevo, então o que o
+   olho deve clicar sobe e o que ele deve ler afunda. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.kpi {
+  border-radius: var(--r-1);
+  background: rgba(3, 10, 22, 0.55);
+  box-shadow: var(--well);
+  padding: 10px 8px;
+  text-align: center;
+  min-width: 0;
+}
+.kpiV {
+  font-family: var(--font-sora), sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--brand);
+  /* O valor nunca quebra: "R$ 14,2k" em duas linhas vira outro número. */
+  white-space: nowrap;
+}
+.kpiL {
+  font-size: 10px;
+  color: #93a5bf;
+  margin-top: 2px;
+  letter-spacing: 0.01em;
+}
+
+/* ---- Linhas da grade ---- */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--r-1);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+.rowTime {
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+/* min-width: 0 ao lado de flex-1 truncate: sem ele o filho flex não encolhe
+   abaixo do próprio conteúdo e o nome comprido empurra a placa para fora
+   (defeito 3 do CLAUDE.md). */
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e2e8f0;
+}
+.rowFull,
+.rowOpen {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 7px;
+  border-radius: 999px;
+}
+.rowFull {
+  color: #0b1b33;
+  background: var(--brand);
+}
+.rowOpen {
+  color: #a7c3e8;
+  background: rgba(96, 148, 219, 0.16);
+}
+
+/* ---- Satélites ---- */
+.sat {
+  position: absolute;
+  z-index: 3;
+  border-radius: var(--r-2);
+  background: linear-gradient(180deg, var(--plate-hi), var(--plate));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--lift-2);
+  padding: 9px 12px;
+  width: 182px;
+  display: none;
+}
+.satTop {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--brand);
+  font-weight: 700;
+}
+.satBody {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.satA {
+  top: 6%;
+  right: -4%;
+}
+.satB {
+  top: 26%;
+  right: -9%;
+}
+
+/* ---- Rodapé da placa ----
+   Existe por causa do celular: ele cobre o canto inferior-esquerdo da placa, e
+   o que fica embaixo dele tem de ser vazio de propósito. Antes o celular cobria
+   o horário e o início do nome das linhas da grade, e uma placa com texto
+   cortado lê como bug, não como profundidade. O recuo à esquerda é a largura
+   que o celular ocupa sobre a placa. */
+.plateFoot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 2px 2px 2px 0;
+  font-size: 10px;
+}
+.footLabel {
+  color: #93a5bf;
+  margin-right: 2px;
+}
+.footChip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: #dbe4f2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- Celular ---- */
+.phone {
+  position: absolute;
+  z-index: 4;
+  /* Relativo à PLACA: a aresta esquerda do celular fica 62px antes da da placa
+     (o espaço livre que a coluna do palco deixa) e a de cima 56px antes do fim
+     dela, de modo que ele só cobre o rodapé. */
+  left: -62px;
+  top: calc(100% - 56px);
+  width: 168px;
+  border-radius: 26px;
+  padding: 7px;
+  background: linear-gradient(180deg, #24324c, #0d1729);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--lift-3);
+  display: none;
+}
+.phoneScreen {
+  border-radius: 20px;
+  background: linear-gradient(180deg, #0b1b33, #081527);
+  padding: 11px 10px;
+  box-shadow: var(--well);
+}
+.phHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.phHi {
+  font-size: 11px;
+  color: #cbd5e1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phDiv {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: #0b1b33;
+  background: var(--brand);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.phPoints {
+  margin: 8px 0 10px;
+}
+.phPointsV {
+  display: block;
+  font-family: var(--font-sora), sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--brand);
+  line-height: 1;
+}
+.phPointsL {
+  font-size: 9px;
+  color: #93a5bf;
+}
+.phCard {
+  position: relative;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 8px 9px;
+  margin-bottom: 6px;
+}
+.phCardT {
+  font-size: 10px;
+  font-weight: 650;
+  color: #e9eef7;
+}
+.phCardS {
+  font-size: 9px;
+  color: #93a5bf;
+  margin-top: 1px;
+}
+.phTag {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  font-size: 8px;
+  color: #86efac;
+}
+
+/* ---- Composição ----
+   A sobreposição só existe onde há largura para ela. Abaixo de 900px o palco é
+   só a placa: celular e satélites fora da tela não criam camada, criam estouro,
+   e é exatamente o defeito que a bancada mede. */
+@media (min-width: 900px) {
+  .photo {
+    display: block;
+  }
+  .plate {
+    max-width: 420px;
+    /* Encostada à direita: é o que abre, à esquerda, a faixa exata onde o
+       celular entra sem tocar no conteúdo da placa. */
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .stage {
+    min-height: 520px;
+  }
+}
+
+/* Celular e satélites só onde há largura para eles. A coluna do palco precisa
+   de pelo menos 420px (a placa) + 62px (o que o celular avança à esquerda dela):
+   abaixo de ~1180px isso não cabe, e o celular passaria por cima do texto. */
+@media (min-width: 1180px) {
+  .sat,
+  .phone {
+    display: block;
+  }
+  .plateFoot {
+    padding-left: 110px;
+  }
+  .stage {
+    /* O celular desce além da placa; sem esta folga o hero o cortaria. */
+    margin-bottom: 150px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

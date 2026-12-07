@@ -6,13 +6,67 @@
 // tratamento não tem como ser testada por comportamento — a página renderiza
 // igual com ou sem ela —, então o que sobra é análise estática do fonte.
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const page = readFileSync('app/page.tsx', 'utf8')
 
+/** O fonte sem comentários: o que sobra é o que vai para a tela. */
+function semComentarios(src: string): string {
+  return src
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+}
+
 describe('decisões de tratamento da landing', () => {
+  it('os textos da landing não usam travessão', () => {
+    // Pedido do dono do produto: travessão em texto de tela lê como texto de IA.
+    // Comentário de código pode usar; só o que renderiza é barrado.
+    // Todo .tsx de app/_landing, inclusive os componentes que as próximas
+    // tarefas criam: a regra vale para a página inteira, não para os arquivos
+    // que existiam quando ela foi pedida.
+    const componentes = readdirSync('app/_landing')
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => `app/_landing/${f}`)
+    for (const arquivo of ['app/page.tsx', ...componentes]) {
+      expect(semComentarios(readFileSync(arquivo, 'utf8')), arquivo).not.toContain('\u2014')
+    }
+  })
+
+  it('"Arena" e "Hub" são um item flex só, não dois', () => {
+    // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
+    // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de
+    // estar embrulhada em um elemento único.
+    expect(page).not.toMatch(/(?<!<span className=\{s\.wordmark\}>)Arena<span className=\{s\.dot\}>Hub<\/span>/)
+    const embrulhadas = page.match(/<span className=\{s\.wordmark\}>Arena<span className=\{s\.dot\}>Hub<\/span><\/span>/g) ?? []
+    expect(embrulhadas).toHaveLength(2) // cabeçalho e rodapé
+  })
+
   it('nenhum rótulo de botão termina em seta', () => {
     expect(page).not.toMatch(/→\s*</)
+  })
+
+  it('o hero não confronta mais o caderninho nem o grupo de WhatsApp', () => {
+    // A fatia do <header> até a seção seguinte. A asserção da página INTEIRA
+    // mora logo abaixo e só fica verde quando a seção "Problema" sai — é outra
+    // tarefa, e separar as duas é o que deixa cada uma vermelha e verde no
+    // momento em que a mudança acontece.
+    const hero = page.slice(page.indexOf('{/* HERO */}'), page.indexOf('{/* SPORTS'))
+    expect(hero.toLowerCase()).not.toContain('caderninho')
+    expect(hero).not.toMatch(/grupo de\s*\{?'?\s*WhatsApp/i)
+  })
+
+  it('a foto do hero é servida otimizada, não crua', () => {
+    // next/image gera srcset e dimensiona; url(/landing/hero.jpg) no CSS entrega
+    // os 1600x1067 originais para quem abre o link no 4G da quadra.
+    const css = readFileSync('app/_landing/hero-stage.module.css', 'utf8')
+    expect(css).not.toMatch(/url\(['"]?\/landing\/hero\.jpg/)
+    expect(readFileSync('app/_landing/HeroStage.tsx', 'utf8')).toContain('next/image')
+  })
+
+  it('o texto do hero tem camada de escurecimento sobre a foto', () => {
+    const css = readFileSync('app/_landing/hero-stage.module.css', 'utf8')
+    expect(css).toMatch(/linear-gradient|rgba\(/)
   })
 
   it('os três degraus de elevação existem e são usados', () => {

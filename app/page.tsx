@@ -7,6 +7,7 @@ import { Reveal } from './_landing/Reveal'
 import { LiveDemo } from './_landing/LiveDemo'
 import { StickyCta } from './_landing/StickyCta'
 import { QuadraViva } from './_landing/QuadraViva'
+import { HeroStage } from './_landing/HeroStage'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquare } from 'lucide-react'
@@ -37,7 +38,7 @@ export default function LandingPage() {
               priority
               className={s.logoBadge}
             />
-            Arena<span className={s.dot}>Hub</span>
+            <span className={s.wordmark}>Arena<span className={s.dot}>Hub</span></span>
           </div>
           <div className={s.navlinks}>
             <a href="#rec">Recursos</a>
@@ -69,86 +70,37 @@ export default function LandingPage() {
 
       {/* HERO */}
       <header className={s.hero}>
-        <div className={s.heroBg} />
+        {/* QuadraViva é a ÚNICA camada de fundo agora. Antes ela dividia o
+            espaço com um gradiente e uma textura em cima dela, e três camadas
+            competindo deixavam a quadra — que é a peça com significado, a mesma
+            do convite impresso entregue nas arenas — indistinguível de ruído. */}
         <QuadraViva className={s.heroQuadra} />
-        <div className={s.heroNoise} />
         <div className={`${s.wrap} ${s.heroGrid}`}>
-          <div>
-            <span className={s.eyebrow}>
-              <span className={s.pulse} /> Plataforma de gestão para academias e escolas esportivas
-            </span>
+          <div className={s.heroCopy}>
             <h1 className={s.heroTitle}>
-              O fim do <span className={s.hl}>caderninho</span> e do grupo de{' '}
-              <span className={s.hl}>WhatsApp lotado</span>.
+              Seu aluno abre o app todo dia.{' '}
+              <span className={s.hl}>Mesmo sem aula.</span>
             </h1>
             <p className={s.heroSub}>
-              Aulas, créditos, check-in, pagamentos e torneios. Tudo num app só. Sua agenda
-              cheia no automático e seus alunos felizes sem precisar te mandar mensagem.
+              Grade, cobrança, check-in e torneios num sistema só, com uma Liga que faz o
+              aluno voltar, subir de divisão e trazer os amigos.
             </p>
             <div className={s.cluster}>
               <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
                 Criar conta grátis
               </Link>
               <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo">
-                ▶ Ver funcionando
+                Ver funcionando
               </a>
             </div>
             <div className={s.freebie}>
               <span className={s.freebieItem}><span className={s.check}>✓</span> <b>1º mês grátis</b></span>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> Sem cartão</span>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> Pronto em 5min</span>
+              <span className={s.freebieItem}><span className={s.check}>✓</span> Migração acompanhada</span>
+              <span className={s.freebieItem}><span className={s.check}>✓</span> Seus dados exportáveis</span>
             </div>
           </div>
 
-          <div className={s.phoneWrap}>
-            <span className={`${s.floatEmoji} ${s.f1}`}>🎾</span>
-            <span className={`${s.floatEmoji} ${s.f2}`}>🏆</span>
-            <span className={`${s.floatEmoji} ${s.f3}`}>🏐</span>
-            <div className={s.phone}>
-              <div className={s.phoneScreen}>
-                <div className={s.phoneStatus}><span>9:41</span><span>📶 100%</span></div>
-
-                <div className={`${s.glass} ${s.glassAccent}`}>
-                  <div className={s.phGreet}>Bem-vindo</div>
-                  <div className={s.phName}>Olá, Ícaro 👋</div>
-                  <div className={s.phStats}>
-                    <div className={s.phStat}><div className={s.phStatV}>12</div><div className={s.phStatL}>Créditos</div></div>
-                    <div className={s.phStat}><div className={s.phStatV}>3</div><div className={s.phStatL}>Aulas/sem</div></div>
-                    <div className={s.phStat}><div className={s.phStatV}>98%</div><div className={s.phStatL}>Presença</div></div>
-                  </div>
-                </div>
-
-                <div className={s.phSectionLabel}>Aulas de hoje</div>
-
-                <div className={s.glass}>
-                  <div className={s.phRow}>
-                    <div>
-                      <div className={s.phTitle}>Funcional · Turma da manhã</div>
-                      <div className={s.phTime}>19:00 às 20:00 · Espaço 1</div>
-                    </div>
-                    <span className={s.phPill}>confirmada</span>
-                  </div>
-                </div>
-
-                <div className={s.glass}>
-                  <div className={s.phRow}>
-                    <div>
-                      <div className={s.phTitle}>Funcional</div>
-                      <div className={s.phTime}>20:15 às 21:00 · Espaço 2</div>
-                    </div>
-                    <span className={`${s.phPill} ${s.phPillBlue}`}>livre</span>
-                  </div>
-                </div>
-
-                <div className={s.phSectionLabel}>Próximo torneio</div>
-
-                <div className={`${s.glass} ${s.glassPurple}`}>
-                  <div className={s.phTitle}>🏆 Open ArenaHub 2026</div>
-                  <div className={s.phTime}>Sáb, 12 jul · Todos os níveis</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <HeroStage />
         </div>
       </header>
 
@@ -449,7 +401,7 @@ export default function LandingPage() {
                 height={16}
                 className={s.logoBadge}
               />
-              Arena<span className={s.dot}>Hub</span>
+              <span className={s.wordmark}>Arena<span className={s.dot}>Hub</span></span>
             </div>
             <span>© 2026 · arenahub.website</span>
           </div>
