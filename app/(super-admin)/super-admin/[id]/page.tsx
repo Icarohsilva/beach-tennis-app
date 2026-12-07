@@ -17,12 +17,14 @@ import {
 } from 'lucide-react'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import {
+  canDeleteAcademy,
   daysUntil,
   formatBRL,
   relativeDays,
   tenantHealth,
   tenantMrr,
 } from '@/lib/superAdmin/metrics'
+import { resolveContactPhone, isRecentAcademy } from '@/lib/superAdmin/academyContact'
 import {
   getPlatformSnapshot,
   getTenantUsageSeries,
@@ -32,6 +34,8 @@ import { BarSeries } from '@/features/super-admin/BarSeries'
 import { HealthPill } from '@/features/super-admin/HealthPill'
 import { StatusBadge } from '@/features/super-admin/StatusBadge'
 import { OrgLifecycleActions } from '@/features/super-admin/OrgLifecycleActions'
+import { AcademyContactButtons } from '@/features/super-admin/AcademyContactButtons'
+import { DeleteAcademySection } from '@/features/super-admin/DeleteAcademySection'
 import { BRAND_FILL, BRAND_SOFT_FILL } from '@/features/super-admin/chartPalette'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 
@@ -46,6 +50,8 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   extend_trial: 'Trial estendido',
   grant_comp: 'Cortesia concedida',
   revoke_comp: 'Cortesia revogada',
+  message_org: 'Contato enviado',
+  delete_org: 'Academia excluída',
 }
 
 export default async function OrgDetailPage({ params }: { params: { id: string } }) {
@@ -107,6 +113,18 @@ export default async function OrgDetailPage({ params }: { params: { id: string }
               </a>
             )}
           </p>
+          <div className="mt-2">
+            <AcademyContactButtons
+              orgId={t.id}
+              phone={resolveContactPhone(t)}
+              academyName={t.name}
+              ownerName={t.ownerName}
+              showWelcome={
+                isRecentAcademy(t.createdAt, now) &&
+                !audit.entries.some((e) => e.action === 'message_org' && e.details?.kind === 'boas_vindas')
+              }
+            />
+          </div>
         </div>
         <Link
           href={`/arenas/${t.slug}`}
@@ -241,6 +259,17 @@ export default async function OrgDetailPage({ params }: { params: { id: string }
             isComped={t.isComped}
           />
         </div>
+      </section>
+
+      {/* Zona de risco. */}
+      <section>
+        <SectionHeader title="Zona de risco" />
+        <DeleteAcademySection
+          orgId={t.id}
+          orgName={t.name}
+          blocked={canDeleteAcademy(t).blocked}
+          blockReason={canDeleteAcademy(t).reason}
+        />
       </section>
 
       {/* Auditoria da conta. */}

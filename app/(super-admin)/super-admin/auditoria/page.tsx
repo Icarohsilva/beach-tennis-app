@@ -12,6 +12,8 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   extend_trial: 'Trial estendido',
   grant_comp: 'Cortesia concedida',
   revoke_comp: 'Cortesia revogada',
+  message_org: 'Contato enviado',
+  delete_org: 'Academia excluída',
 }
 
 const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
@@ -20,6 +22,8 @@ const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
   extend_trial: 'bg-sky-500/15 text-sky-300',
   grant_comp: 'bg-violet-500/15 text-violet-300',
   revoke_comp: 'bg-amber-500/15 text-amber-300',
+  message_org: 'bg-teal-500/15 text-teal-300',
+  delete_org: 'bg-red-600/20 text-red-200',
 }
 
 // Resumo legível do payload — evita despejar JSON cru na tela.
@@ -28,6 +32,14 @@ function describe(action: PlatformAuditAction, details: Record<string, unknown>)
     const days = details.days
     const to = typeof details.to === 'string' ? new Date(details.to).toLocaleDateString('pt-BR') : null
     if (typeof days === 'number' && to) return `+${days} dias — novo fim do trial em ${to}`
+  }
+  if (action === 'message_org') {
+    const kind = details.kind
+    return kind === 'boas_vindas' ? 'Mensagem de boas-vindas' : 'Mensagem de rotina'
+  }
+  if (action === 'delete_org') {
+    const members = details.members
+    return typeof members === 'number' ? `${members} vínculo(s) removido(s)` : null
   }
   return null
 }

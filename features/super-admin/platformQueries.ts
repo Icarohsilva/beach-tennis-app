@@ -98,7 +98,9 @@ export const getPlatformSnapshot = cache(async function getPlatformSnapshot(
       (from, to) =>
         admin
           .from('organizations')
-          .select('id, name, slug, city, state, owner_id, status, created_at, onboarding_completed, is_default')
+          .select(
+            'id, name, slug, city, state, owner_id, status, created_at, onboarding_completed, is_default, whatsapp',
+          )
           .order('id')
           .range(from, to),
       { label: 'super-admin/organizations' },
@@ -150,17 +152,21 @@ export const getPlatformSnapshot = cache(async function getPlatformSnapshot(
   const ownerIds = Array.from(new Set(orgs.map((o) => o.owner_id).filter(Boolean))) as string[]
   const [ownerProfiles, ownerEmails] = await Promise.all([
     ownerIds.length
-      ? admin.from('profiles').select('id, full_name').in('id', ownerIds)
-      : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
+      ? admin.from('profiles').select('id, full_name, phone').in('id', ownerIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string | null; phone: string | null }[] }),
     ownerIds.length
       ? admin.from('user_emails').select('id, email').in('id', ownerIds)
       : Promise.resolve({ data: [] as { id: string; email: string | null }[] }),
   ])
   const nameById = new Map(
-    ((ownerProfiles.data ?? []) as { id: string; full_name: string | null }[]).map((p) => [
-      p.id,
-      p.full_name,
-    ]),
+    (
+      (ownerProfiles.data ?? []) as { id: string; full_name: string | null; phone: string | null }[]
+    ).map((p) => [p.id, p.full_name]),
+  )
+  const phoneById = new Map(
+    (
+      (ownerProfiles.data ?? []) as { id: string; full_name: string | null; phone: string | null }[]
+    ).map((p) => [p.id, p.phone]),
   )
   const emailById = new Map(
     ((ownerEmails.data ?? []) as { id: string; email: string | null }[]).map((u) => [u.id, u.email]),
@@ -204,6 +210,8 @@ export const getPlatformSnapshot = cache(async function getPlatformSnapshot(
       state: o.state,
       ownerName: o.owner_id ? nameById.get(o.owner_id) ?? null : null,
       ownerEmail: o.owner_id ? emailById.get(o.owner_id) ?? null : null,
+      whatsapp: o.whatsapp,
+      ownerPhone: o.owner_id ? phoneById.get(o.owner_id) ?? null : null,
       orgStatus: o.status,
       subStatus: (sub?.status ?? 'none') as SubStatus,
       trialEndsAt: sub?.trial_ends_at ?? null,
@@ -377,6 +385,7 @@ interface OrgRow {
   created_at: string
   onboarding_completed: boolean | null
   is_default: boolean | null
+  whatsapp: string | null
 }
 
 interface SubRow {

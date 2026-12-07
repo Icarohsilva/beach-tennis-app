@@ -11,6 +11,7 @@ import { setStudentType } from '@/features/checkin/actions'
 import { acceptLegalDocuments } from '@/features/legal/actions'
 import { OWNER_REQUIRED_SLUGS } from '@/lib/legal/documents'
 import { checkProfileComplete } from '@/features/liga/extraPoints'
+import { notifyPlatformNewAcademy } from '@/lib/superAdmin/platformAlerts'
 import type { AgeGroup } from '@/types'
 
 // Contato do suporte exibido quando um documento (CPF/CNPJ) já está em uso.
@@ -166,6 +167,16 @@ export async function createAcademy(input: CreateAcademyInput): Promise<CreateAc
   if (acceptRes.error) {
     console.error('[createAcademy] falha ao registrar aceite legal', acceptRes.error)
   }
+
+  // Avisa o dono da plataforma — best-effort, nunca derruba o cadastro.
+  await notifyPlatformNewAcademy({
+    orgId: org.id,
+    name,
+    slug,
+    ownerName: input.fullName.trim(),
+    ownerEmail: input.email.trim(),
+    ownerPhone: input.phone?.trim() || null,
+  })
 
   return { inviteCode }
 }

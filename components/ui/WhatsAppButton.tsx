@@ -13,17 +13,21 @@ export function WhatsAppButton({
   children = 'WhatsApp',
   size = 'sm',
   className,
+  onClick,
 }: {
   href: string
   children?: React.ReactNode
   size?: ButtonSize
   className?: string
+  /** Disparado junto do clique — ex.: registrar o contato na auditoria. Não bloqueia a navegação. */
+  onClick?: () => void
 }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={onClick}
       className={buttonClasses({ variant: 'whatsapp', size, className: `gap-1.5 ${className ?? ''}` })}
     >
       <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />

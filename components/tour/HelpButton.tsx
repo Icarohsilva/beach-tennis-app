@@ -1,8 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { HelpCircle, PlayCircle, MessageCircleQuestion, MessageSquarePlus, BookOpen } from 'lucide-react'
+import {
+  HelpCircle,
+  PlayCircle,
+  MessageCircleQuestion,
+  MessageSquarePlus,
+  MessageCircle,
+  BookOpen,
+} from 'lucide-react'
 import type { TourVariant } from '@/lib/tour/autostart'
+import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
+import { PLATFORM_SUPPORT_WHATSAPP, buildSupportRequestMessage } from '@/lib/support/platformSupport'
 import { FaqModal } from './FaqModal'
 import { FeedbackModal } from '@/components/feedback/FeedbackModal'
 
@@ -10,10 +19,14 @@ export function HelpButton({
   variant,
   className,
   inline = false,
+  orgName,
+  orgSlug,
 }: {
   variant: TourVariant
   className?: string
   inline?: boolean
+  orgName?: string
+  orgSlug?: string
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState(false)
@@ -84,6 +97,21 @@ export function HelpButton({
                 <MessageSquarePlus className="h-4 w-4 text-brand-500" />
                 Enviar feedback
               </button>
+              {variant === 'admin' && (
+                <a
+                  href={buildWhatsAppUrl(
+                    PLATFORM_SUPPORT_WHATSAPP,
+                    buildSupportRequestMessage(orgName ?? 'minha academia', orgSlug ?? ''),
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-200 hover:bg-surface-border transition-colors border-t border-surface-border"
+                >
+                  <MessageCircle className="h-4 w-4 text-emerald-400" />
+                  Fale com o suporte
+                </a>
+              )}
             </div>
           </>
         )}

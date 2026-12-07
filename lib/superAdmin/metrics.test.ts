@@ -11,6 +11,8 @@ import {
   sortTenants,
   availableStates,
   tenantsToCsv,
+  canDeleteAcademy,
+  confirmNameMatches,
   formatBRL,
   formatPercent,
   relativeDays,
@@ -35,6 +37,8 @@ function tenant(over: Partial<TenantSnapshot> = {}): TenantSnapshot {
     state: 'PE',
     ownerName: 'Ana Souza',
     ownerEmail: 'ana@arena.com',
+    whatsapp: null,
+    ownerPhone: null,
     orgStatus: 'active',
     subStatus: 'active',
     trialEndsAt: null,
@@ -469,6 +473,52 @@ describe('tenantsToCsv', () => {
   it('campo nulo vira célula vazia', () => {
     const csv = tenantsToCsv([tenant({ city: null, ownerEmail: null, lastActivityAt: null })], PRICE, NOW)
     expect(csv.split('\n')[1]).toContain('Arena Central;;PE')
+  })
+
+  it('inclui whatsapp e telefone do dono', () => {
+    const csv = tenantsToCsv(
+      [tenant({ whatsapp: '11999990000', ownerPhone: '11888880000' })],
+      PRICE,
+      NOW,
+    )
+    expect(csv.split('\n')[0]).toContain('WhatsApp;Telefone do dono')
+    expect(csv.split('\n')[1]).toContain('11999990000;11888880000')
+  })
+})
+
+describe('canDeleteAcademy', () => {
+  it('bloqueia assinatura ativa paga', () => {
+    const r = canDeleteAcademy(tenant({ subStatus: 'active', isComped: false }))
+    expect(r.blocked).toBe(true)
+    expect(r.reason).toMatch(/assinatura ativa/i)
+  })
+
+  it('bloqueia cortesia com mensagem própria', () => {
+    const r = canDeleteAcademy(tenant({ subStatus: 'active', isComped: true }))
+    expect(r.blocked).toBe(true)
+    expect(r.reason).toMatch(/cortesia/i)
+  })
+
+  it('libera trial', () => {
+    expect(canDeleteAcademy(tenant({ subStatus: 'trialing' })).blocked).toBe(false)
+  })
+
+  it('libera cancelada', () => {
+    expect(canDeleteAcademy(tenant({ subStatus: 'canceled' })).blocked).toBe(false)
+  })
+})
+
+describe('confirmNameMatches', () => {
+  it('compara ignorando espaços nas pontas', () => {
+    expect(confirmNameMatches('  Arena Central  ', 'Arena Central')).toBe(true)
+  })
+
+  it('é sensível a maiúsculas/minúsculas', () => {
+    expect(confirmNameMatches('arena central', 'Arena Central')).toBe(false)
+  })
+
+  it('rejeita nome diferente', () => {
+    expect(confirmNameMatches('Outra Arena', 'Arena Central')).toBe(false)
   })
 })
 
