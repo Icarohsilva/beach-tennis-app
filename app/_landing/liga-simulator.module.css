@@ -1,0 +1,103 @@
+/* app/_landing/liga-simulator.module.css
+   Os tokens --lift-*, --well, --r-*, --plate* vêm do `.page` de
+   landing.module.css. */
+
+.sim {
+  display: grid;
+  /* Coluna do celular declarada (defeito 5 do CLAUDE.md). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+@media (min-width: 900px) {
+  .sim { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+}
+
+.controls,
+.result {
+  min-width: 0;
+  border-radius: var(--r-2);
+  padding: 22px 20px 24px;
+}
+/* Controles sobem (são clicados); o resultado afunda (é lido). */
+.controls {
+  background: linear-gradient(180deg, var(--plate-hi) 0%, var(--plate) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: var(--lift-2);
+}
+.result {
+  background: var(--pit);
+  box-shadow: var(--well);
+}
+
+.title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; }
+.sub { font-size: 14px; color: var(--mut-2); margin: 0 0 18px; max-width: 46ch; }
+
+.field { margin-bottom: 16px; }
+.fieldLabel {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.fieldValue {
+  flex-shrink: 0;
+  font-family: var(--font-sora), sans-serif;
+  font-weight: 800;
+  color: var(--brand);
+}
+.range {
+  width: 100%;
+  accent-color: var(--brand);
+  height: 28px;
+  cursor: pointer;
+}
+.range:disabled { opacity: 0.4; cursor: not-allowed; }
+.range:focus-visible {
+  outline: 3px solid #e8d3b0;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 14px; }
+.totalValue {
+  font-family: var(--font-sora), sans-serif;
+  font-size: clamp(44px, 8vw, 60px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--brand);
+  letter-spacing: -0.03em;
+}
+.totalUnit { font-size: 14px; color: var(--mut-2); }
+
+.rows { list-style: none; margin: 0 0 18px; padding: 0; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 14px;
+}
+.rowLabel { min-width: 0; color: var(--mut-2); }
+.rowValue { flex-shrink: 0; font-weight: 700; color: var(--ink); }
+
+.medals { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.medalsTitle { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand); }
+.medalsEmpty,
+.medalsNote { font-size: 13px; color: var(--mut); }
+.medalList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.medal {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #0b1b33;
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+}
+
+.cuts { list-style: none; margin: 0 0 10px; padding: 14px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 13.5px; color: var(--mut-2); display: grid; gap: 4px; }
+.fine { font-size: 12px; color: var(--mut); margin: 0; }
