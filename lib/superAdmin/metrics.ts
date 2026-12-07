@@ -19,6 +19,10 @@ export interface TenantSnapshot {
   state: string | null
   ownerName: string | null
   ownerEmail: string | null
+  /** WhatsApp da própria academia (organizations.whatsapp) — divulgado na vitrine pública. */
+  whatsapp: string | null
+  /** Telefone do dono (profiles.phone) — contato alternativo quando a academia ainda não cadastrou o próprio WhatsApp. */
+  ownerPhone: string | null
   /** Suspensão operacional manual (eixo independente da cobrança). */
   orgStatus: 'active' | 'suspended'
   subStatus: SubStatus
@@ -69,6 +73,30 @@ export function tenantMrr(t: TenantSnapshot, price: number): number {
 export function tenantMrrAtRisk(t: TenantSnapshot, price: number): number {
   if (t.isComped) return 0
   return t.subStatus === 'past_due' ? price : 0
+}
+
+/**
+ * Trava de pré-visualização para a exclusão completa: sinaliza quando a
+ * academia tem assinatura ativa (cortesia também fica 'active'). NÃO é a
+ * trava de verdade — a RPC `platform_delete_organization` também bloqueia
+ * por pagamento/presença histórica mesmo com assinatura cancelada. Esta
+ * função só evita mostrar o formulário de exclusão num caso óbvio.
+ */
+export function canDeleteAcademy(t: TenantSnapshot): { blocked: boolean; reason?: string } {
+  if (t.subStatus === 'active') {
+    return {
+      blocked: true,
+      reason: t.isComped
+        ? 'Academia em cortesia — revogue a cortesia antes de excluir.'
+        : 'Assinatura ativa — suspenda a cobrança antes de excluir.',
+    }
+  }
+  return { blocked: false }
+}
+
+/** Compara o nome digitado na confirmação de exclusão com o nome real da academia. */
+export function confirmNameMatches(typed: string, actualName: string): boolean {
+  return typed.trim() === actualName.trim()
 }
 
 export interface PlatformSummary {
@@ -640,6 +668,8 @@ export function tenantsToCsv(rows: TenantSnapshot[], price: number, now: Date): 
     'UF',
     'Dono',
     'E-mail',
+    'WhatsApp',
+    'Telefone do dono',
     'Status assinatura',
     'MRR',
     'Alunos ativos',
@@ -662,6 +692,8 @@ export function tenantsToCsv(rows: TenantSnapshot[], price: number, now: Date): 
       r.state,
       r.ownerName,
       r.ownerEmail,
+      r.whatsapp,
+      r.ownerPhone,
       r.subStatus,
       tenantMrr(r, price).toFixed(2).replace('.', ','),
       r.activeStudents,
