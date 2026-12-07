@@ -10,6 +10,7 @@ import { StickyCta } from './_landing/StickyCta'
 import { QuadraViva } from './_landing/QuadraViva'
 import { HeroStage } from './_landing/HeroStage'
 import { LigaShowcase } from './_landing/LigaShowcase'
+import { LigaSimulator } from './_landing/LigaSimulator'
 import { WellhubStage } from './_landing/WellhubStage'
 import { CheckIcon } from './_landing/CheckIcon'
 import { Analytics } from './_landing/Analytics'
@@ -167,6 +168,7 @@ export default function LandingPage() {
           </div>
           <Reveal>
             <LigaShowcase />
+            <LigaSimulator />
           </Reveal>
         </div>
       </section>

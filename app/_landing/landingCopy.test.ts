@@ -326,4 +326,19 @@ describe('decisões de tratamento da landing', () => {
     expect(figura).toMatch(/alt="Logo da Academia Hudson Barros/)
     expect(existsSync('public/landing/hudson-barros.png')).toBe(true)
   })
+
+  it('o simulador da Liga usa as regras reais e não inventa nota de corte', () => {
+    const sim = readFileSync('app/_landing/LigaSimulator.tsx', 'utf8')
+    const css = readFileSync('app/_landing/liga-simulator.module.css', 'utf8')
+    expect(sim).toContain('@/lib/landing/ligaSimulator')
+    // Nenhum peso digitado no JSX: tudo vem do motor.
+    expect(semComentarios(sim)).not.toMatch(/\+\s?\d/)
+    // A divisão sobe por posição no fechamento; "faltam N pontos para o Ouro"
+    // descreveria uma regra que o app não tem.
+    expect(semComentarios(sim)).not.toMatch(/faltam|pontos? para/i)
+    expect(page).toContain('<LigaSimulator />')
+    // Coluna do celular declarada (defeito 5 do CLAUDE.md).
+    expect(css).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+    expect(css).toContain('focus-visible')
+  })
 })
