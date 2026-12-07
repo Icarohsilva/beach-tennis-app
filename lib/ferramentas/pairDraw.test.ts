@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { shuffleIntoPairs } from './pairDraw'
+import { formatPairsForShare, shuffleIntoPairs } from './pairDraw'
 
 describe('shuffleIntoPairs', () => {
   it('sem ninguém, devolve lista vazia e sem sobra', () => {
@@ -31,5 +31,17 @@ describe('shuffleIntoPairs', () => {
     const fixedRandom = () => 0
     const { pairs } = shuffleIntoPairs(['Ana', 'Beto', 'Carla', 'Dudu'], fixedRandom)
     expect(pairs).toEqual([['Ana', 'Beto'], ['Carla', 'Dudu']])
+  })
+})
+
+describe('formatPairsForShare (texto para colar no WhatsApp)', () => {
+  it('lista as duplas numeradas e a sobra', () => {
+    const text = formatPairsForShare({ pairs: [['Ana', 'Beto'], ['Carla', 'Dudu']], leftOver: 'Edu' })
+    expect(text).toBe('Duplas do dia\n1. Ana + Beto\n2. Carla + Dudu\nFicou de fora: Edu')
+  })
+
+  it('sem sobra, não imprime a linha de fora', () => {
+    const text = formatPairsForShare({ pairs: [['Ana', 'Beto']], leftOver: null })
+    expect(text).toBe('Duplas do dia\n1. Ana + Beto')
   })
 })

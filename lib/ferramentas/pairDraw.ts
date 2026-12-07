@@ -35,3 +35,10 @@ export function shuffleIntoPairs(
 
   return { pairs, leftOver }
 }
+
+/** Texto das duplas sorteadas, pronto para colar no grupo do WhatsApp. */
+export function formatPairsForShare(result: PairDrawResult): string {
+  const lines = ['Duplas do dia', ...result.pairs.map(([a, b], i) => `${i + 1}. ${a} + ${b}`)]
+  if (result.leftOver) lines.push(`Ficou de fora: ${result.leftOver}`)
+  return lines.join('\n')
+}

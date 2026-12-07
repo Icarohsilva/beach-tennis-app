@@ -16,6 +16,7 @@ import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { SuspendedNotice } from '@/components/ui/SuspendedNotice'
 import { TourProvider } from '@/components/tour/TourProvider'
 import { HelpButton } from '@/components/tour/HelpButton'
+import { ToolsLink } from '@/features/ferramentas/ToolsLink'
 import { InstallGate } from '@/components/pwa/InstallGate'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -115,7 +116,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="bg-gradient-to-br from-brand-600 to-brand-800 px-4 py-5 mb-2">
           <div className="flex items-start justify-between">
             <Logo variant="icon" size="sm" logoUrl={org?.logo_url ?? null} orgName={org?.name ?? undefined} />
-            <HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />
+            <div className="flex items-center gap-1.5">
+              <ToolsLink area="admin" />
+              <HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />
+            </div>
           </div>
           <span className="text-sm font-bold text-white mt-1 block truncate">
             {org?.name ?? 'Painel Admin'}
@@ -140,7 +144,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminMobileNav
         links={navLinks}
         tourTargets={tourTargets}
-        helpSlot={<HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />}
+        helpSlot={
+          <>
+            <ToolsLink area="admin" />
+            <HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />
+          </>
+        }
       />
       {/* p-4 em celular: o p-6 fixo cobrava 48px de padding horizontal, sobrando
           272px de conteúdo em 320px — era um imposto sobre TODA tela do admin, e a
