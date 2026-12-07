@@ -17,12 +17,13 @@ import type { OrgIntegrationView, PendingCheckin } from '@/types'
 
 interface Props {
   wellhub: OrgIntegrationView | null
+  totalpass: OrgIntegrationView | null
   pending: PendingCheckin[]
   students: { id: string; full_name: string }[]
   webhookUrl: string
 }
 
-export function IntegracoesClient({ wellhub, pending, students, webhookUrl }: Props) {
+export function IntegracoesClient({ wellhub, totalpass, pending, students, webhookUrl }: Props) {
   const router = useRouter()
   const [gymId, setGymId] = useState(wellhub?.gym_id ?? '')
   const [secret, setSecret] = useState('')
@@ -120,6 +121,8 @@ export function IntegracoesClient({ wellhub, pending, students, webhookUrl }: Pr
         </div>
       </Card>
 
+      <TotalpassCard totalpass={totalpass} />
+
       <Card>
         <h2 className="text-lg font-semibold text-white mb-4">Check-ins pendentes</h2>
         {pending.length === 0 ? (
@@ -200,5 +203,85 @@ function PendingRow({
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
     </div>
+  )
+}
+
+function TotalpassCard({ totalpass }: { totalpass: OrgIntegrationView | null }) {
+  const router = useRouter()
+  const [apiKey, setApiKey] = useState('')
+  const [environment, setEnvironment] = useState<'sandbox' | 'production'>(
+    totalpass?.environment ?? 'sandbox',
+  )
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const connected = totalpass?.status === 'connected'
+
+  async function handleSave() {
+    setError('')
+    setSaving(true)
+    const res = await connectIntegration('totalpass', { apiKey, environment })
+    setSaving(false)
+    if (res.error) {
+      setError(res.error)
+      return
+    }
+    setApiKey('')
+    router.refresh()
+  }
+
+  async function handleDisconnect() {
+    setSaving(true)
+    await disconnectIntegration('totalpass')
+    setSaving(false)
+    router.refresh()
+  }
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-white">TotalPass</h2>
+        <Badge variant={connected ? 'success' : 'default'}>
+          {connected ? 'Conectado' : 'Desconectado'}
+        </Badge>
+      </div>
+
+      <p className="text-sm text-slate-400 mb-4">
+        Cole a <code className="text-brand-400">place_api_key</code> da sua unidade (Portal de
+        Parceiros da TotalPass → Integrações). A autenticação e o registro do webhook o
+        sistema faz por você.
+      </p>
+
+      <div className="space-y-3">
+        <Input
+          label="place_api_key"
+          type="password"
+          placeholder={totalpass?.has_api_key ? '••••••• (preencha para alterar)' : ''}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+        />
+        <div>
+          <label className="block text-sm text-slate-300 mb-1">Ambiente</label>
+          <select
+            value={environment}
+            onChange={(e) => setEnvironment(e.target.value as 'sandbox' | 'production')}
+            className="w-full bg-surface-card border border-surface-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500"
+          >
+            <option value="sandbox">Sandbox (testes)</option>
+            <option value="production">Produção</option>
+          </select>
+        </div>
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        <div className="flex gap-2">
+          <Button onClick={handleSave} loading={saving} disabled={!apiKey}>
+            {totalpass ? 'Salvar' : 'Conectar'}
+          </Button>
+          {connected && (
+            <Button variant="ghost" onClick={handleDisconnect} loading={saving}>
+              Desconectar
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
   )
 }
