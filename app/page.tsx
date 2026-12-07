@@ -8,7 +8,15 @@ import { LiveDemo } from './_landing/LiveDemo'
 import { StickyCta } from './_landing/StickyCta'
 import { QuadraViva } from './_landing/QuadraViva'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
+import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquare } from 'lucide-react'
+
+// O preco sai de PLATFORM_PLAN, a mesma constante que monta o transaction_amount
+// da preapproval no Mercado Pago (features/platform-billing/actions.ts). Antes
+// disto a landing tinha "R$ 49,90" escrito na mao: mudar o plano no codigo
+// deixava a vitrine anunciando um valor que o gateway nao cobrava mais.
+const PRICE_MONTHLY = PLATFORM_PLAN.priceMonthly.toFixed(2).replace('.', ',')
+const PRICE_DAILY = (PLATFORM_PLAN.priceMonthly / 30).toFixed(2).replace('.', ',')
 
 const INSTAGRAM_URL = 'https://www.instagram.com/arenahub.app/'
 const YOUTUBE_URL = 'https://www.youtube.com/@arenahub-app'
@@ -337,8 +345,8 @@ export default function LandingPage() {
           <div className={s.priceCard}>
             <div className={s.priceBadge}>🎁 1º mês grátis</div>
             <h2>Arena profissional</h2>
-            <div className={s.priceBig}>R$ 49,90<small> /mês</small></div>
-            <div className={s.priceAnchor}>menos que uma aula avulsa · ~R$ 1,66/dia</div>
+            <div className={s.priceBig}>R$ {PRICE_MONTHLY}<small> /mês</small></div>
+            <div className={s.priceAnchor}>menos que uma aula avulsa · ~R$ {PRICE_DAILY}/dia</div>
             <p>Depois do mês grátis. Cancele quando quiser.</p>
             <p className={s.priceFinePrint}>
               Preço promocional de lançamento. Reajustes futuros seguem o critério do{' '}

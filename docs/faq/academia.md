@@ -464,7 +464,7 @@ A academia usa o ArenaHub via **assinatura mensal**. O **primeiro mês é gráti
 
 ![Assinatura da plataforma](images/admin-assinatura.png)
 
-- **Valor:** R$ 49,90/mês (primeiro mês grátis).
+- **Valor:** R$ 69,90/mês (primeiro mês grátis).
 - **Inclui:** agenda de aulas/turmas/lista de espera, gestão de alunos/créditos/presença, financeiro, comunidade/torneios/notificações e vitrine pública.
 - **Pagamento** processado com segurança pelo Mercado Pago.
 
