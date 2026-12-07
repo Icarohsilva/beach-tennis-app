@@ -259,4 +259,36 @@ describe('decisões de tratamento da landing', () => {
       expect(css).toContain(`${token}:`)
     }
   })
+
+  it('o aluno sai do corpo da página e vira link discreto no menu', () => {
+    // Auditoria de conversão: a página fala com o dono da arena; o aluno que
+    // chegou por engano tem um caminho, mas ele não disputa a rolagem.
+    const nav = page.slice(page.indexOf('<nav'), page.indexOf('</nav>'))
+    expect(nav).toContain('href="/arenas"')
+    expect(nav).toMatch(/Sou aluno/)
+    expect(page).not.toContain('id="alunos"')
+    expect(page).not.toContain('Para quem joga')
+  })
+
+  it('a letra miúda do contrato fica depois do botão, não entre o preço e a oferta', () => {
+    const card = page.slice(page.indexOf('className={s.priceCard}'), page.indexOf('{/* PLATAFORMA'))
+    expect(card.indexOf('href="/criar-academia"')).toBeGreaterThan(-1)
+    expect(card.indexOf('priceFinePrint')).toBeGreaterThan(card.indexOf('href="/criar-academia"'))
+    // Uma vez só: a nota do contrato é do cartão de preço, não do CTA final.
+    expect(page.match(/priceFinePrint/g) ?? []).toHaveLength(1)
+  })
+
+  it('todo "check" vem do mesmo ícone, não de glifo de texto', () => {
+    // O U+2713 cai em fonte de fallback e já saiu como caixa vazia em PDF/Android.
+    const renderizado = semComentarios(page)
+    expect(renderizado).not.toContain('\u2713')
+    expect(renderizado).toContain('<CheckIcon')
+  })
+
+  it('a página publica dados estruturados com o preço vindo de PLATFORM_PLAN', () => {
+    expect(page).toContain('application/ld+json')
+    expect(page).toContain('SoftwareApplication')
+    expect(page).toMatch(/price:\s*PLATFORM_PLAN\.priceMonthly/)
+    expect(page).toContain("canonical: '/'")
+  })
 })

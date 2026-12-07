@@ -36,6 +36,21 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || 'dev',
   },
+  // Cabeçalhos de segurança de baixo risco. CSP e Permissions-Policy ficam de
+  // fora de propósito: o app usa geolocalização (check-in), iframes de câmera,
+  // Mercado Pago e Supabase, e uma política errada quebraria fluxo em produção.
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        ],
+      },
+    ]
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '*.supabase.co' },
