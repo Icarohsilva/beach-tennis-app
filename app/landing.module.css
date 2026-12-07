@@ -446,38 +446,8 @@
 }
 
 /* ===== Problem cards ===== */
-.problemGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  max-width: 980px;
-  margin: 0 auto;
-}
-@media (max-width: 760px) {
-  .problemGrid { grid-template-columns: 1fr; }
-}
-.problemCard {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 26px;
-  backdrop-filter: blur(8px);
-}
-.problemCard .emoji { font-size: 28px; margin-bottom: 12px; opacity: 0.85; }
-.problemCard h4 {
-  font-family: var(--font-sora), sans-serif;
-  font-size: 16px;
-  color: #f87171;
-  margin-bottom: 6px;
-  font-weight: 700;
-}
-.problemCard p {
-  font-size: 14.5px;
-  color: var(--mut-2);
-  line-height: 1.55;
-}
 
-/* A seção-problema é curta; encurta o respiro pro bloco seguinte não "flutuar". */
+/* A seção do diferencial é curta; encurta o respiro pro bloco seguinte não "flutuar". */
 .blkFade {
   padding-bottom: 64px;
 }

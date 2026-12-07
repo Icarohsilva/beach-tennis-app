@@ -33,6 +33,25 @@ describe('decisões de tratamento da landing', () => {
     }
   })
 
+  it('a seção de problema deu lugar ao diferencial', () => {
+    expect(page).not.toContain('problemCard')
+    expect(page).toContain('LigaShowcase')
+  })
+
+  it('a página inteira não fala mais em grupo de WhatsApp como inimigo', () => {
+    // Só a frase de confronto. WhatsApp como canal (bolha, suporte, convite de
+    // aluno) continua existindo e não é barrado.
+    expect(page).not.toMatch(/grupo de\s*(<[^>]*>)?\s*WhatsApp/i)
+  })
+
+  it('a Liga mostrada vem de lib/landing/showcase, sem ponto digitado', () => {
+    const src = readFileSync('app/_landing/LigaShowcase.tsx', 'utf8')
+    expect(src).toContain('@/lib/landing/showcase')
+    // "+10", "+50 pts": peso de ponto escrito no JSX é o que envelhece em
+    // silêncio quando o motor muda.
+    expect(semComentarios(src)).not.toMatch(/\+\s?\d/)
+  })
+
   it('"Arena" e "Hub" são um item flex só, não dois', () => {
     // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
     // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de

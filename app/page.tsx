@@ -8,6 +8,7 @@ import { LiveDemo } from './_landing/LiveDemo'
 import { StickyCta } from './_landing/StickyCta'
 import { QuadraViva } from './_landing/QuadraViva'
 import { HeroStage } from './_landing/HeroStage'
+import { LigaShowcase } from './_landing/LigaShowcase'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquare } from 'lucide-react'
@@ -117,33 +118,20 @@ export default function LandingPage() {
         </div>
       </div>
 
-      {/* PROBLEMA */}
-      <section className={`${s.blk} ${s.blkFade}`}>
+      {/* DIFERENCIAL: Liga e torneios. Ocupa o lugar da antiga seção "Problema":
+          a página fala do que o sistema FAZ, não do que a arena sofre sem ele. */}
+      <section className={`${s.blk} ${s.blkFade}`} id="liga">
         <div className={s.wrap}>
           <Reveal>
             <div className={s.khead}>
-              <div className={s.labelUp}>Você reconhece isso?</div>
-              <h2>Sua arena merece mais do que <span className={s.hl}>grupo de WhatsApp</span>.</h2>
-              <p>Se algum desses já travou seu dia, a gente entende, e tem solução.</p>
+              <div className={s.labelUp}>Liga e torneios</div>
+              <h2>O aluno não volta por obrigação. Volta pra <span className={s.hl}>subir de divisão</span>.</h2>
+              <p>Presença vira ponto, ponto vira divisão e torneio vira história. Tudo na conta do aluno, dentro do mesmo app da sua arena.</p>
             </div>
           </Reveal>
-          <div className={s.problemGrid}>
-            <div className={s.problemCard}>
-              <div className={s.emoji}>😵‍💫</div>
-              <h4>“Sobrou vaga? Posso ir?”</h4>
-              <p>Você passa o dia respondendo as mesmas mensagens. E ainda perde aluno que ia repor.</p>
-            </div>
-            <div className={s.problemCard}>
-              <div className={s.emoji}>📒</div>
-              <h4>Caderno é caos</h4>
-              <p>Quem pagou? Quem deve? Quem tem crédito? A planilha trava, o caderno some, a recepção pira.</p>
-            </div>
-            <div className={s.problemCard}>
-              <div className={s.emoji}>💸</div>
-              <h4>Inadimplência invisível</h4>
-              <p>Cobrar mensalidade é desconfortável. Sem ferramenta, vira “depois eu te mando” que nunca vem.</p>
-            </div>
-          </div>
+          <Reveal>
+            <LigaShowcase />
+          </Reveal>
         </div>
       </section>
 

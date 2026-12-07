@@ -468,6 +468,15 @@ git commit -m "feat: recursos e passos com relevo e regra especifica"
 
 ### Task 7: Aluno vira faixa, preço desancorado, FAQ e faixa de plataforma
 
+> **Adendo do usuário (pedido durante a execução da Tarefa 4):** entra na página o depoimento
+> da **Academia Hudson Barros**, **verbatim** (não editar uma palavra do texto dele), como
+> faixa de citação imediatamente antes de `#preco`. Faixa, não seção: a contagem de seções
+> não cresce. Texto exato: *"O aplicativo ArenaHub salvou meus dias. Muito prático e fácil de
+> manusear. Organizou minha agenda de aulas, facilitou os check-ins do Wellhub e TotalPass. O
+> controle de presença, os créditos gerados. Tudo de bom. É um aplicativo completo. Recomendo
+> demais."* Atribuição: "Academia Hudson Barros". Sem número de tração junto. Teste em
+> `landingCopy.test.ts`: a página contém o depoimento e a atribuição.
+
 **Files:**
 - Modify: `app/page.tsx` (blocos `#alunos`, `#preco`, `#faq`, `.finalCta`, nav)
 - Modify: `app/landing.module.css` (`.split`, `.shot`, `.floatingStat`, `.priceCard`, `.priceAnchor`, `.priceReassure`, `.faqItem`)
