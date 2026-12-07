@@ -1,5 +1,5 @@
 // app/(admin)/admin/integracoes/page.tsx
-import { createAdminClient, getCurrentOrgId } from '@/lib/supabase/server'
+import { createAdminClient, getCurrentOrgId, getCurrentOrg } from '@/lib/supabase/server'
 import { IntegracoesClient } from './IntegracoesClient'
 import type { OrgIntegrationView, PendingCheckin } from '@/types'
 import { requirePlatformAccess } from '@/lib/billing/guard'
@@ -10,6 +10,7 @@ export default async function IntegracoesPage() {
   await requirePlatformAccess() // gate de cobranca; ver lib/billing/guard.ts
   const adminClient = createAdminClient()
   const orgId = await getCurrentOrgId()
+  const orgName = (await getCurrentOrg())?.name ?? ''
 
   // NUNCA selecionar webhook_secret nem api_key aqui: o resultado é serializado para o
   // browser (props de client component). Os segredos são write-only no form, nunca lidos.
@@ -60,6 +61,7 @@ export default async function IntegracoesPage() {
     <IntegracoesClient
       wellhub={wellhub}
       totalpass={totalpass}
+      orgName={orgName}
       pending={pending}
       students={students}
       webhookUrl={webhookUrl}
