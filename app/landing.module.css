@@ -592,6 +592,18 @@
   letter-spacing: 0;
   color: var(--mut);
 }
+.quoteWho {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.quoteLogo {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  box-shadow: var(--lift-1);
+}
 .quote figcaption {
   margin-top: 18px;
   font-size: 13px;

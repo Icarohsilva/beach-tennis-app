@@ -281,9 +281,18 @@ export default function LandingPage() {
             <blockquote>
               <p>{QUOTE}</p>
             </blockquote>
-            <figcaption>
-              Academia Hudson Barros
-              <span className={s.quoteMeta}>Beach Tennis, Contagem/MG</span>
+            <figcaption className={s.quoteWho}>
+              <Image
+                src="/landing/hudson-barros.png"
+                alt="Logo da Academia Hudson Barros Beach Tennis"
+                width={56}
+                height={56}
+                className={s.quoteLogo}
+              />
+              <span>
+                Academia Hudson Barros
+                <span className={s.quoteMeta}>Beach Tennis, Contagem/MG</span>
+              </span>
             </figcaption>
           </figure>
         </div>

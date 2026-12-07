@@ -6,7 +6,7 @@
 // tratamento não tem como ser testada por comportamento — a página renderiza
 // igual com ou sem ela —, então o que sobra é análise estática do fonte.
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const page = readFileSync('app/page.tsx', 'utf8')
 
@@ -318,5 +318,12 @@ describe('decisões de tratamento da landing', () => {
       expect(eventos, nome).toContain(nome)
     }
     expect(new Set(eventos).size).toBe(eventos.length)
+  })
+
+  it('o depoimento leva o logo da academia, com texto alternativo', () => {
+    const figura = page.slice(page.indexOf('<figure'), page.indexOf('</figure>'))
+    expect(figura).toContain('/landing/hudson-barros.png')
+    expect(figura).toMatch(/alt="Logo da Academia Hudson Barros/)
+    expect(existsSync('public/landing/hudson-barros.png')).toBe(true)
   })
 })
