@@ -1,6 +1,6 @@
 # Política de Cookies | ArenaHub
 
-**Versão 1, vigente desde 24/07/2026**
+**Versão 2, vigente desde 07/12/2026**
 
 ## 1. O que são cookies
 
@@ -13,6 +13,10 @@ O ArenaHub usa, hoje, **apenas o cookie de sessão de autenticação** (gerado p
 ## 3. O que não usamos
 
 Hoje, o ArenaHub **não utiliza cookies de rastreamento, publicidade ou análise de comportamento de terceiros** (ex.: Google Analytics, Meta Pixel). Não compartilhamos dados de navegação com redes de publicidade.
+
+## 3.1. Estatística de visitas, sem cookies
+
+A página inicial (arenahub.website) usa o **Umami**, uma ferramenta de estatística de visitas que **não usa cookies, não grava informação no seu dispositivo e não identifica você individualmente**. Ela conta páginas vistas e cliques em botões (por exemplo, em "Criar conta grátis") para entendermos quais partes do site ajudam as pessoas a conhecer o ArenaHub. Os dados são agregados, não são usados para publicidade e não são compartilhados com redes de anúncio. A área logada do aplicativo não usa essa ferramenta.
 
 ## 4. Como gerenciar cookies
 

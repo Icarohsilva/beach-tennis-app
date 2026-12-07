@@ -32,8 +32,8 @@ export const LEGAL_DOCUMENTS = {
   'politica-cookies': {
     file: 'politica-cookies.md',
     title: 'Política de Cookies',
-    version: 1,
-    effectiveDate: '2026-07-24',
+    version: 2,
+    effectiveDate: '2026-12-07',
   },
 } as const
 
