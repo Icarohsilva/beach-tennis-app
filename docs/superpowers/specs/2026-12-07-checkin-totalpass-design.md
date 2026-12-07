@@ -37,7 +37,8 @@ A API de Check-in da TotalPass tem uma arquitetura diferente da Wellhub:
 
 ## Decisões
 
-1. **URL de webhook por academia**, não compartilhada: `/api/webhooks/totalpass/[orgId]/[webhookToken]`. O payload do evento não devolve a `place_api_key`, só um `place.code`/`place.place` (uuid) sem garantia de que bate com algo que guardamos — identificar a academia pela própria rota remove essa ambiguidade e não exige campo extra no formulário. `webhookToken` é um segredo aleatório gerado na conexão (coluna nova `org_integrations.webhook_token`), compensando a ausência de assinatura HMAC que a Wellhub tem e a TotalPass não documenta.
+1. **URL de webhook por academia**, não compartilhada: `/api/webhooks/totalpass/[token]`. O payload do evento não devolve a `place_api_key`, só um `place.code`/`place.place` (uuid) sem garantia de que bate com algo que guardamos — identificar a academia pela própria rota remove essa ambiguidade e não exige campo extra no formulário.
+   **Sem migration nova:** reaproveita as colunas que a Wellhub já usa em `org_integrations`, só com outro significado — `gym_id` (NOT NULL, única por parceiro, já é lida pela rota do webhook igual à da Wellhub) passa a guardar um token aleatório **gerado por nós** (não pela TotalPass) na primeira conexão, e é ele que vira o segmento `[token]` da URL — a mesma consulta `.eq('partner','totalpass').eq('gym_id', token)` que a Wellhub já faz com `gym_id = event.gymId`. `webhook_secret` (NOT NULL, mas nunca exposta ao browser) recebe uma cópia do mesmo valor só para satisfazer a constraint — a TotalPass não assina o webhook, então essa coluna não é lida por nada no fluxo TotalPass; o `gym_id`-como-token já é a própria defesa. `api_key` guarda a `place_api_key` (já é o padrão certo: segredo, nunca serializado para o browser). O token é preservado entre reconexões (lido antes do upsert), para não invalidar um webhook já registrado na TotalPass.
 2. **`connectIntegration('totalpass', …)` passa a ter efeito de rede.** Ao salvar a `place_api_key`, a action autentica (`auth`) e cria o webhook (`webhook/create`) antes de marcar `status = 'connected'`. Falha em qualquer etapa → erro devolvido ao formulário, nada fica marcado como conectado. Isso é o que elimina o "pedir por e-mail": a academia só cola a chave e o sistema termina o resto.
 3. **`partner_api_key` é credencial de plataforma**, não de academia: variável de ambiente `TOTALPASS_PARTNER_API_KEY` (mesmo padrão de `MP_APP_ID`/`MP_APP_SECRET`), lida só no servidor, nunca por academia.
 4. **Confirmação do check-in** reaproveita o ponto onde a Wellhub chama `validate` hoje, dentro de `ingestPartnerCheckin` — síncrona, best-effort: falha não derruba o registro do check-in (fica marcado em `partner_validated`/`partner_validation_error`, colunas que já existem e já são genéricas por parceiro).
@@ -50,17 +51,21 @@ A API de Check-in da TotalPass tem uma arquitetura diferente da Wellhub:
 - `lib/checkin/totalpassAuth.ts` — `authenticateTotalpass({ environment, placeApiKey, partnerApiKey }, fetchImpl)`.
 - `lib/checkin/totalpassWebhook.ts` — `createTotalpassWebhook({ environment, token, webhookUrl }, fetchImpl)`.
 - `lib/checkin/totalpassConfirm.ts` — `confirmTotalpassCheckin({ endpoint }, fetchImpl)` → mesmo shape de `WellhubValidateResult` (`{ valid, error? }`), para `ingest.ts` reaproveitar o fluxo sem bifurcar a lógica.
-- `app/api/webhooks/totalpass/[orgId]/[token]/route.ts`.
-- `.test.ts` para os 4 arquivos de `lib/checkin/`, com `fetchImpl` mockado e os exemplos literais da doc.
+- `features/checkin/totalpassConnect.ts` — `connectTotalpassIntegration(client, orgId, placeApiKey, environment)`: orquestra auth → criar webhook → upsert. Separado de `actions.ts` porque tem efeito de rede e merece teste isolado.
+- `app/api/webhooks/totalpass/[token]/route.ts`.
+- `.test.ts` para os 5 arquivos acima, com `fetchImpl`/client mockados e os exemplos literais da doc.
 
 **Modify**
-- `lib/checkin/ingest.ts` — generaliza `IngestPartnerCheckinInput['validate']` para union (`wellhub` | `totalpass`), cada ramo chamando seu confirmador.
-- `features/checkin/actions.ts` — `connectIntegration` ganha o fluxo de rede para `totalpass` (auth + create webhook) e gera o `webhook_token`.
-- `app/(admin)/admin/integracoes/IntegracoesClient.tsx` — card TotalPass: só o campo `place_api_key` (sem "webhook secret" manual — é gerado, não digitado).
+- `lib/checkin/ingest.ts` — generaliza `IngestPartnerCheckinInput['validate']` para union discriminada por `partner` (`wellhub` | `totalpass`), com um helper `runPartnerValidate` chamando o confirmador certo.
+- `app/api/webhooks/wellhub/route.ts` — acompanha a mudança de tipo: acrescenta `partner: 'wellhub'` ao objeto `validate` que já monta.
+- `lib/checkin/ingest.test.ts` — acrescenta `partner: 'wellhub'` aos `validate` existentes nos testes (consequência do tipo novo) + casos novos para `totalpass`.
+- `features/checkin/actions.ts` — `connectIntegration` passa a delegar para `connectTotalpassIntegration` quando `partner === 'totalpass'`; `gymId`/`webhookSecret` do tipo de entrada ficam opcionais (só a Wellhub os exige).
+- `app/(admin)/admin/integracoes/IntegracoesClient.tsx` — card TotalPass: só os campos `place_api_key` e Ambiente (sem "Gym ID" nem "webhook secret" manuais — são gerados, não digitados).
 - `app/(admin)/admin/integracoes/page.tsx` — passa os dados de `totalpass` ao client.
-- `types/index.ts` — `OrgIntegration.webhook_token`.
-- `supabase/migrations/` — nova migration: `org_integrations.webhook_token`.
+- `.env.example` — documenta `TOTALPASS_PARTNER_API_KEY`.
 - `docs/faq/academia.md` §9.4 — troca o parágrafo vago por passo a passo real.
+
+Sem migration nova e sem mudança em `types/index.ts` (nenhuma coluna nova — ver decisão 1).
 
 ## Fora de escopo (por agora)
 
