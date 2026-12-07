@@ -58,7 +58,7 @@ export function WhatsAppChat() {
               maxLength={500}
             />
           </div>
-          <button className={s.send} onClick={send} type="button">
+          <button className={s.send} onClick={send} type="button" data-umami-event="cta-whatsapp-chat">
             <WhatsAppIcon />
             <span>Enviar pelo WhatsApp</span>
           </button>

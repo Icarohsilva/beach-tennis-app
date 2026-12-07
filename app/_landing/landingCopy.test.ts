@@ -6,7 +6,7 @@
 // tratamento não tem como ser testada por comportamento — a página renderiza
 // igual com ou sem ela —, então o que sobra é análise estática do fonte.
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const page = readFileSync('app/page.tsx', 'utf8')
 
@@ -183,6 +183,8 @@ describe('decisões de tratamento da landing', () => {
       'Recomendo demais.'
     expect(texto).toContain(depoimento)
     expect(texto).toContain('Academia Hudson Barros')
+    // Prova social identificada: modalidade e cidade, como a auditoria pediu.
+    expect(texto).toContain('Beach Tennis, Contagem/MG')
     expect(texto.indexOf(depoimento)).toBeLessThan(texto.indexOf('id="preco"'))
   })
 
@@ -258,5 +260,70 @@ describe('decisões de tratamento da landing', () => {
     for (const token of ['--lift-1', '--lift-2', '--lift-3', '--well']) {
       expect(css).toContain(`${token}:`)
     }
+  })
+
+  it('o aluno sai do corpo da página e vira link discreto no menu', () => {
+    // Auditoria de conversão: a página fala com o dono da arena; o aluno que
+    // chegou por engano tem um caminho, mas ele não disputa a rolagem.
+    const nav = page.slice(page.indexOf('<nav'), page.indexOf('</nav>'))
+    expect(nav).toContain('href="/arenas"')
+    expect(nav).toMatch(/Sou aluno/)
+    expect(page).not.toContain('id="alunos"')
+    expect(page).not.toContain('Para quem joga')
+  })
+
+  it('a letra miúda do contrato fica depois do botão, não entre o preço e a oferta', () => {
+    const card = page.slice(page.indexOf('className={s.priceCard}'), page.indexOf('{/* PLATAFORMA'))
+    expect(card.indexOf('href="/criar-academia"')).toBeGreaterThan(-1)
+    expect(card.indexOf('priceFinePrint')).toBeGreaterThan(card.indexOf('href="/criar-academia"'))
+    // Uma vez só: a nota do contrato é do cartão de preço, não do CTA final.
+    expect(page.match(/priceFinePrint/g) ?? []).toHaveLength(1)
+  })
+
+  it('todo "check" vem do mesmo ícone, não de glifo de texto', () => {
+    // O U+2713 cai em fonte de fallback e já saiu como caixa vazia em PDF/Android.
+    const renderizado = semComentarios(page)
+    expect(renderizado).not.toContain('\u2713')
+    expect(renderizado).toContain('<CheckIcon')
+  })
+
+  it('a página publica dados estruturados com o preço vindo de PLATFORM_PLAN', () => {
+    expect(page).toContain('application/ld+json')
+    expect(page).toContain('SoftwareApplication')
+    expect(page).toMatch(/price:\s*PLATFORM_PLAN\.priceMonthly/)
+    expect(page).toContain("canonical: '/'")
+  })
+
+  it('a landing mede visita e clique de conversão com o Umami, sem cookie', () => {
+    const analytics = readFileSync('app/_landing/Analytics.tsx', 'utf8')
+    expect(analytics).toContain('https://cloud.umami.is/script.js')
+    expect(analytics).toContain('a0b9417e-f980-4e3f-9698-ed2972260dc5')
+    // Só conta o domínio de produção: preview e localhost não sujam o funil.
+    expect(analytics).toContain('data-domains="arenahub.website"')
+    expect(page).toContain('<Analytics />')
+
+    // Todo caminho de cadastro e de conversa tem evento nomeado, e cada
+    // posição tem nome próprio: é o que diz QUAL botão converte.
+    const eventos = Array.from((page + readFileSync('app/_landing/StickyCta.tsx', 'utf8')).matchAll(/data-umami-event="([^"]+)"/g)).map((m) => m[1])
+    for (const nome of [
+      'cta-criar-conta-nav',
+      'cta-criar-conta-hero',
+      'cta-ver-funcionando',
+      'cta-criar-conta-preco',
+      'cta-criar-conta-final',
+      'cta-criar-conta-sticky',
+      'cta-whatsapp-final',
+      'link-sou-aluno',
+    ]) {
+      expect(eventos, nome).toContain(nome)
+    }
+    expect(new Set(eventos).size).toBe(eventos.length)
+  })
+
+  it('o depoimento leva o logo da academia, com texto alternativo', () => {
+    const figura = page.slice(page.indexOf('<figure'), page.indexOf('</figure>'))
+    expect(figura).toContain('/landing/hudson-barros.png')
+    expect(figura).toMatch(/alt="Logo da Academia Hudson Barros/)
+    expect(existsSync('public/landing/hudson-barros.png')).toBe(true)
   })
 })

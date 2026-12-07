@@ -226,6 +226,12 @@
   color: var(--mut);
 }
 .navlinks a:hover { color: var(--ink); }
+/* Caminho do aluno: presente, mas fora da disputa com o CTA do dono da arena. */
+.navAluno {
+  padding-left: 22px;
+  border-left: 1px solid var(--border-strong);
+  opacity: 0.85;
+}
 
 .navcta {
   display: flex;
@@ -563,26 +569,7 @@
 .step h3 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
 .step p { color: var(--mut-2); font-size: 14.5px; }
 
-/* ===== Faixa "para alunos", depoimento e faixa de plataforma ===== */
-.strip {
-  padding: 8px 0 56px;
-}
-.stripInner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-items: center;
-  padding: 28px 32px;
-  border-radius: var(--r-2);
-  background: linear-gradient(180deg, var(--plate-hi), var(--plate));
-  box-shadow: var(--lift-2);
-}
-@media (min-width: 781px) {
-  .stripInner { grid-template-columns: minmax(0, 1fr) auto; }
-}
-.stripCopy h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
-.stripCopy p { color: var(--mut-2); font-size: 15px; max-width: 56ch; }
-
+/* ===== Depoimento e faixa de plataforma ===== */
 .quote {
   max-width: 760px;
   margin: 0 auto;
@@ -598,6 +585,25 @@
   letter-spacing: -0.01em;
   color: var(--ink);
 }
+.quoteMeta {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--mut);
+}
+.quoteWho {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.quoteLogo {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  box-shadow: var(--lift-1);
+}
 .quote figcaption {
   margin-top: 18px;
   font-size: 13px;
@@ -607,7 +613,6 @@
 }
 @media (max-width: 480px) {
   .quote { padding: 26px 22px; }
-  .stripInner { padding: 22px 20px; }
 }
 
 .platform { padding: 0 0 72px; }
@@ -635,7 +640,8 @@
   font-size: 14px;
   color: var(--mut-2);
 }
-.platformList li::before { content: '\2713\00a0'; color: var(--brand); }
+.platformList li { display: inline-flex; align-items: center; gap: 6px; }
+.platformList li svg { color: var(--brand); }
 .platformLink {
   font-size: 13px;
   color: var(--mut-2);
@@ -715,6 +721,9 @@
   position: relative;
 }
 .priceFeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   color: var(--mut-2);
   padding: 6px 14px;
@@ -917,3 +926,11 @@
   background: radial-gradient(circle at 35% 30%, var(--brand-2), var(--brand-3));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
+
+.footerAluno {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mut);
+}
+.footerAluno a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }

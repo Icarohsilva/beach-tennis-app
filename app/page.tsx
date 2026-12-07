@@ -1,4 +1,5 @@
 // app/page.tsx
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import s from './landing.module.css'
@@ -10,6 +11,8 @@ import { QuadraViva } from './_landing/QuadraViva'
 import { HeroStage } from './_landing/HeroStage'
 import { LigaShowcase } from './_landing/LigaShowcase'
 import { WellhubStage } from './_landing/WellhubStage'
+import { CheckIcon } from './_landing/CheckIcon'
+import { Analytics } from './_landing/Analytics'
 import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { PLATFORM_PLAN } from '@/lib/billing/platformPlan'
 import { classRuleHighlights } from '@/lib/landing/showcase'
@@ -20,6 +23,11 @@ import { CalendarClock, CreditCard, BadgeCheck, BarChart3, Trophy, MessagesSquar
 // disto a landing tinha "R$ 49,90" escrito na mao: mudar o plano no codigo
 // deixava a vitrine anunciando um valor que o gateway nao cobrava mais.
 const PRICE_MONTHLY = PLATFORM_PLAN.priceMonthly.toFixed(2).replace('.', ',')
+
+export const metadata: Metadata = {
+  // Canônico só aqui: no layout raiz ele valeria para toda página filha.
+  alternates: { canonical: '/' },
+}
 
 const QUOTE =
   'O aplicativo ArenaHub salvou meus dias. Muito prático e fácil de manusear. Organizou minha agenda de aulas, facilitou os check-ins do Wellhub e TotalPass. O controle de presença, os créditos gerados. Tudo de bom. É um aplicativo completo. Recomendo demais.'
@@ -33,8 +41,28 @@ export default function LandingPage() {
   // (CANCELLATION_WINDOW_HOURS, AUTO_ENTRY_CUTOFF_HOURS), nunca digitadas: "5h"
   // escrito aqui continuaria prometendo 5h depois de a regra mudar.
   const [regraCancelamento, regraFila] = classRuleHighlights()
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'ArenaHub',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    description:
+      'Gestão de aulas, check-in, cobrança, torneios e Liga para arenas, academias e escolas esportivas.',
+    offers: {
+      '@type': 'Offer',
+      price: PLATFORM_PLAN.priceMonthly,
+      priceCurrency: 'BRL',
+    },
+  }
+
   return (
     <div className={s.page}>
+      <Analytics />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* NAV */}
       <nav className={s.nav}>
         <div className={`${s.wrap} ${s.navInner}`}>
@@ -56,6 +84,7 @@ export default function LandingPage() {
             <a href="#como">Como funciona</a>
             <a href="#preco">Preço</a>
             <a href="#faq">FAQ</a>
+            <Link href="/arenas" className={s.navAluno} data-umami-event="link-sou-aluno">Sou aluno</Link>
           </div>
           <div className={s.navcta}>
             <a
@@ -71,7 +100,7 @@ export default function LandingPage() {
             <Link className={`${s.btn} ${s.btnGhost}`} href="/login">
               Entrar
             </Link>
-            <Link className={`${s.btn} ${s.btnPrimary}`} href="/criar-academia">
+            <Link className={`${s.btn} ${s.btnPrimary}`} href="/criar-academia" data-umami-event="cta-criar-conta-nav">
               Criar grátis
             </Link>
           </div>
@@ -96,17 +125,17 @@ export default function LandingPage() {
               aluno voltar, subir de divisão e trazer os amigos.
             </p>
             <div className={s.cluster}>
-              <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
+              <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-hero">
                 Criar conta grátis
               </Link>
-              <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo">
+              <a className={`${s.btn} ${s.btnGhost} ${s.btnLg}`} href="#demo" data-umami-event="cta-ver-funcionando">
                 Ver funcionando
               </a>
             </div>
             <div className={s.freebie}>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> <b>1º mês grátis</b></span>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> Migração acompanhada</span>
-              <span className={s.freebieItem}><span className={s.check}>✓</span> Integração Wellhub</span>
+              <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> <b>1º mês grátis</b></span>
+              <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> Migração acompanhada</span>
+              <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> Integração Wellhub</span>
             </div>
           </div>
 
@@ -245,22 +274,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* PARA ALUNOS: faixa curta, o aluno e o canal e nao o comprador */}
-      <section className={s.strip} id="alunos">
-        <div className={s.wrap}>
-          <div className={s.stripInner}>
-            <div className={s.stripCopy}>
-              <div className={s.labelUp}>Para quem joga</div>
-              <h3>Achou um tempo? Achou uma arena.</h3>
-              <p>Procure arenas perto de você, veja horários e marque uma aula experimental pelo app.</p>
-            </div>
-            <Link className={`${s.btn} ${s.btnGhost}`} href="/arenas">
-              Encontrar uma arena
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* DEPOIMENTO */}
       <section className={s.blk}>
         <div className={s.wrap}>
@@ -268,7 +281,19 @@ export default function LandingPage() {
             <blockquote>
               <p>{QUOTE}</p>
             </blockquote>
-            <figcaption>Academia Hudson Barros</figcaption>
+            <figcaption className={s.quoteWho}>
+              <Image
+                src="/landing/hudson-barros.png"
+                alt="Logo da Academia Hudson Barros Beach Tennis"
+                width={56}
+                height={56}
+                className={s.quoteLogo}
+              />
+              <span>
+                Academia Hudson Barros
+                <span className={s.quoteMeta}>Beach Tennis, Contagem/MG</span>
+              </span>
+            </figcaption>
           </figure>
         </div>
       </section>
@@ -286,22 +311,22 @@ export default function LandingPage() {
             <h2>Arena profissional</h2>
             <div className={s.priceBig}>R$ {PRICE_MONTHLY}<small> /mês</small></div>
             <p>Depois do mês grátis. Cancele quando quiser.</p>
+            <div className={s.priceFeats}>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Alunos ilimitados</span>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Turmas ilimitadas</span>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Wellhub &amp; TotalPass</span>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Torneios</span>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Pix automático</span>
+              <span className={s.priceFeat}><CheckIcon size={13} /> Suporte por WhatsApp</span>
+            </div>
+            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-preco">
+              Criar conta grátis
+            </Link>
             <p className={s.priceFinePrint}>
               Preço promocional de lançamento. Reajustes futuros seguem o critério do{' '}
               <Link href="/legal/contrato-assinatura-saas">Contrato de Assinatura</Link>, sempre com
               aviso prévio.
             </p>
-            <div className={s.priceFeats}>
-              <span className={s.priceFeat}>✓ Alunos ilimitados</span>
-              <span className={s.priceFeat}>✓ Turmas ilimitadas</span>
-              <span className={s.priceFeat}>✓ Wellhub &amp; TotalPass</span>
-              <span className={s.priceFeat}>✓ Torneios</span>
-              <span className={s.priceFeat}>✓ Pix automático</span>
-              <span className={s.priceFeat}>✓ Suporte por WhatsApp</span>
-            </div>
-            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
-              Criar conta grátis
-            </Link>
           </div>
         </div>
       </section>
@@ -312,10 +337,10 @@ export default function LandingPage() {
           <div className={s.platformInner}>
             <div className={s.platformTitle}>Feito pra operar de verdade</div>
             <ul className={s.platformList}>
-              <li>Dados separados por arena</li>
-              <li>Check-in Wellhub por webhook</li>
-              <li>Mercado Pago e Pix</li>
-              <li>Planilhas de torneio (.xlsx)</li>
+              <li><CheckIcon /> Dados separados por arena</li>
+              <li><CheckIcon /> Check-in Wellhub por webhook</li>
+              <li><CheckIcon /> Mercado Pago e Pix</li>
+              <li><CheckIcon /> Planilhas de torneio (.xlsx)</li>
             </ul>
             <a className={s.platformLink} href="#legal">Termos e privacidade</a>
           </div>
@@ -369,12 +394,13 @@ export default function LandingPage() {
           <h2>Sua arena lotada começa hoje.</h2>
           <p>1º mês grátis e a gente acompanha a montagem. Depois é só ver a agenda encher.</p>
           <div className={s.cluster}>
-            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia">
+            <Link className={`${s.btn} ${s.btnPrimary} ${s.btnLg}`} href="/criar-academia" data-umami-event="cta-criar-conta-final">
               Criar conta grátis
             </Link>
             <a
               className={`${s.btn} ${s.btnGhost} ${s.btnLg}`}
               href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub e queria conversar.')}`}
+              data-umami-event="cta-whatsapp-final"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -434,6 +460,7 @@ export default function LandingPage() {
             <a
               className={`${s.footerSoc} ${s.wa}`}
               href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub.')}`}
+              data-umami-event="link-whatsapp-rodape"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp"
@@ -442,6 +469,11 @@ export default function LandingPage() {
               <WhatsAppIconSmall />
             </a>
           </div>
+        </div>
+        <div className={s.wrap}>
+          <p className={s.footerAluno}>
+            Joga em uma arena? <Link href="/arenas" data-umami-event="link-sou-aluno-rodape">Encontre a sua</Link>
+          </p>
         </div>
         <div className={s.wrap} id="legal">
           <LegalFooterLinks className="mt-4" />
