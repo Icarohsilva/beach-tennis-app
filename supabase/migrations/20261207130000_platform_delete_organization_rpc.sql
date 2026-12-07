@@ -46,8 +46,9 @@ begin
     and exists (select 1 from memberships m where m.user_id = p.id and m.organization_id = target_org_id)
     and not exists (select 1 from memberships m2 where m2.user_id = p.id and m2.organization_id <> target_org_id);
 
-  -- Caminhos de storage que ficarão órfãos — o arquivo em si não é apagado
-  -- aqui (Postgres não apaga blob), só a linha de metadado, mais abaixo.
+  -- Caminhos de storage que ficarão órfãos — nem o arquivo nem a linha de
+  -- metadado são apagados por SQL (ver nota mais abaixo); só devolvidos aqui
+  -- para limpeza manual pela Storage API/painel.
   select array_agg(o.bucket_id || '/' || o.name) into storage_paths
   from storage.objects o
   where o.bucket_id in ('org-logos', 'tournament-photos', 'tournament-images')
@@ -78,9 +79,11 @@ begin
   delete from profiles where id in (select id from _condenados);
   get diagnostics deleted_profiles = row_count;
 
-  delete from storage.objects o
-  where o.bucket_id in ('org-logos', 'tournament-photos', 'tournament-images')
-    and o.name like target_org_id::text || '%';
+  -- NÃO apaga storage.objects por SQL: o Supabase bloqueia delete direto
+  -- nessa tabela ("Direct deletion from storage tables is not allowed. Use
+  -- the Storage API instead.") mesmo dentro de função security definer — só
+  -- a Storage API apaga metadado + arquivo juntos. storage_paths acima já
+  -- devolve os caminhos para quem for limpar manualmente pelo painel.
 
   return jsonb_build_object(
     'organization_name', org_name,
