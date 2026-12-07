@@ -19,8 +19,16 @@ import {
   type TenantSnapshot,
   type TenantSortKey,
 } from '@/lib/superAdmin/metrics'
+import {
+  resolveContactPhone,
+  isRecentAcademy,
+  buildAcademyCheckinMessage,
+} from '@/lib/superAdmin/academyContact'
+import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
+import { WhatsAppButton } from '@/components/ui/WhatsAppButton'
 import { HealthPill } from './HealthPill'
 import { StatusBadge } from './StatusBadge'
+import { logAcademyContact } from './actions'
 
 const COLUMNS: { key: TenantSortKey; label: string; numeric?: boolean; hideOnSm?: boolean }[] = [
   { key: 'name', label: 'Academia' },
@@ -249,6 +257,9 @@ export function TenantTable({
                   </th>
                 )
               })}
+              <th scope="col" className="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Contato
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -265,6 +276,11 @@ export function TenantTable({
                         {t.orgStatus === 'suspended' && (
                           <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
                             SUSPENSA
+                          </span>
+                        )}
+                        {isRecentAcademy(t.createdAt, now) && (
+                          <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                            NOVA
                           </span>
                         )}
                       </span>
@@ -296,12 +312,33 @@ export function TenantTable({
                   <td className="hidden px-3 py-2.5 text-xs text-slate-400 lg:table-cell">
                     {relativeDays(t.lastActivityAt, now)}
                   </td>
+                  <td className="px-3 py-2.5">
+                    {(() => {
+                      const phone = resolveContactPhone(t)
+                      if (!phone) return <span className="text-xs text-slate-500">—</span>
+                      return (
+                        <WhatsAppButton
+                          href={buildWhatsAppUrl(
+                            phone,
+                            buildAcademyCheckinMessage({ name: t.name, ownerName: t.ownerName }),
+                          )}
+                          size="sm"
+                          onClick={() => {
+                            logAcademyContact(t.id, 'checkin')
+                          }}
+                          className="px-2"
+                        >
+                          <span className="sr-only">Mensagem no WhatsApp</span>
+                        </WhatsAppButton>
+                      )
+                    })()}
+                  </td>
                 </tr>
               )
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={COLUMNS.length} className="px-3 py-10 text-center text-sm text-slate-500">
+                <td colSpan={COLUMNS.length + 1} className="px-3 py-10 text-center text-sm text-slate-500">
                   Nenhuma academia bate com esses filtros.
                 </td>
               </tr>
