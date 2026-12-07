@@ -51,7 +51,9 @@ literalmente, o assunto do produto: a arena à noite.
 
 ## Não-objetivos
 
-- Mudar preço, planos ou qualquer regra de negócio.
+- Mudar planos, tiers ou regra de negócio **dentro deste trabalho**. Duas coisas saíram daqui
+  para fora de propósito: o preço passou a R$ 69,90 (commit próprio, `PLATFORM_PLAN`), e a Liga
+  nascer ligada em academia nova virou tarefa separada (§Decisão 15).
 - Mexer em rota, autenticação, banco ou em qualquer coisa atrás do login.
 - Trocar as famílias tipográficas (Sora + Inter são as do app; trocar dessincroniza o produto e
   custa carregamento).
@@ -187,6 +189,62 @@ impede o resultado de virar o "kit de cards SaaS".
 
 12. **Tipografia: mesmas famílias, tratamento novo.** Escala mais firme, tracking mais fechado no
     display, hierarquia por peso e tamanho em vez de por cor.
+
+13. **A página responde "e os meus dados?" com onboarding assistido, não com importação.** A
+    objeção central de quem troca de sistema não tinha resposta no desenho. Não existe importação
+    de alunos no repositório (só exportação CSV no super-admin), e o FAQ atual responde isso na
+    moldura do caderninho, que a Decisão 2 aposenta. A página promete **"a gente monta a sua
+    arena com você"** — cadastro de turmas e horários junto com o dono. Nunca promete trazer os
+    dados do sistema antigo: isso seria compromisso operacional sem ferramenta. Construir
+    importador é projeto à parte, não entra aqui.
+
+14. **A metade do aluno encolhe para faixa, não é cortada.** A seção "Para alunos" é hoje o único
+    caminho da landing para o funil de aula experimental (`createTrialBooking` na vitrine da
+    arena), que está vivo. Cortá-la mataria o funil em silêncio; mantê-la inteira divide a página
+    ao meio justo onde ela precisa convencer um comprador técnico, e os números "Grátis / Sem
+    compromisso" gritam barato numa página que parou de vender barato (Decisão 10). Vira **faixa
+    curta com link para `/arenas`**: o funil continua, o pitch para de ser diluído. O item
+    `#alunos` do menu acompanha.
+
+15. **A Liga nasce ligada em academia nova — em tarefa separada.** `system_settings.liga_enabled`
+    é default desligado, então a arena que cria conta no mês grátis não vê Liga nenhuma até
+    alguém ligar em Configurações. Com a Liga virando o argumento central, isso faria a página
+    prometer o que o teste não entrega — e esse é justamente o comprador que vai testar. A
+    mudança de default **não é feita neste trabalho**: é regra de negócio, vai em tarefa própria.
+    A página escreve a Liga como recurso do produto, sem hedge de "opcional".
+
+## Decisões do implementador
+
+Pontos que o revisor do documento levantou e que foram resolvidos sem o autor, listados aqui para
+ele poder contestar:
+
+- **Os tokens de profundidade ficam locais da landing**, no `:root` do próprio módulo CSS, não em
+  `globals.css` nem no `tailwind.config.ts`. Promovê-los alcançaria toda tela logada, o que os
+  não-objetivos proíbem, e transformaria a validação em "regredir o app inteiro". Custo aceito:
+  a landing fica com um vocabulário de superfície mais rico que o do app.
+- **O bloco 3D é só do Wellhub.** O autor pediu Wellhub nominalmente, e é o único parceiro com
+  webhook de entrada (`/api/webhooks/wellhub`); `/admin/integracoes` só trata dele. O TotalPass é
+  eixo de cobrança (`memberships.partner`) e parceiro de day use, não integração de entrada.
+  Duas placas simétricas anunciariam paridade que não existe, e é o primeiro bloco que um
+  comprador que entende de sistema vai testar. O TotalPass continua citado onde já é citado.
+- **Três superfícies novas, não seis.** Hero (painel da arena), Liga, check-in Wellhub. A chave de
+  torneio não vira superfície própria: entra como peça dentro da seção do diferencial. O
+  `LiveDemo` permanece e é reaproveitado — ele já é um artefato de superfície do app.
+- **`QuadraViva` fica, e passa a ser a única camada de fundo do hero.** Saem o `heroBg` de
+  gradiente e o `heroNoise`: com a foto e a placa iluminada entrando, seriam quatro camadas
+  disputando a vista que carrega o argumento inteiro. A quadra fica porque a geometria dela é a
+  mesma do convite impresso entregue nas arenas, e essa continuidade está documentada no
+  componente.
+- **A bolha do WhatsApp (`WhatsAppChat`) e o `StickyCta` ficam**, restilizados. São da mesma
+  família de tell que os emojis da Decisão 7, mas a bolha é canal de lead vivo: cortar é decisão
+  comercial, não de acabamento.
+- **A faixa de sinais de plataforma só afirma o que o repositório prova**: multi-tenant, webhook
+  do Wellhub, Mercado Pago e PIX, exportação de dados. Não afirma LGPD, backup, uptime nem tempo
+  de resposta de suporte — são compromissos que não dá para verificar no código. A faixa aponta
+  para as páginas legais que já existem (`LegalFooterLinks`) em vez de asseverar.
+- **Nada é mergeado com placeholder de logo visível.** O bloco do Wellhub nasce na branch com o
+  espaço dimensionado e marcado; a mescla espera o arquivo oficial. Para o segundo leitor, um
+  placeholder à vista é pior que bloco nenhum.
 
 ## O que fica para quem implementa
 
