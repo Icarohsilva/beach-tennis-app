@@ -53,11 +53,13 @@ export default async function IntegracoesPage() {
     .sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR'))
 
   const wellhub = integrations.find((i) => i.partner === 'wellhub') ?? null
+  const totalpass = integrations.find((i) => i.partner === 'totalpass') ?? null
   const webhookUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/api/webhooks/wellhub`
 
   return (
     <IntegracoesClient
       wellhub={wellhub}
+      totalpass={totalpass}
       pending={pending}
       students={students}
       webhookUrl={webhookUrl}

@@ -363,7 +363,24 @@ Ao vincular, o ID do parceiro é gravado no aluno: os próximos check-ins dele p
 
 ### 9.4 TotalPass
 
-O **TotalPass** funciona de forma análoga (check-in via parceiro). O valor por check-in do TotalPass é configurado na mesma seção **Parceiros** do Financeiro.
+A integração com a **TotalPass** segue outra lógica: em vez de colar a URL do ArenaHub no portal do parceiro (como na Wellhub), é o **ArenaHub que se registra na TotalPass por você** — a academia só cola uma chave.
+
+**O que você precisa (credencial)**
+
+| Campo | O que é / onde consegue |
+|---|---|
+| **place_api_key** | Portal de Parceiros da TotalPass → **Integrações** → **Configurar integrações** → selecione **ArenaHub** → **Gerar place_api_key**. |
+| **Ambiente** | **Sandbox** (testes) ou **Produção**. |
+
+Cole a `place_api_key` no cartão **TotalPass**, em **Integrações**, e clique em **Conectar**. O ArenaHub autentica na TotalPass e registra o webhook de check-in automaticamente — não existe campo de "Gym ID" ou "webhook secret" para digitar aqui, como há no cartão da Wellhub: são gerados pelo próprio sistema.
+
+**Como funciona o check-in**
+
+1. O aluno solicita entrada pelo app da TotalPass na sua arena.
+2. A TotalPass envia o evento ao ArenaHub, com uma confirmação válida por **90 minutos**.
+3. O ArenaHub casa o aluno pelo código da TotalPass, confirma o check-in dentro da janela e registra a presença. O valor por check-in é configurado na mesma seção **Parceiros** do Financeiro, igual à Wellhub.
+
+Check-ins sem aluno casado caem na mesma seção **Check-ins pendentes** da Wellhub, para vincular manualmente.
 
 ---
 

@@ -5,6 +5,10 @@ vi.mock('./wellhubValidate', () => ({
   validateWellhubCheckin: vi.fn(),
 }))
 
+vi.mock('./totalpassConfirm', () => ({
+  confirmTotalpassCheckin: vi.fn(),
+}))
+
 // ensureClassDebt é testado à parte (features/financeiro/classDebt.test.ts) e tem
 // suas próprias consultas multi-tabela — mockado aqui pra isolar o que este arquivo
 // testa de fato: o WIRING de findLinkedSession/recordResolvedCheckin (é chamado ou
@@ -21,6 +25,7 @@ vi.mock('@/features/checkin/missedCheckins', () => ({
 }))
 
 import { validateWellhubCheckin } from './wellhubValidate'
+import { confirmTotalpassCheckin } from './totalpassConfirm'
 import { ensureClassDebt } from '@/features/financeiro/classDebt'
 import { resolveOpenMissedCheckinByExtraVisit } from '@/features/checkin/missedCheckins'
 
@@ -119,6 +124,7 @@ describe('ingestPartnerCheckin', () => {
 
   beforeEach(() => {
     vi.mocked(validateWellhubCheckin).mockReset()
+    vi.mocked(confirmTotalpassCheckin).mockReset()
     vi.mocked(ensureClassDebt).mockReset()
     vi.mocked(resolveOpenMissedCheckinByExtraVisit).mockReset().mockResolvedValue({ resolved: false })
   })
@@ -181,7 +187,7 @@ describe('ingestPartnerCheckin', () => {
     vi.mocked(validateWellhubCheckin).mockResolvedValue({ valid: true })
     const { client, updates } = makeFakeClient({ membership: null })
     const res = await ingestPartnerCheckin(
-      { ...base, validate: { apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
+      { ...base, validate: { partner: 'wellhub', apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
       client,
     )
     expect(res).toEqual({ recorded: false, pending: true })
@@ -200,7 +206,7 @@ describe('ingestPartnerCheckin', () => {
     vi.mocked(validateWellhubCheckin).mockResolvedValue({ valid: false, error: 'HTTP 401' })
     const { client, updates } = makeFakeClient({ membership: null })
     await ingestPartnerCheckin(
-      { ...base, validate: { apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
+      { ...base, validate: { partner: 'wellhub', apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
       client,
     )
     expect(updates.pending_checkins).toEqual([
@@ -218,7 +224,7 @@ describe('ingestPartnerCheckin', () => {
   it('não revalida um pendente reenviado (mesmo external_ref já enfileirado)', async () => {
     const { client, updates } = makeFakeClient({ membership: null, pendingInsertErrorCode: '23505' })
     const res = await ingestPartnerCheckin(
-      { ...base, validate: { apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
+      { ...base, validate: { partner: 'wellhub', apiKey: 'key-1', gymId: '505', environment: 'sandbox' } },
       client,
     )
     expect(res).toEqual({ recorded: false, pending: true })
@@ -327,5 +333,71 @@ describe('ingestPartnerCheckin', () => {
     expect(res.linkedSessionId).toBe('ses-1')
     expect(ensureClassDebt).not.toHaveBeenCalled()
     expect(resolveOpenMissedCheckinByExtraVisit).not.toHaveBeenCalled()
+  })
+
+  describe('validate da TotalPass', () => {
+    it('confirma um check-in novo (aluno casado) quando há endpoint de confirmação', async () => {
+      vi.mocked(confirmTotalpassCheckin).mockResolvedValue({ valid: true })
+      const { client, updates } = makeFakeClient({
+        membership: { user_id: 'student-1', monthly_checkin_target: 12 },
+        existingCheckin: null,
+      })
+      const res = await ingestPartnerCheckin(
+        {
+          ...base,
+          partner: 'totalpass',
+          validate: { partner: 'totalpass', endpoint: 'https://x/webhook_confirmations/abc' },
+        },
+        client,
+      )
+      expect(res).toEqual({ recorded: true, pending: false, linkedSessionId: null })
+      expect(confirmTotalpassCheckin).toHaveBeenCalledWith({
+        endpoint: 'https://x/webhook_confirmations/abc',
+      })
+      expect(updates.checkins).toEqual([
+        { partner_validated: true, partner_validation_error: null },
+      ])
+    })
+
+    it('grava o erro quando a confirmação da TotalPass expira (422)', async () => {
+      vi.mocked(confirmTotalpassCheckin).mockResolvedValue({
+        valid: false,
+        error: 'Tempo de check-in expirado!',
+      })
+      const { client, inserts, updates } = makeFakeClient({
+        membership: { user_id: 'student-1', monthly_checkin_target: 12 },
+        existingCheckin: null,
+      })
+      const res = await ingestPartnerCheckin(
+        {
+          ...base,
+          partner: 'totalpass',
+          validate: { partner: 'totalpass', endpoint: 'https://x/webhook_confirmations/abc' },
+        },
+        client,
+      )
+      // Confirmação falhando não derruba o registro do check-in (best-effort).
+      expect(res).toEqual({ recorded: true, pending: false, linkedSessionId: null })
+      expect(inserts.checkins).toHaveLength(1)
+      expect(updates.checkins).toEqual([
+        { partner_validated: false, partner_validation_error: 'Tempo de check-in expirado!' },
+      ])
+    })
+
+    it('confirma um check-in pendente (aluno não casado)', async () => {
+      vi.mocked(confirmTotalpassCheckin).mockResolvedValue({ valid: true })
+      const { client, updates } = makeFakeClient({ membership: null })
+      await ingestPartnerCheckin(
+        {
+          ...base,
+          partner: 'totalpass',
+          validate: { partner: 'totalpass', endpoint: 'https://x/webhook_confirmations/abc' },
+        },
+        client,
+      )
+      expect(updates.pending_checkins).toEqual([
+        { partner_validated: true, partner_validation_error: null },
+      ])
+    })
   })
 })

@@ -11,6 +11,7 @@ import { countDistinctCheckinDays } from '@/lib/checkin/monthlyProgress'
 import { recordResolvedCheckin } from '@/lib/checkin/ingest'
 import { getOrgDefaultCheckinTarget } from '@/lib/checkin/orgCheckinTarget'
 import { normalizePartnerId } from '@/lib/checkin/partnerId'
+import { connectTotalpassIntegration } from './totalpassConnect'
 
 // "Hoje" (YYYY-MM-DD) no fuso de Brasília, independente do fuso do servidor
 // (Vercel roda em UTC — sem isso, o dia vira o seguinte depois das 21h BRT).
@@ -246,17 +247,34 @@ export async function selfSetPartnerId(
  */
 export async function connectIntegration(
   partner: CheckinPartner,
-  input: { gymId: string; webhookSecret: string; apiKey?: string; environment?: string },
+  input: { gymId?: string; webhookSecret?: string; apiKey?: string; environment?: string },
 ): Promise<{ error?: string }> {
   const { ok, orgId } = await requireAdmin()
   if (!ok) return { error: 'Sem permissão de administrador.' }
 
-  const gymId = input.gymId.trim()
-  const webhookSecret = input.webhookSecret.trim()
+  const environment = input.environment === 'sandbox' ? 'sandbox' : 'production'
+
+  // TotalPass: a academia só informa a place_api_key; gym_id/webhook_secret
+  // são gerados por nós e a conexão exige rede (auth + criar webhook) — ver
+  // totalpassConnect.ts.
+  if (partner === 'totalpass') {
+    const adminClient = createAdminClient()
+    const result = await connectTotalpassIntegration(
+      adminClient,
+      orgId,
+      input.apiKey?.trim() ?? '',
+      environment,
+    )
+    if (result.error) return result
+    revalidatePath('/admin/integracoes')
+    return {}
+  }
+
+  const gymId = input.gymId?.trim() ?? ''
+  const webhookSecret = input.webhookSecret?.trim() ?? ''
   if (!gymId || !webhookSecret) return { error: 'Informe o gym_id e o webhook secret.' }
 
   const apiKey = input.apiKey?.trim() ?? ''
-  const environment = input.environment === 'sandbox' ? 'sandbox' : 'production'
 
   const adminClient = createAdminClient()
   const { error } = await adminClient

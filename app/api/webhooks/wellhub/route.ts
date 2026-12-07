@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
         payload: JSON.parse(rawBody),
         validate: integration.api_key
           ? {
+              partner: 'wellhub' as const,
               apiKey: integration.api_key,
               gymId: event.gymId,
               environment: (integration.environment as WellhubEnvironment) ?? 'production',
