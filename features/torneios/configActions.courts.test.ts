@@ -25,7 +25,7 @@ vi.mock('@/features/espacos/conflictQueries', async (orig) => ({
   findDateConflicts: vi.fn(),
 }))
 
-import { updateTournamentCourts } from './configActions'
+import { updateTournamentCourts, updateTournamentContent } from './configActions'
 import { getStaffContext } from '@/lib/supabase/server'
 import { findDateConflicts, CONFLICT_NEEDS_OWNER, type ConflictSummary } from '@/features/espacos/conflictQueries'
 
@@ -82,6 +82,35 @@ describe('updateTournamentCourts', () => {
   it('validação recusa quadras sem horário', async () => {
     const r = await updateTournamentCourts('t1', { courtNumbers: [1], startTime: null, endTime: null })
     expect(r.error).toBeTruthy()
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateTournamentContent: dono único do horário', () => {
+  it('com quadras recusa horário diferente e não grava', async () => {
+    stored = { ...stored, court_numbers: [1], start_time: '09:00:00', end_time: '12:00:00' }
+    const r = await updateTournamentContent('t1', { start_time: '13:00:00' })
+    expect(r.error).toBe('O horário deste torneio é definido em Quadras e horário.')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('com quadras aceita o mesmo horário', async () => {
+    stored = { ...stored, court_numbers: [1], start_time: '09:00:00', end_time: '12:00:00' }
+    const r = await updateTournamentContent('t1', { start_time: '09:00:00', venue: 'X' })
+    expect(r).toEqual({})
+    expect(updateMock).toHaveBeenCalled()
+  })
+
+  it('sem quadras muda o horário como antes', async () => {
+    const r = await updateTournamentContent('t1', { start_time: '13:00:00' })
+    expect(r).toEqual({})
+    expect(updateMock).toHaveBeenCalledWith({ start_time: '13:00:00' })
+  })
+
+  it('início depois do término vira mensagem clara', async () => {
+    stored = { ...stored, end_time: '12:00:00' }
+    const r = await updateTournamentContent('t1', { start_time: '13:00:00' })
+    expect(r.error).toMatch(/antes do término/)
     expect(updateMock).not.toHaveBeenCalled()
   })
 })

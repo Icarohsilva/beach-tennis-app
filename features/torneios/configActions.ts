@@ -65,11 +65,26 @@ export async function updateTournamentContent(
 
   const { data: tournament } = await adminClient
     .from('tournaments')
-    .select('id, date, event:tournament_events(slug)')
+    .select('id, date, court_numbers, start_time, end_time, event:tournament_events(slug)')
     .eq('id', tournamentId)
     .eq('organization_id', orgId)
     .maybeSingle()
   if (!tournament) return { error: 'Torneio não encontrado.' }
+
+  // O horário é do card Quadras e horário quando o torneio tem quadras: um só dono
+  // da coluna, senão este formulário moveria a ocupação sem a trava de conflito.
+  if ('start_time' in input) {
+    const next = (presentOrNull(input.start_time) ?? '').slice(0, 5)
+    const stored = ((tournament.start_time as string | null) ?? '').slice(0, 5)
+    const courts = (tournament.court_numbers as number[] | null) ?? []
+    if (courts.length > 0 && next !== stored) {
+      return { error: 'O horário deste torneio é definido em Quadras e horário.' }
+    }
+    const end = ((tournament.end_time as string | null) ?? '').slice(0, 5)
+    if (next && end && next >= end) {
+      return { error: 'O horário de início deve ser antes do término do torneio.' }
+    }
+  }
 
   // Prazo não pode passar do próprio dia do torneio — comparação na action
   // (não em CHECK): misturar timestamptz com date+interval puxaria o fuso do

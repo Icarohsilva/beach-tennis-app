@@ -93,6 +93,8 @@ export default async function EditarTorneioPage({ params }: PageProps) {
       </div>
 
       <TournamentContentForm
+        key={`c-${tournament.start_time}-${tournament.end_time}-${((tournament.court_numbers as number[] | null) ?? []).join(',')}`}
+        hasCourts={((tournament.court_numbers as number[] | null) ?? []).length > 0}
         tournamentId={params.id}
         tournamentDate={tournament.date as string}
         own={{
@@ -106,6 +108,7 @@ export default async function EditarTorneioPage({ params }: PageProps) {
       />
 
       <TournamentCourtsCard
+        key={`q-${tournament.start_time}-${tournament.end_time}-${((tournament.court_numbers as number[] | null) ?? []).join(',')}`}
         tournamentId={params.id}
         tournamentDate={tournament.date as string}
         spaces={spaces}
