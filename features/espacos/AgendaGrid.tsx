@@ -13,7 +13,7 @@ import { startNavigation } from '@/components/ui/NavigationProgress'
 import { cn } from '@/lib/utils/cn'
 import { layoutLanes, type AgendaBlock } from '@/lib/espacos/agendaLayout'
 import {
-  columnIndexAt, dropTarget, isTap, sameSpot, toMinutes, SNAP_MINUTES, type DragTo,
+  columnIndexAtEdges, dropTarget, isTap, sameSpot, toMinutes, SNAP_MINUTES, type DragTo,
 } from '@/lib/espacos/agendaDrag'
 import type { ConflictLine } from '@/lib/espacos/conflictText'
 import { moveSessionOnAgenda } from './agendaActions'
@@ -49,7 +49,7 @@ type Notice = { tone: 'ok' | 'error'; text: string }
 export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessionOnAgenda as MoveFn }: Props) {
   const router = useRouter()
   const { confirmConflicts, dialog } = useConfirmConflicts()
-  const colsRef = useRef<HTMLDivElement>(null)
+  const colEls = useRef<Array<HTMLDivElement | null>>([])
   const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null)
   // Arrasto de verdade: o `click` que o navegador dispara depois do pointerup não abre o bloco.
   const suppressClick = useRef(false)
@@ -89,9 +89,14 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
     router.push(b.href)
   }
 
+  // Colunas têm larguras diferentes (130 x faixas): mede as bordas reais a cada chamada, então
+  // continua certo se a grade rolar na horizontal durante o arrasto.
   function colAt(x: number): number {
-    const r = colsRef.current?.getBoundingClientRect()
-    return r ? columnIndexAt(x, r.left, r.width, spaces.length) : 0
+    const edges = spaces.map((_, i): [number, number] => {
+      const r = colEls.current[i]?.getBoundingClientRect()
+      return r ? [r.left, r.right] : [0, 0]
+    })
+    return columnIndexAtEdges(x, edges)
   }
 
   function targetFor(b: AgendaBlock, d: Drag): DragTo {
@@ -196,10 +201,11 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
             </div>
           </div>
 
-          <div ref={colsRef} className="flex min-w-0 flex-1">
-            {spaces.map((sp) => (
+          <div className="flex min-w-0 flex-1">
+            {spaces.map((sp, i) => (
               <div
                 key={sp.number}
+                ref={(el) => { colEls.current[i] = el }}
                 className="flex-1 border-l border-surface-border first:border-l-0"
                 style={{ minWidth: colMin(sp.number) }}
               >

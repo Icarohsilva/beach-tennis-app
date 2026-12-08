@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  toMinutes, toHHMM, snapMinutes, isTap, clampStart, columnIndexAt, dropTarget, sameSpot,
+  toMinutes, toHHMM, snapMinutes, isTap, clampStart, columnIndexAtEdges, dropTarget, sameSpot,
 } from './agendaDrag'
 
 describe('minutos <-> HH:MM', () => {
@@ -43,14 +43,30 @@ describe('clampStart', () => {
   it('faixa que termina em 24:00', () => expect(clampStart(1500, 60, rs, 1440)).toBe(1380))
 })
 
-describe('columnIndexAt', () => {
-  it('acha a coluna e limita nas bordas', () => {
-    expect(columnIndexAt(10, 0, 400, 4)).toBe(0)
-    expect(columnIndexAt(250, 0, 400, 4)).toBe(2)
-    expect(columnIndexAt(-50, 0, 400, 4)).toBe(0)
-    expect(columnIndexAt(999, 0, 400, 4)).toBe(3)
-    expect(columnIndexAt(150, 100, 400, 4)).toBe(0)
+describe('columnIndexAtEdges', () => {
+  const edges: Array<[number, number]> = [[-235, 25], [25, 155], [155, 285], [285, 415]]
+  it('colunas de larguras diferentes: o caso reproduzido', () => {
+    expect(columnIndexAtEdges(140, edges)).toBe(1)
+    expect(columnIndexAtEdges(-100, edges)).toBe(0)
+    expect(columnIndexAtEdges(200, edges)).toBe(2)
+    expect(columnIndexAtEdges(300, edges)).toBe(3)
   })
+  it('bordas: o limite pertence à coluna da direita', () => {
+    expect(columnIndexAtEdges(25, edges)).toBe(1)
+    expect(columnIndexAtEdges(24.9, edges)).toBe(0)
+    expect(columnIndexAtEdges(155, edges)).toBe(2)
+  })
+  it('fora da grade cola na primeira ou na última', () => {
+    expect(columnIndexAtEdges(-999, edges)).toBe(0)
+    expect(columnIndexAtEdges(999, edges)).toBe(3)
+    expect(columnIndexAtEdges(415, edges)).toBe(3)
+  })
+  it('vão entre colunas: a mais perto', () => {
+    const gap: Array<[number, number]> = [[0, 100], [120, 220]]
+    expect(columnIndexAtEdges(105, gap)).toBe(0)
+    expect(columnIndexAtEdges(115, gap)).toBe(1)
+  })
+  it('sem colunas devolve 0', () => expect(columnIndexAtEdges(10, [])).toBe(0))
 })
 
 describe('dropTarget', () => {

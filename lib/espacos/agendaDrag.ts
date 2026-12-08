@@ -42,11 +42,19 @@ export function clampStart(
   return Math.min(Math.max(startMin, rangeStartMin), max)
 }
 
-/** Índice da coluna sob `x`, limitado a [0, count-1]. */
-export function columnIndexAt(x: number, left: number, width: number, count: number): number {
-  if (count <= 0 || width <= 0) return 0
-  const i = Math.floor(((x - left) / width) * count)
-  return Math.min(Math.max(i, 0), count - 1)
+/**
+ * Índice da coluna sob `x`, pelas bordas MEDIDAS [esquerda, direita] de cada uma (as colunas
+ * têm larguras diferentes). Fora da grade, a primeira/última; em vão entre colunas, a mais perto.
+ */
+export function columnIndexAtEdges(x: number, edges: Array<[number, number]>): number {
+  if (edges.length === 0) return 0
+  let best = 0
+  let bestDist = Infinity
+  edges.forEach(([l, r], i) => {
+    const d = x < l ? l - x : x >= r ? x - r + Number.EPSILON : 0
+    if (d < bestDist) { best = i; bestDist = d }
+  })
+  return best
 }
 
 export interface DragFrom { spaceNumber: number; start: string; end: string }
