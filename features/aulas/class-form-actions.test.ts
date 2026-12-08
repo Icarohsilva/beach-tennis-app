@@ -34,7 +34,9 @@ vi.mock('@/lib/arenas/orgSports', () => ({
 }))
 
 import { buildSessionRows } from './sessionUtils'
-import { createClass, type ClassFormData } from './class-form-actions'
+import { createClass, updateClass, type ClassFormData } from './class-form-actions'
+import { findTemplateConflicts, CONFLICT_NEEDS_OWNER, type ConflictSummary } from '@/features/espacos/conflictQueries'
+import { getStaffContext } from '@/lib/supabase/server'
 import { generateGrid } from './gridGeneration'
 
 describe('buildSessionRows', () => {
@@ -128,5 +130,83 @@ describe('createClass', () => {
   it('aceita turma sem modalidade', async () => {
     await createClass(validData)
     expect(insertMock).toHaveBeenCalledWith(expect.objectContaining({ sport: null }))
+  })
+})
+
+describe('trava de conflito de horário', () => {
+  const data: ClassFormData = {
+    name: 'Turma X', description: '', type: 'adult', gender_restriction: null, sport: null,
+    day_of_week: 2, start_time: '20:00', end_time: '21:00', max_students: 8, court: 1,
+  }
+  const conflict: ConflictSummary = {
+    date: '2026-12-15', start: '20:00', end: '21:00', spaceLabel: 'Quadra 1', label: 'Turma Y',
+  }
+  const asOwner = (isOwner: boolean) =>
+    vi.mocked(getStaffContext).mockResolvedValue({ userId: 'u', organizationId: 'org-1', isOwner })
+
+  const updateMock = vi.fn()
+  const stored = { name: 'Turma X', court: 1, day_of_week: 2, start_time: '20:00:00', end_time: '21:00:00', is_active: true }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(findTemplateConflicts).mockResolvedValue([])
+    singleMock.mockResolvedValue({ data: { id: 'new-class-id' }, error: null })
+    selectMock.mockReturnValue({ single: singleMock })
+    insertMock.mockReturnValue({ select: selectMock })
+    // updateClass: select(...).eq().eq().maybeSingle() lê a turma; update(...).eq().eq() grava.
+    const eq2 = { maybeSingle: vi.fn().mockResolvedValue({ data: stored }) }
+    updateMock.mockReturnValue({ eq: () => ({ eq: () => Promise.resolve({ error: null }) }) })
+    fromMock.mockReturnValue({
+      insert: insertMock,
+      update: updateMock,
+      select: () => ({ eq: () => ({ eq: () => eq2 }) }),
+    })
+    vi.mocked(generateGrid).mockResolvedValue({ sessionsCreated: 1, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0 })
+  })
+
+  it('dono com conflito e sem flag recebe a lista e nada é gravado', async () => {
+    asOwner(true)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])
+    expect(await createClass(data)).toEqual({ conflicts: [conflict] })
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('professor com conflito recebe o erro e nada é gravado', async () => {
+    asOwner(false)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])
+    expect(await createClass(data)).toEqual({ error: CONFLICT_NEEDS_OWNER })
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('professor com allowConflicts leva o erro sem sequer consultar conflito', async () => {
+    asOwner(false)
+    expect(await createClass(data, { allowConflicts: true })).toEqual({ error: CONFLICT_NEEDS_OWNER })
+    expect(findTemplateConflicts).not.toHaveBeenCalled()
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('dono com allowConflicts grava mesmo com conflito', async () => {
+    asOwner(true)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])
+    expect(await createClass(data, { allowConflicts: true })).toEqual({})
+    expect(insertMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('updateClass não consulta conflito quando quadra, dia e horário não mudaram', async () => {
+    asOwner(true)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])
+    const r = await updateClass('c1', { name: 'Outro nome', start_time: '20:00', court: 1 })
+    expect(r).toEqual({})
+    expect(findTemplateConflicts).not.toHaveBeenCalled()
+    expect(updateMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('updateClass consulta quando a quadra muda e, com conflito, não grava', async () => {
+    asOwner(true)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])
+    const r = await updateClass('c1', { court: 2 })
+    expect(findTemplateConflicts).toHaveBeenCalledTimes(1)
+    expect(r).toEqual({ conflicts: [conflict] })
+    expect(updateMock).not.toHaveBeenCalled()
   })
 })
