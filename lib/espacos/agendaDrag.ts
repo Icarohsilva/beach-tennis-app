@@ -5,6 +5,8 @@
 export const SNAP_MINUTES = 30
 /** Movimento mínimo (px) para um toque virar arrasto. */
 export const DRAG_THRESHOLD_PX = 6
+/** Maior fim aceito por `moveSessionOnAgenda` (ele recusa '24:00'). */
+export const MAX_DROP_END_MIN = 23 * 60 + 30
 
 /** 'HH:MM' (inclusive '24:00') -> minutos. */
 export function toMinutes(hhmm: string): number {
@@ -52,14 +54,15 @@ export interface DragTo { spaceNumber: number; start: string; end: string }
 
 /**
  * Destino de um arrasto: desloca o início por `dyMinutes`, encaixa em 30 min, mantém a duração
- * e prende o bloco dentro de `range`. `spaceNumber` já é o da coluna sob o ponteiro.
+ * e prende o bloco dentro de `range` e de 23:30 (o fim nunca passa disso). `spaceNumber` já é o da coluna sob o ponteiro.
  */
 export function dropTarget(
   from: DragFrom, spaceNumber: number, dyMinutes: number, range: [string, string], step = SNAP_MINUTES,
 ): DragTo {
   const duration = toMinutes(from.end) - toMinutes(from.start)
   const start = clampStart(
-    snapMinutes(toMinutes(from.start) + dyMinutes, step), duration, toMinutes(range[0]), toMinutes(range[1]),
+    snapMinutes(toMinutes(from.start) + dyMinutes, step), duration, toMinutes(range[0]),
+    Math.min(toMinutes(range[1]), MAX_DROP_END_MIN),
   )
   return { spaceNumber, start: toHHMM(start), end: toHHMM(start + duration) }
 }

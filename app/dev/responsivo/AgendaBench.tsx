@@ -27,6 +27,7 @@ function blk(id: string, spaceNumber: number, start: string, end: string, over: 
 const BLOCKS: AgendaBlock[] = [
   blk('a1', 1, '18:00', '19:00', {
     title: 'Beach Tennis Intermediário — Quadra Coberta', detail: 'Prof. Maria Fernanda Albuquerque · 6/8', draggable: true,
+    href: '/dev/responsivo?aberto=1',
   }),
   blk('f1', 1, '18:30', '19:30', {
     kind: 'torneio', source: 'tournament', title: 'Torneio Aberto de Verão da Arena', detail: 'Torneio',

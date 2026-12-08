@@ -63,8 +63,10 @@ describe('dropTarget', () => {
     expect(dropTarget(from, 1, -9999, range)).toEqual({ spaceNumber: 1, start: '08:00', end: '09:30' })
     expect(dropTarget(from, 1, 9999, range)).toEqual({ spaceNumber: 1, start: '20:30', end: '22:00' })
   })
-  it('faixa até 24:00', () => {
-    expect(dropTarget(from, 1, 9999, ['08:00', '24:00'])).toEqual({ spaceNumber: 1, start: '22:30', end: '24:00' })
+  it('faixa até 24:00: o fim nunca passa de 23:30', () => {
+    expect(dropTarget(from, 1, 9999, ['08:00', '24:00'])).toEqual({ spaceNumber: 1, start: '22:00', end: '23:30' })
+    expect(dropTarget({ spaceNumber: 1, start: '10:00', end: '10:30' }, 1, 9999, ['08:00', '24:00']))
+      .toEqual({ spaceNumber: 1, start: '23:00', end: '23:30' })
   })
   it('sem deslocamento no mesmo espaço é o mesmo lugar', () => {
     expect(sameSpot(from, dropTarget(from, 1, 10, range))).toBe(true)

@@ -51,6 +51,8 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
   const { confirmConflicts, dialog } = useConfirmConflicts()
   const colsRef = useRef<HTMLDivElement>(null)
   const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null)
+  // Arrasto de verdade: o `click` que o navegador dispara depois do pointerup não abre o bloco.
+  const suppressClick = useRef(false)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [pending, setPending] = useState<Record<string, DragTo>>({})
   const [busy, setBusy] = useState(false)
@@ -73,6 +75,13 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
     const p = pending[b.id]
     return p ? { ...b, ...p } : b
   })), [blocks, pending])
+  // Coluna com blocos lado a lado ganha largura proporcional (até 3 faixas): senão o título some.
+  const lanesBySpace = useMemo(() => {
+    const m = new Map<number, number>()
+    for (const b of laid) m.set(b.spaceNumber, Math.max(m.get(b.spaceNumber) ?? 1, Math.min(b.lanes, 3)))
+    return m
+  }, [laid])
+  const colMin = (n: number) => COL_MIN_PX * (lanesBySpace.get(n) ?? 1)
   const nameOf = (n: number) => spaces.find((s) => s.number === n)?.name ?? `Espaço ${n}`
 
   function open(b: AgendaBlock) {
@@ -92,6 +101,7 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
 
   function onDown(e: React.PointerEvent<HTMLButtonElement>, b: AgendaBlock) {
     if (busy || e.button !== 0) return
+    suppressClick.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
     press.current = { id: b.id, x: e.clientX, y: e.clientY, moved: false }
   }
@@ -103,6 +113,7 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
     const dy = e.clientY - p.y
     if (!p.moved && isTap(dx, dy)) return
     p.moved = true
+    suppressClick.current = true
     setDrag({ id: p.id, dx, dy, x: e.clientX })
   }
 
@@ -167,7 +178,7 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
         </p>
       )}
       <div data-testid="agenda-scroll" className="overflow-x-auto rounded-xl border border-surface-border bg-surface-card">
-        <div className="flex" style={{ minWidth: AXIS_PX + spaces.length * COL_MIN_PX }}>
+        <div className="flex" style={{ minWidth: AXIS_PX + spaces.reduce((t, sp) => t + colMin(sp.number), 0) }}>
           <div className="sticky left-0 z-20 shrink-0 border-r border-surface-border bg-surface-card" style={{ width: AXIS_PX }}>
             <div style={{ height: HEAD_PX }} />
             <div className="relative" style={{ height: bodyPx }}>
@@ -187,7 +198,11 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
 
           <div ref={colsRef} className="flex min-w-0 flex-1">
             {spaces.map((sp) => (
-              <div key={sp.number} className="min-w-[130px] flex-1 border-l border-surface-border first:border-l-0">
+              <div
+                key={sp.number}
+                className="flex-1 border-l border-surface-border first:border-l-0"
+                style={{ minWidth: colMin(sp.number) }}
+              >
                 <div
                   className="flex items-center border-b border-surface-border px-2"
                   style={{ height: HEAD_PX }}
@@ -210,7 +225,8 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                     />
                   )}
                   {laid.filter((b) => b.spaceNumber === sp.number).map((b) => {
-                    const draggable = canDrag && b.draggable && !busy
+                    const canMove = canDrag && b.draggable
+                    const draggable = canMove && !busy
                     const isDragging = drag?.id === b.id
                     return (
                       <button
@@ -219,11 +235,15 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                         data-block={b.id}
                         aria-label={`${b.start} às ${b.end}, ${nameOf(b.spaceNumber)}, ${b.title}${b.forced ? ', encaixe' : ''}`}
                         title={draggable ? 'Arraste para mudar de quadra ou horário' : undefined}
-                        onClick={(e) => { if (!draggable || e.detail === 0) open(b) }}
-                        onPointerDown={draggable ? (e) => onDown(e, b) : undefined}
-                        onPointerMove={draggable ? onPointerMove : undefined}
-                        onPointerUp={draggable ? (e) => onUp(e, b) : undefined}
-                        onPointerCancel={draggable ? onCancel : undefined}
+                        onClick={(e) => {
+                          // Bloco arrastável: o toque abre no pointerup; aqui só o teclado (detail 0).
+                          if (canMove && (e.detail !== 0 || suppressClick.current)) return
+                          open(b)
+                        }}
+                        onPointerDown={canMove ? (e) => onDown(e, b) : undefined}
+                        onPointerMove={canMove ? onPointerMove : undefined}
+                        onPointerUp={canMove ? (e) => onUp(e, b) : undefined}
+                        onPointerCancel={canMove ? onCancel : undefined}
                         className={cn(
                           'absolute select-none overflow-hidden rounded-lg border px-1.5 py-1 text-left shadow-md shadow-black/30',
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400',
@@ -242,8 +262,11 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                       >
                         <span className="flex min-w-0 items-start justify-between gap-1">
                           <span className="min-w-0 truncate text-xs font-bold">{b.title}</span>
-                          {b.forced && <span className={cn('shrink-0', FORCED_SEAL)}>encaixe</span>}
+                          {b.forced && b.lanes === 1 && <span className={cn('shrink-0', FORCED_SEAL)}>encaixe</span>}
                         </span>
+                        {b.forced && b.lanes > 1 && (
+                          <span className={cn('mt-0.5 inline-block', FORCED_SEAL)}>encaixe</span>
+                        )}
                         <span className="block min-w-0 truncate text-[11px] opacity-80">{b.start}–{b.end}</span>
                         {b.detail && <span className="block min-w-0 truncate text-[11px] opacity-80">{b.detail}</span>}
                       </button>
