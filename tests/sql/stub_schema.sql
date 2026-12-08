@@ -37,11 +37,15 @@ create table classes (
   day_of_week int, start_time time, end_time time, court int,
   is_active boolean default true
 );
+-- `status` é enum em produção (001_initial_schema): comparar com texto tem de funcionar
+-- contra o enum, não só contra `text`.
+create type session_status as enum ('scheduled', 'completed', 'cancelled');
 create table class_sessions (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid references organizations(id),
   class_id uuid references classes(id),
-  session_date date, status text, start_time time, end_time time, court int,
+  session_date date, status session_status not null default 'scheduled',
+  start_time time, end_time time, court int,
   unique (class_id, session_date)
 );
 create table dayuse_slots (
@@ -55,10 +59,12 @@ create table dayuse_recurrences (
   organization_id uuid references organizations(id),
   court int
 );
+-- `start_time` já existe em produção (20260826000500_tournament_content): a migração de
+-- espelhamento tem de conviver com ela (`add column if not exists`).
 create table tournaments (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid references organizations(id),
-  date date
+  date date, start_time time
 );
 
 create function auth_admin_org_ids() returns setof uuid language sql stable security definer as
