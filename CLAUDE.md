@@ -16,6 +16,7 @@ npm run test:run -- lib/utils/creditRules.test.ts
 
 npm run test:responsive        # Playwright: 320/375/414px na bancada de fixtures
 npm run test:responsive:rotas  # o mesmo nas rotas reais (precisa de .env.local)
+npm run test:sql               # tests/sql: sobe Postgres 16 descartável (/usr/lib/postgresql/16/bin, ou PG_BIN) e roda cada .test.sql; sem credenciais do Supabase. Como root troca para o usuário `postgres` (initdb recusa root)
 ```
 
 `scripts/excluir-academias.sql` apaga academia de teste (e os usuários que só existiam
@@ -144,6 +145,7 @@ Crons varrem a base inteira: usam `fetchAllPages`, `mapWithConcurrency` ([lib/ut
 | [lib/liga/](lib/liga/) | `divisions.ts` (promoção/rebaixamento), `streak.ts` (semanas seguidas), `points.ts` (pesos), `sportForPoints.ts` (qual esporte a presença credita) e `medals.ts` (catálogo de medalhas) — regras puras da Liga |
 | [lib/aulas/classRules.ts](lib/aulas/classRules.ts) | `buildClassRules()` — **única fonte** das regras que o aluno lê no modal de `/home` (`features/home/RulesCard.tsx` + `RulesModal.tsx`, montado por `features/aulas/classRulesQuery.ts`). Derivado da configuração real da academia, nunca texto fixo — o mesmo motivo do `RulesCard` da Liga. **Regra nova ou alterada no sistema de aulas (cota, teto diário, cancelamento, crédito, férias, acúmulo, check-in, kids) tem de atualizar este arquivo**, senão o modal passa a prometer o que o app não faz mais |
 | [lib/aulas/icsFeed.ts](lib/aulas/icsFeed.ts) | `buildIcsCalendar()` — gera o `.ics` da agenda externa do aluno (RFC 5545), consumido por `app/api/calendar/[token]/route.ts`. Ver "Agenda externa (.ics)" abaixo |
+| [lib/espacos/](lib/espacos/) | Regras puras da agenda única: `spaceLabel`, `projectTemplates` (projeção dos moldes), `canDeactivateSpace`, `layoutLanes`/`statusAt`/`nextBusy` (agenda), `conflictText` e `agendaDrag` (drop). Ver "Espaços e agenda única" |
 | [lib/utils/xlsx.ts](lib/utils/xlsx.ts) | `buildXlsx()` — planilha `.xlsx` de uma aba, sem dependência (ZIP STORE + OOXML mínimo), com cabeçalho travado, filtro e data de verdade. Prefira a CSV em exportação nova: o CSV com `;` só abre certo no Excel pt-BR de computador, e no celular cai tudo numa coluna. Usado pelos confrontos (`lib/torneios/matchExport.ts`) e pela planilha de camisas (`shirtRowsToSheet`); o download no navegador é `downloadXlsx` ([lib/utils/downloadXlsx.ts](lib/utils/downloadXlsx.ts)) |
 
 These have Vitest unit tests co-located (`.test.ts` files).
@@ -483,6 +485,57 @@ precisa saber que este recurso existe. Token por `membership` (não por
 `profile`): aluno de duas academias tem dois links, um por academia. Aluno
 dependente (`is_dependent: true`) não tem login, então não ativa isto sozinho
 — o feed cobre só a própria matrícula do aluno logado, não a dos dependentes.
+
+### Espaços e agenda única
+
+Fase 1 de quadras/aluguel ([spec](docs/superpowers/specs/2026-12-08-quadras-aluguel-design.md),
+migrações `20261208120000_spaces.sql` e `20261208120100_space_occupancy_mirror.sql`, testes em
+`tests/sql/`). Espaço é o lugar que se ocupa (quadra, salão, quiosque); a agenda é uma só.
+
+- **`spaces.number` é a chave.** As tabelas antigas (`classes`, override de sessão,
+  `dayuse_slots`, `dayuse_recurrences`, `tournaments`) continuam guardando o inteiro `court` e
+  **não** ganharam `space_id`: trocar a coluna reescreveria todo escritor legado de uma vez e
+  qualquer um que ficasse para trás gravaria sem espaço. O rótulo padrão é `Espaço N`; tela
+  nenhuma imprime o número cru, usa `spaceLabel`/`getSpaceNames` ([lib/espacos/](lib/espacos/),
+  [features/espacos/](features/espacos/)). Efeito visível: arena sem nomes cadastrados passa a
+  ver "Espaço N" onde o feed `.ics` dizia "Quadra N".
+- **`space_occupancies` é a agenda única.** Triggers espelham `class_sessions`, `dayuse_slots`
+  e `tournaments` nela; **código de app nunca escreve ali**, senão a tabela e a origem
+  divergem. A escrita passa por `put_occupancy` (`security definer`, `EXECUTE` revogado de
+  public, anon e authenticated: os triggers rodam como dono, ninguém mais precisa chamar).
+- **`forced`, nunca erro e nunca cancelamento.** A constraint é
+  `EXCLUDE ... WHERE NOT forced`. O que um escritor legado sobrepõe vira `forced` com
+  `forced_reason = 'conflict'`, porque a grade, o cron e os formulários antigos não podem passar
+  a falhar, e **nada cancela sozinho** (aluno tem reserva paga). A constraint **não vê** linha
+  forçada, então ela sozinha não impede dupla reserva: todo escritor futuro NÃO forçado (o
+  aluguel da fase 2) tem de pegar o mesmo
+  `pg_advisory_xact_lock(hashtextextended(space_id::text, 0))` de `put_occupancy` **e**
+  conferir sobreposição com linhas forçadas antes de gravar. A marca `forced` posta pelo admin
+  se perde em cancelar → reabrir (a linha é apagada e recriada).
+- **Conflito é checado ANTES de gravar.** `findTemplateConflicts` e `findDateConflicts`
+  ([features/espacos/conflictQueries.ts](features/espacos/conflictQueries.ts)) olham 90 dias à
+  frente; instância gerada vale mais que a projeção do molde (a mesma data não conta duas
+  vezes). `allowConflicts` só é aceito de `isOwner`: professor recebe "Peça ao dono". A checagem
+  roda em `createClass`, `updateClass` (só se quadra ou horário mudou), `createDayUseSlot`,
+  `createDayUseRecurrence` e `updateTournamentCourts`, e a tela confirma com
+  `useConfirmConflicts` (o mesmo desenho de `useGenerateWithHoliday`).
+- **Torneio só ocupa a agenda quando declara quadras E início e fim** (card "Quadras e
+  horário"): a data sozinha não diz que quadra nem por quanto tempo, e ocupar o dia inteiro
+  de todas travaria a arena. Com quadras marcadas, esse card **é dono** de `start_time`: o
+  formulário de conteúdo o mostra só leitura e `updateTournamentContent` recusa valor
+  diferente (duas telas gravando o mesmo campo moveriam a ocupação por cima da trava de dono).
+  Os números ficam **ordenados** no banco: o trigger toma um lock por espaço, e ordem estável
+  evita deadlock entre dois torneios.
+- **Agenda `/admin/agenda`** (`getAgendaDay`, [features/espacos/agendaQuery.ts](features/espacos/agendaQuery.ts)).
+  `confirmedBySession` espelha as regras de `expectedStudentIds`: mexeu numa, mexa na outra.
+  Ocupação de day use conta por `hold_until`, como toda leitura de day use. Coluna `legacy-N`
+  é sintética (número sem espaço cadastrado) e **não é id**: nunca vai para link nem mutação.
+  Só aula agendada e futura arrasta, e só o dono; day use não arrasta porque `updateDayUseSlot`
+  proíbe mover. O fim do drop é limitado a 23:30 (`'24:00'` quebraria outros parsers), a
+  coluna alarga com o número de faixas e o drop mapeia pelas bordas medidas, não por fatias
+  iguais. `moveSessionOnAgenda` grava por `updateSessionOverride` e avisa quem está em
+  `expectedStudentIds` (tipo `session_moved`). A lista de conflitos carrega sob demanda com
+  `?conflitos=1`.
 
 ### Capacidade e limites de plano
 

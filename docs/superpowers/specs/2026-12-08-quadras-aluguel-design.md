@@ -130,6 +130,27 @@ foto 360 (equiretangular, opcional); posição/tamanho/rotação no mapa; ordem;
   no painel) e **maquete 3D** (padrão na vitrine/reserva, só com o adicional).
   Protótipo aprovado como direção: `.superpowers/brainstorm/quadras/mapa-reserva-agenda.html`.
 
+**Decisões do plano da Fase 1** (`docs/superpowers/plans/2026-12-08-quadras-fase1-espacos-agenda.md`)
+1. **Número como chave.** `spaces.number` liga o espaço ao inteiro `court` das tabelas antigas, que
+   **não** ganham `space_id`: trocar a coluna exigiria mexer em todo escritor legado de uma vez.
+   Vale o que o texto de Migração acima diz, menos o `space_id` nessas tabelas.
+2. **Editor do mapa e maquete 3D vão para a fase 2.** A fase 1 entrega cadastro, agenda e
+   conflitos; posição/rotação continuam nas colunas, sem editor.
+3. **Day use não arrasta na agenda.** `updateDayUseSlot` proíbe mover a data com reserva; só aula
+   agendada e futura arrasta, e só o dono.
+
+**Pendências para fases seguintes**
+- Escritor não forçado (aluguel) deve tomar o `pg_advisory_xact_lock` por espaço de
+  `put_occupancy` e conferir linhas `forced`: a constraint `WHERE NOT forced` não as vê.
+- Ordenar os números de quadra antes de tomar vários locks (torneio já grava ordenado), senão há
+  risco de deadlock.
+- A marca `forced` posta pelo admin se perde em cancelar → reabrir a aula.
+- Origens desconhecidas (`rental`, `event`, `block`) são ignoradas em silêncio pela agenda: a
+  fase 2 precisa renderizá-las.
+- Arrastar por toque não foi testado em navegador (só mouse).
+- A rota real `/admin/agenda` só foi verificada em preview/build, sem `.env.local`.
+- Antes de aplicar as migrações: contar espaços criados por academia e `forced_reason = 'conflict'`.
+
 ### Fase 2 — Reserva avulsa e pagamento (adicional)
 
 - **Preço**: tabela por espaço × dia da semana × faixa de horário (R$/hora). Reserva que
