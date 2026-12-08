@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { createDayUseSlot } from './actions'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import {
   DAY_USE_KINDS,
@@ -38,6 +39,7 @@ export function CreateDayUseForm({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
   // Tipo no estado (e não só no FormData) porque a dica e o rótulo de vagas
   // mudam com ele: em "livre no período" o número é teto de PESSOAS no espaço,
   // não vaga num jogo — e o admin precisa ler isso antes de digitar.
@@ -53,7 +55,7 @@ export function CreateDayUseForm({
     setError(null)
     setSuccess(false)
     const fd = new FormData(e.currentTarget)
-    const result = await createDayUseSlot({
+    const payload = {
       court: Number(fd.get('court')),
       date: fd.get('date') as string,
       start_time: fd.get('start_time') as string,
@@ -64,13 +66,21 @@ export function CreateDayUseForm({
       price: (fd.get('price') as string) || null,
       payment_timing: fd.get('payment_timing') as DayUsePaymentTiming,
       notes: (fd.get('notes') as string) || undefined,
-    })
+    }
+    // O form pode ser reaproveitado/limpo durante o diálogo: guarda a referência agora.
+    const formEl = e.currentTarget
+    let result = await createDayUseSlot(payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await createDayUseSlot(payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     setSuccess(true)
     setKind('scheduled')
     setTiming('on_site')
-    ;(e.target as HTMLFormElement).reset()
+    ;formEl.reset()
   }
 
   return (
@@ -168,6 +178,7 @@ export function CreateDayUseForm({
       <Button type="submit" disabled={pending} size="sm">
         {pending ? 'Criando...' : 'Criar Slot'}
       </Button>
+      {conflictDialog}
     </form>
   )
 }

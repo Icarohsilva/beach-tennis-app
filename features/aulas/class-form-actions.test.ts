@@ -14,6 +14,12 @@ vi.mock('@/lib/supabase/server', () => ({
   getStaffContext: vi.fn().mockResolvedValue({ isOwner: true }),
 }))
 
+// A checagem de conflito tem testes próprios (features/espacos/conflictQueries.test.ts).
+vi.mock('@/features/espacos/conflictQueries', async (orig) => ({
+  ...(await orig<typeof import('@/features/espacos/conflictQueries')>()),
+  findTemplateConflicts: vi.fn().mockResolvedValue([]),
+}))
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))

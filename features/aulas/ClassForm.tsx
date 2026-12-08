@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { startNavigation } from '@/components/ui/NavigationProgress'
 import { Input } from '@/components/ui/Input'
 import { createClass } from './class-form-actions'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, decodeAudience, type Audience } from './classAudience'
 import type { TeacherOption } from './teacherOptions'
@@ -26,6 +27,7 @@ export function ClassForm({ orgSports, isOwner, teachers, spaces }: ClassFormPro
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -36,7 +38,7 @@ export function ClassForm({ orgSports, isOwner, teachers, spaces }: ClassFormPro
     const teacherId = (fd.get('teacher_id') as string) || null
     const teacherValueReais = fd.get('teacher_class_value') as string
     const teacherSplit = fd.get('teacher_split_percent') as string
-    const result = await createClass({
+    const payload = {
       name: fd.get('name') as string,
       description: fd.get('description') as string,
       type,
@@ -50,8 +52,14 @@ export function ClassForm({ orgSports, isOwner, teachers, spaces }: ClassFormPro
       teacher_id: teacherId,
       teacher_class_value_cents: teacherId && teacherValueReais ? Math.round(Number(teacherValueReais) * 100) : null,
       teacher_split_percent: teacherId && teacherSplit ? Number(teacherSplit) : null,
-    })
+    }
+    let result = await createClass(payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await createClass(payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     startNavigation()
     router.push('/admin/grade')
@@ -163,6 +171,7 @@ export function ClassForm({ orgSports, isOwner, teachers, spaces }: ClassFormPro
           Cancelar
         </Button>
       </div>
+      {conflictDialog}
     </form>
   )
 }

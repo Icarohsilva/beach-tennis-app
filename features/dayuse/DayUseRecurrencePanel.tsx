@@ -20,6 +20,7 @@ import {
   generateDayUseNow,
 } from './recurrenceActions'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import {
   DAY_USE_PAYMENT_TIMINGS,
   DAY_USE_TIMING_LABEL,
@@ -62,6 +63,7 @@ export function DayUseRecurrencePanel({
   const [kind, setKind] = useState<DayUseKind>('scheduled')
   const [timing, setTiming] = useState<DayUsePaymentTiming>('on_site')
   const { confirm, dialog } = useConfirm()
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -69,7 +71,7 @@ export function DayUseRecurrencePanel({
     setError(null)
     setMessage(null)
     const fd = new FormData(e.currentTarget)
-    const result = await createDayUseRecurrence({
+    const payload = {
       day_of_week: Number(fd.get('day_of_week')),
       start_time: fd.get('start_time') as string,
       end_time: fd.get('end_time') as string,
@@ -80,8 +82,15 @@ export function DayUseRecurrencePanel({
       price: (fd.get('price') as string) || null,
       payment_timing: fd.get('payment_timing') as DayUsePaymentTiming,
       notes: (fd.get('notes') as string) || null,
-    })
+    }
+    const formEl = e.currentTarget
+    let result = await createDayUseRecurrence(payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await createDayUseRecurrence(payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     setMessage(
       result.slotsCreated
@@ -90,7 +99,7 @@ export function DayUseRecurrencePanel({
     )
     setKind('scheduled')
     setTiming('on_site')
-    ;(e.target as HTMLFormElement).reset()
+    ;formEl.reset()
     router.refresh()
   }
 
@@ -310,6 +319,7 @@ export function DayUseRecurrencePanel({
       {error && <p className="text-red-400 text-xs">{error}</p>}
       {message && <p className="text-green-400 text-xs">{message}</p>}
       {dialog}
+      {conflictDialog}
     </Card>
   )
 }

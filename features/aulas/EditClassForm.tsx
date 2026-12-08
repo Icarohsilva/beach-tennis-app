@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { startNavigation } from '@/components/ui/NavigationProgress'
 import { Input } from '@/components/ui/Input'
 import { updateClass } from './class-form-actions'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, audienceOf, decodeAudience, type Audience } from './classAudience'
 import type { Class, Space } from '@/types'
@@ -27,6 +28,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces 
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
 
   // Mantém a modalidade já gravada visível mesmo se a academia parou de oferecê-la
   // — senão o select cairia em "Sem modalidade" e apagaria o dado ao salvar.
@@ -42,7 +44,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces 
     const teacherId = (fd.get('teacher_id') as string) || null
     const teacherValueReais = fd.get('teacher_class_value') as string
     const teacherSplit = fd.get('teacher_split_percent') as string
-    const result = await updateClass(c.id, {
+    const payload = {
       name: fd.get('name') as string,
       description: fd.get('description') as string,
       type,
@@ -56,8 +58,14 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces 
       teacher_id: teacherId,
       teacher_class_value_cents: teacherId && teacherValueReais ? Math.round(Number(teacherValueReais) * 100) : null,
       teacher_split_percent: teacherId && teacherSplit ? Number(teacherSplit) : null,
-    })
+    }
+    let result = await updateClass(c.id, payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await updateClass(c.id, payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     startNavigation()
     router.push('/admin/grade')
@@ -184,6 +192,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces 
           Cancelar
         </Button>
       </div>
+      {conflictDialog}
     </form>
   )
 }
