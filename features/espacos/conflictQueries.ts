@@ -96,6 +96,20 @@ export function parsePeriod(period: string): { date: string; start: string; end:
   return { date: a.date, start: a.time, end: b.date === a.date ? b.time : '24:00' }
 }
 
+/** `["a","b")` do tstzrange -> instantes em ms (para comparar sobreposição sem fuso). */
+export function periodInstants(period: string): { startMs: number; endMs: number } | null {
+  const m = period.match(/^[\[(]"?([^",]+)"?,\s*"?([^")\]]+)"?[)\]]$/)
+  if (!m) return null
+  const ms = (iso: string) => {
+    let s = iso.trim().replace(' ', 'T')
+    if (/[+-]\d\d$/.test(s)) s += ':00'
+    return new Date(s).getTime()
+  }
+  const startMs = ms(m[1])
+  const endMs = ms(m[2])
+  return Number.isNaN(startMs) || Number.isNaN(endMs) ? null : { startMs, endMs }
+}
+
 /** Pares candidato×existente -> linhas do aviso: a hora e o rótulo são do OCUPANTE que já está lá. */
 export function summarize(
   pairs: Array<{ existing: WallInterval }>,
@@ -125,7 +139,7 @@ interface RecRow {
 
 const hhmm = (t: string) => t.slice(0, 5)
 
-function utcRange(from: string, to: string): string {
+export function utcRange(from: string, to: string): string {
   // BRT é UTC-3 fixo (sem horário de verão desde 2019); só filtra, a conta fina é por data de parede.
   return `[${from}T00:00:00-03:00,${addDaysStr(to, 1)}T00:00:00-03:00)`
 }
