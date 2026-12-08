@@ -4,7 +4,14 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then
     create role authenticated;
   end if;
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    create role anon;
+  end if;
 end $$;
+
+-- Como no Supabase: função nova em public nasce executável por anon/authenticated.
+-- Sem isto, um `revoke ... from public` incompleto passaria despercebido.
+alter default privileges in schema public grant execute on functions to anon, authenticated;
 
 create schema if not exists auth;
 create schema if not exists storage;

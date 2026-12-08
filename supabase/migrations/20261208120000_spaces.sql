@@ -14,6 +14,14 @@
 -- Por isso `put_occupancy` captura `exclusion_violation` e regrava como forçado:
 -- a escrita legada (aula, day use) NUNCA pode falhar por causa deste recurso.
 --
+-- ATENÇÃO (concorrência): a EXCLUDE `where (not forced)` NÃO impede que uma linha não
+-- forçada se sobreponha a uma FORÇADA — a forçada está fora do índice, então a
+-- constraint nem a enxerga. Por isso `put_occupancy` serializa por espaço com
+-- `pg_advisory_xact_lock` antes de escrever. Qualquer escritor não forçado futuro
+-- (ex.: aluguel, fase 2) tem de tomar o MESMO lock por espaço
+-- (`pg_advisory_xact_lock(hashtextextended(<space_id>::text, 0))`) e conferir a
+-- sobreposição também contra as linhas forçadas; só a constraint não basta.
+--
 -- Horário de referência: America/Sao_Paulo.
 
 create extension if not exists btree_gist;
@@ -52,6 +60,12 @@ create table if not exists space_occupancies (
   created_at timestamptz default now(),
   unique (source_type, source_id, space_id)
 );
+
+-- forçada sem motivo (ou motivo sem forçada) é dado quebrado: o admin não saberia por quê.
+alter table space_occupancies drop constraint if exists space_occupancies_forced_reason_chk;
+alter table space_occupancies
+  add constraint space_occupancies_forced_reason_chk
+  check (forced = (forced_reason is not null));
 
 create index if not exists space_occupancies_org_period_idx
   on space_occupancies (organization_id, lower(period));
@@ -105,6 +119,9 @@ as $$
 declare
   v_id uuid;
 begin
+  -- escrita legada nunca falha: quadra sem número válido simplesmente não tem espaço.
+  if p_court is null or p_court <= 0 then return null; end if;
+
   select id into v_id from spaces where organization_id = p_org and number = p_court;
   if v_id is not null then return v_id; end if;
 
@@ -119,7 +136,10 @@ begin
   return v_id;
 end $$;
 
--- Grava (ou move) a ocupação de uma fonte. Nunca levanta erro de sobreposição.
+-- Grava a ocupação de uma fonte; o upsert atualiza o período só DENTRO do mesmo espaço
+-- (trocar de espaço insere outra linha). Nunca levanta erro de sobreposição.
+-- A academia vem do espaço, não do parâmetro: um p_org errado não grava ocupação em
+-- outra academia (a assinatura fica por compatibilidade).
 create or replace function put_occupancy(
   p_org uuid, p_space uuid, p_period tstzrange,
   p_type text, p_source uuid, p_forced boolean default false
@@ -128,12 +148,19 @@ returns void
 language plpgsql security definer
 set search_path = public
 as $$
+declare
+  v_org uuid;
 begin
-  if p_period is null then return; end if;
+  if p_period is null or p_space is null then return; end if;
+
+  select organization_id into v_org from spaces where id = p_space;
+  if v_org is null then return; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_space::text, 0));
 
   if p_forced then
     insert into space_occupancies (organization_id, space_id, period, source_type, source_id, forced, forced_reason)
-    values (p_org, p_space, p_period, p_type, p_source, true, 'admin')
+    values (v_org, p_space, p_period, p_type, p_source, true, 'admin')
     on conflict (source_type, source_id, space_id)
       do update set period = excluded.period, forced = true, forced_reason = 'admin';
     return;
@@ -141,20 +168,22 @@ begin
 
   begin
     insert into space_occupancies (organization_id, space_id, period, source_type, source_id)
-    values (p_org, p_space, p_period, p_type, p_source)
+    values (v_org, p_space, p_period, p_type, p_source)
     on conflict (source_type, source_id, space_id)
       do update set period = excluded.period, forced = false, forced_reason = null;
   exception when exclusion_violation then
     insert into space_occupancies (organization_id, space_id, period, source_type, source_id, forced, forced_reason)
-    values (p_org, p_space, p_period, p_type, p_source, true, 'conflict')
+    values (v_org, p_space, p_period, p_type, p_source, true, 'conflict')
     on conflict (source_type, source_id, space_id)
       do update set period = excluded.period, forced = true, forced_reason = 'conflict';
   end;
 end $$;
 
 -- Só as funções security definer escrevem; ninguém chama direto do navegador.
-revoke all on function space_id_for_court(uuid, int) from public;
-revoke all on function put_occupancy(uuid, uuid, tstzrange, text, uuid, boolean) from public;
+-- O Supabase concede EXECUTE direto a anon/authenticated em função nova de `public`,
+-- então revogar só de `public` não remove nada.
+revoke all on function space_id_for_court(uuid, int) from public, anon, authenticated;
+revoke all on function put_occupancy(uuid, uuid, tstzrange, text, uuid, boolean) from public, anon, authenticated;
 
 -- Backfill: um espaço por número de quadra já em uso na academia.
 insert into spaces (organization_id, number, name, sort_order)

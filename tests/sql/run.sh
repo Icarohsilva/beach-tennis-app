@@ -31,7 +31,7 @@ trap cleanup EXIT
   -o "-p $PORT -k $SOCK -c listen_addresses=''" start >/dev/null || { cat "$TMP/pg.log"; exit 1; }
 
 # psql é cliente: pode rodar como root (arquivos lidos por ele, não pelo servidor).
-psql_db() { local db="$1"; shift; "$PG_BIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p $PORT -U postgres -d "$db" "$@"; }
+psql_db() { local db="$1"; shift; PGOPTIONS="-c client_min_messages=warning" "$PG_BIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p $PORT -U postgres -d "$db" "$@"; }
 
 fail=0
 shopt -s nullglob
