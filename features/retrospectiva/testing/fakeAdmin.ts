@@ -32,6 +32,12 @@ export interface FakeAdmin {
   of(table: string): RecordedQuery[]
   /** Valor do filtro `op(column)` da primeira consulta da tabela, ou undefined. */
   filterValue(table: string, op: FilterOp, column: string): unknown
+  /**
+   * A primeira consulta da tabela aplicou o filtro `op(column)`? Diferente de
+   * `filterValue`, distingue "sem filtro" de "filtro com valor undefined" (o que
+   * `.eq('student_id', undefined)` registraria).
+   */
+  hasFilter(table: string, op: FilterOp, column: string): boolean
   /** A tabela foi aberta alguma vez? */
   touched(table: string): boolean
 }
@@ -88,6 +94,9 @@ export function makeFakeAdmin(tables: Record<string, unknown[]>): FakeAdmin {
       queries
         .find((q) => q.table === table)
         ?.filters.find((f) => f.op === op && f.column === column)?.value,
+    hasFilter: (table, op, column) =>
+      queries.find((q) => q.table === table)?.filters.some((f) => f.op === op && f.column === column) ??
+      false,
     touched: (table) => queries.some((q) => q.table === table),
   }
 }

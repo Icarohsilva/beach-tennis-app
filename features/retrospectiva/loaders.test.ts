@@ -89,9 +89,15 @@ describe('getRetroEntryTreinos', () => {
 })
 
 describe('loadMyRetro', () => {
+  // Nos dois testes abaixo o OUTRO lado está de pé (academia encontrada e cliente
+  // admin pronto): se a trava testada sumisse, a execução seguiria até o banco e o
+  // `createAdminClient` seria chamado. Sem isso, a trava seguinte (`!org`) devolveria
+  // null do mesmo jeito e o teste passaria sem provar a trava que leva o nome.
   it('devolve null sem usuário logado', async () => {
     vi.mocked(getAuthUser).mockResolvedValue(null)
     vi.mocked(getActiveOrgId).mockResolvedValue(ORG)
+    vi.mocked(getCurrentOrg).mockResolvedValue(ORG_ROW as never)
+    useAdmin({ profiles: [{ full_name: 'Maria' }] })
 
     await expect(loadMyRetro(TODAY)).resolves.toBeNull()
     expect(createAdminClient).not.toHaveBeenCalled()
@@ -100,6 +106,8 @@ describe('loadMyRetro', () => {
   it('devolve null sem academia ativa', async () => {
     vi.mocked(getAuthUser).mockResolvedValue({ id: 'a1' } as never)
     vi.mocked(getActiveOrgId).mockResolvedValue(null)
+    vi.mocked(getCurrentOrg).mockResolvedValue(ORG_ROW as never)
+    useAdmin({ profiles: [{ full_name: 'Maria' }] })
 
     await expect(loadMyRetro(TODAY)).resolves.toBeNull()
     expect(createAdminClient).not.toHaveBeenCalled()
@@ -245,7 +253,9 @@ describe('loadOrgRetro', () => {
     // A imagem compartilhável não leva nome de aluno.
     expect(JSON.stringify(retro?.cards)).not.toContain('Beatriz')
     // Lê a academia toda (sem filtro de aluno), na academia do staff.
-    expect(fake.filterValue('attendance', 'eq', 'student_id')).toBeUndefined()
+    expect(fake.hasFilter('attendance', 'eq', 'student_id')).toBe(false)
+    expect(fake.hasFilter('self_checkins', 'eq', 'student_id')).toBe(false)
+    expect(fake.hasFilter('checkins', 'eq', 'student_id')).toBe(false)
     expect(fake.filterValue('attendance', 'eq', 'organization_id')).toBe(ORG)
   })
 

@@ -72,7 +72,10 @@ describe('fetchRetroRows: o que pede ao banco', () => {
     await com.result
 
     for (const table of ['attendance', 'self_checkins', 'checkins']) {
-      expect(sem.fake.filterValue(table, 'eq', 'student_id')).toBeUndefined()
+      // hasFilter, e não filterValue: `.eq('student_id', undefined)` também daria
+      // `undefined` no valor, e a leitura da arena inteira passaria sem querer.
+      expect(sem.fake.hasFilter(table, 'eq', 'student_id')).toBe(false)
+      expect(com.fake.hasFilter(table, 'eq', 'student_id')).toBe(true)
       expect(com.fake.filterValue(table, 'eq', 'student_id')).toBe('aluno-1')
     }
   })
