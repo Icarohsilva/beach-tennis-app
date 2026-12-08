@@ -9,7 +9,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Sun, Trophy, SearchX } from 'lucide-react'
-import { createClient, getActiveOrgId, getAuthUser } from '@/lib/supabase/server'
+import { createAdminClient, createClient, getActiveOrgId, getAuthUser } from '@/lib/supabase/server'
 import { TournamentCard } from '@/features/torneios/TournamentCard'
 import { TournamentFilters } from '@/features/torneios/TournamentFilters'
 import { ArenaHero } from '@/features/torneios/ArenaHero'
@@ -19,6 +19,8 @@ import { getTournamentBrowse } from '@/features/torneios/browseQueries'
 import { Reveal } from '@/components/ui/Reveal'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Card } from '@/components/ui/Card'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, formatTime } from '@/lib/utils/dateHelpers'
 import {
@@ -59,7 +61,7 @@ export default async function ArenaPage({ searchParams }: PageProps) {
   // BRT: com o UTC cru, o day use de hoje sumia da grade depois das 21h.
   const today = brtToday(new Date())
 
-  const [browse, dayUseResult, tournamentHome] = await Promise.all([
+  const [browse, dayUseResult, tournamentHome, spaceNames] = await Promise.all([
     getTournamentBrowse({ orgId, userId: user.id }),
     supabase
       .from('dayuse_slots')
@@ -71,6 +73,7 @@ export default async function ArenaPage({ searchParams }: PageProps) {
       .order('start_time', { ascending: true })
       .limit(6),
     getStudentTournamentHome({ orgId, userId: user.id }),
+    orgId ? getSpaceNames(createAdminClient(), orgId) : Promise.resolve(new Map<number, string>()),
   ])
 
   const dayUseSlots = (dayUseResult.data ?? []) as Pick<
@@ -165,7 +168,7 @@ export default async function ArenaPage({ searchParams }: PageProps) {
                         {formatDate(slot.date, "EEE, dd 'de' MMM")}
                       </p>
                       <p className="mt-1.5 inline-flex rounded-full border border-sky-700/50 bg-sky-900/40 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
-                        Espaço {slot.court}
+                        {spaceLabel(spaceNames, slot.court)}
                       </p>
                     </Card>
                   </Link>

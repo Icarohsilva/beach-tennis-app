@@ -9,6 +9,8 @@ import { Card } from '@/components/ui/Card'
 import type { DayUseRecurrence, DayUseSlot } from '@/types'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { brtToday } from '@/lib/utils/gridSchedule'
+import { listSpaces } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { getOrgSports } from '@/lib/arenas/orgSports'
 import { canCollectOnline, getDayUsePricing } from '@/features/dayuse/pricing'
 import { dayUsePriceView } from '@/lib/dayuse/dayUseKind'
@@ -27,11 +29,13 @@ export default async function AdminDayUsePage() {
   // Preço vem da MESMA resolução do checkout: o admin tem de ver na lista o
   // número que o aluno vai pagar, inclusive o "Gratuito" de quando a venda está
   // desligada ou o Mercado Pago não está conectado.
-  const [orgSports, pricing] = await Promise.all([
+  const [orgSports, pricing, spaces] = await Promise.all([
     getOrgSports(orgId),
     getDayUsePricing(orgId),
+    listSpaces(adminClient, orgId, { includeInactive: true }),
   ])
 
+  const spaceNames = new Map(spaces.map((s) => [s.number, s.name]))
   const { data: recurrencesRaw } = await adminClient
     .from('dayuse_recurrences')
     .select('*')
@@ -154,6 +158,7 @@ export default async function AdminDayUsePage() {
       <DayUseRecurrencePanel
         recurrences={(recurrencesRaw ?? []) as DayUseRecurrence[]}
         pageOptions={pageOptions}
+        spaces={spaces}
         orgSports={orgSports}
         orgDefaultPriceCents={pricing.defaultCents}
         horizonDays={DAY_USE_HORIZON_DAYS}
@@ -164,6 +169,7 @@ export default async function AdminDayUsePage() {
           Data avulsa
         </h2>
         <CreateDayUseForm
+          spaces={spaces}
           orgSports={orgSports}
           orgDefaultPriceCents={pricing.defaultCents}
           canCollectOnline={podeCobrarOnline}
@@ -183,6 +189,7 @@ export default async function AdminDayUsePage() {
                   <DayUseSlotCard
                     key={slot.id}
                     slot={slot}
+                    courtLabel={spaceLabel(spaceNames, slot.court)}
                     bookingsCount={countMap.get(slot.id) ?? 0}
                     priceCents={dayUsePriceView(slot, pricing).priceCents}
                     payOnSite={dayUsePriceView(slot, pricing).payOnSite}

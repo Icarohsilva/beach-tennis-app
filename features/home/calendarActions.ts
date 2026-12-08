@@ -20,6 +20,8 @@ import { getQuotaSnapshot } from '@/features/aulas/quotaUsage'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { getPublicDayUse, type PublicDayUse } from '@/features/dayuse/publicQuery'
 import { getRefundWindowHours } from '@/features/dayuse/refunds'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import type { DayUseSlot } from '@/types'
 import type { AgendaSession } from './agendaTypes'
 import type { ArenaEvent } from '@/lib/home/arenaAgenda'
@@ -138,10 +140,14 @@ export async function loadDayUseDetail(slotId: string): Promise<DayUseDetail | n
   if (!data || data.slot.organization_id !== orgId) return null
 
   const admin = createAdminClient()
-  const windowHours = await getRefundWindowHours(admin, orgId)
+  const [windowHours, spaceNames] = await Promise.all([
+    getRefundWindowHours(admin, orgId),
+    getSpaceNames(admin, orgId),
+  ])
 
   return {
     slot: data.slot,
+    courtLabel: spaceLabel(spaceNames, data.slot.court),
     priceCents: data.priceCents,
     paymentTiming: data.paymentTiming,
     walletCents: data.walletCents,
@@ -157,6 +163,8 @@ export async function loadDayUseDetail(slotId: string): Promise<DayUseDetail | n
 
 export interface DayUseDetail {
   slot: DayUseSlot
+  /** Nome do espaço já resolvido (spaceLabel). */
+  courtLabel: string
   priceCents: number
   /** Onde o pagamento acontece, já com o teto da configuração aplicado. */
   paymentTiming: PublicDayUse['paymentTiming']

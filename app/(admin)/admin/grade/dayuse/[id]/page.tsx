@@ -22,6 +22,8 @@ import {
 import { dayUseShareMessage } from '@/lib/dayuse/publicPage'
 import { canCollectOnline, getDayUsePricing } from '@/features/dayuse/pricing'
 import { getAdminDayUse } from '@/features/dayuse/adminSlotQuery'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { DayUseShareCard } from './DayUseShareCard'
 import { EditDayUseForm } from './EditDayUseForm'
 import { AttendeeRow } from './AttendeeRow'
@@ -35,11 +37,12 @@ export default async function AdminDayUseSlotPage({ params }: PageProps) {
   if (!orgId) redirect('/selecionar-academia')
 
   const admin = createAdminClient()
-  const [data, pricing, orgSports, orgRow] = await Promise.all([
+  const [data, pricing, orgSports, orgRow, spaceNames] = await Promise.all([
     getAdminDayUse(admin, { slotId: params.id, orgId }),
     getDayUsePricing(orgId),
     getOrgSports(orgId),
     admin.from('organizations').select('name').eq('id', orgId).maybeSingle(),
+    getSpaceNames(admin, orgId),
   ])
   if (!data) notFound()
 
@@ -83,7 +86,7 @@ export default async function AdminDayUseSlotPage({ params }: PageProps) {
       <div>
         <h1 className="text-2xl font-bold text-white first-letter:uppercase">{dateLabel}</h1>
         <p className="mt-1 text-sm text-slate-400">
-          {formatTime(slot.start_time)}–{formatTime(slot.end_time)} · Espaço {slot.court}
+          {formatTime(slot.start_time)}–{formatTime(slot.end_time)} · {spaceLabel(spaceNames, slot.court)}
           {slot.sport && ` · ${sportEmoji(slot.sport)} ${sportLabel(slot.sport)}`}
           {' · '}{DAY_USE_KIND_LABEL[slot.kind]}
         </p>

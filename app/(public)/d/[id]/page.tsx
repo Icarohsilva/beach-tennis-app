@@ -24,6 +24,8 @@ import {
   DAY_USE_TIMING_STUDENT_LABEL,
   timingNoticeForStudent,
 } from '@/lib/dayuse/paymentMethod'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { getPublicDayUse } from '@/features/dayuse/publicQuery'
 import { getStudentRefunds } from '@/features/dayuse/refundQueries'
 import { RefundCard } from '@/features/dayuse/RefundCard'
@@ -97,6 +99,7 @@ export default async function PublicDayUsePage({ params }: PageProps) {
   // prometer um abatimento na tela e cobrar outro no Mercado Pago é o defeito
   // que essa função existe para impedir.
   const split = splitWithWallet(priceCents, walletCents)
+  const slotSpace = spaceLabel(await getSpaceNames(createAdminClient(), org.id), slot.court)
 
   // Estorno DESTE horário. Vive aqui porque o avulso não tem /financeiro: é
   // nesta página que ele informa a chave PIX, troca por crédito e confirma o
@@ -177,7 +180,7 @@ export default async function PublicDayUsePage({ params }: PageProps) {
             {DAY_USE_KIND_LABEL[slot.kind]}
           </span>
           <span className="rounded-full border border-surface-border bg-surface px-2 py-0.5 text-xs text-slate-300">
-            Espaço {slot.court}
+            {slotSpace}
           </span>
         </div>
         <p className="text-xs text-slate-400">{dayUseKindHint(slot.kind)}</p>

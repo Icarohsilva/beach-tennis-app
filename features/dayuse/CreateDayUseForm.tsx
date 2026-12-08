@@ -17,7 +17,8 @@ import {
   timingHint,
 } from '@/lib/dayuse/paymentMethod'
 import type { DayUsePaymentTiming } from '@/lib/dayuse/paymentMethod'
-import type { DayUseKind } from '@/types'
+import type { DayUseKind, Space } from '@/types'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
 
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
@@ -25,7 +26,9 @@ export function CreateDayUseForm({
   orgSports,
   orgDefaultPriceCents,
   canCollectOnline,
+  spaces,
 }: {
+  spaces: Space[]
   orgSports: string[]
   /** system_settings.day_use_price da academia, para o admin saber no que cai o vazio. */
   orgDefaultPriceCents: number
@@ -80,10 +83,7 @@ export function CreateDayUseForm({
         </div>
         <div>
           <label className="text-xs text-slate-400 block mb-1">Espaço</label>
-          <select name="court" className={SELECT_CLS}>
-            <option value="1">Espaço 1</option>
-            <option value="2">Espaço 2</option>
-          </select>
+          <SpaceSelect name="court" spaces={spaces} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

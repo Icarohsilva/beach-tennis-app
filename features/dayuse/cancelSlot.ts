@@ -11,6 +11,8 @@ import type { createAdminClient } from '@/lib/supabase/server'
 import { notifyUsers } from '@/lib/notifications/dispatch'
 import { formatDate, formatTime } from '@/lib/utils/dateHelpers'
 import { formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { openRefundForBooking } from './refunds'
 
 type AdminClient = ReturnType<typeof createAdminClient>
@@ -97,6 +99,7 @@ export async function cancelDayUseSlotBookings(
   // Aviso: quem pagou ouve falar do estorno, quem não pagou ouve só o
   // cancelamento. Mandar "seu estorno está a caminho" para quem entrou de graça
   // gera cobrança de dinheiro que não existe.
+  const lugar = spaceLabel(await getSpaceNames(client, input.orgId), slot.court)
   const quando = `${formatDate(slot.date, "EEEE, dd/MM")} às ${formatTime(slot.start_time)}`
   const paying = bookings.filter((b) => refundedStudentIds.has(b.student_id))
   const free = bookings.filter((b) => !refundedStudentIds.has(b.student_id))
@@ -107,7 +110,7 @@ export async function cancelDayUseSlotBookings(
       recipients: paying.map((b) => ({ userId: b.student_id })),
       type: 'dayuse_cancelled',
       title: 'Day use cancelado',
-      body: `O day use de ${quando} (Espaço ${slot.court}) foi cancelado pela academia. `
+      body: `O day use de ${quando} (${lugar}) foi cancelado pela academia. `
         + 'Seu estorno já está registrado — escolha entre PIX e crédito no app.',
       channels: ['inapp', 'push'],
     })
@@ -118,7 +121,7 @@ export async function cancelDayUseSlotBookings(
       recipients: free.map((b) => ({ userId: b.student_id })),
       type: 'dayuse_cancelled',
       title: 'Day use cancelado',
-      body: `O day use de ${quando} (Espaço ${slot.court}) foi cancelado pela academia.`,
+      body: `O day use de ${quando} (${lugar}) foi cancelado pela academia.`,
       channels: ['inapp', 'push'],
     })
   }

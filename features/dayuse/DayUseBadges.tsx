@@ -10,13 +10,14 @@ import type { DayUseKind } from '@/types'
 const CHIP = 'text-xs px-2 py-0.5 rounded-full border whitespace-nowrap'
 
 export function DayUseBadges({
-  court,
+  courtLabel,
   sport,
   kind,
   priceCents,
   payOnSite = false,
 }: {
-  court: number
+  /** Nome do espaço já resolvido (spaceLabel) no servidor. */
+  courtLabel: string
   sport: string | null
   kind: DayUseKind
   /** Já resolvido por dayUseChargeCents — 0 = gratuito de verdade. */
@@ -27,7 +28,7 @@ export function DayUseBadges({
   return (
     <div className="flex items-center gap-2 mb-1 flex-wrap">
       <span className={`${CHIP} bg-blue-900/40 text-blue-300 border-blue-700/50`}>
-        Espaço {court}
+        {courtLabel}
       </span>
       {sport && (
         <span className={`${CHIP} bg-surface text-slate-300 border-surface-border`}>

@@ -13,8 +13,12 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { updateSessionOverride, setSessionCancelled } from './adminActions'
 import { hasOverride } from '@/lib/aulas/sessionOverride'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
+import type { Space } from '@/types'
 
 interface Props {
+  spaces: Space[]
   sessionId: string
   sessionDate: string
   status: string
@@ -53,6 +57,7 @@ export function SessionOverrideForm({
   booked,
   current,
   classDefaults,
+  spaces,
 }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -184,13 +189,18 @@ export function SessionOverrideForm({
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-400">Quadra</label>
-              <Input
-                type="number"
-                min="1"
-                step="1"
+              <SpaceSelect
+                name="court"
+                spaces={spaces}
+                defaultValue={current.court}
                 value={court}
-                onChange={(e) => setCourt(e.target.value)}
-                placeholder={classDefaults.court?.toString() ?? 'da turma'}
+                onChange={setCourt}
+                allowInherit={{
+                  label:
+                    classDefaults.court != null
+                      ? `da turma (${spaceLabel(new Map(spaces.map((s) => [s.number, s.name])), classDefaults.court)})`
+                      : 'da turma',
+                }}
               />
             </div>
             <div>

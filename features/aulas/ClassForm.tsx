@@ -9,17 +9,20 @@ import { createClass } from './class-form-actions'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, decodeAudience, type Audience } from './classAudience'
 import type { TeacherOption } from './teacherOptions'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
+import type { Space } from '@/types'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
 interface ClassFormProps {
+  spaces: Space[]
   orgSports: string[]
   isOwner: boolean
   teachers: TeacherOption[]
 }
 
-export function ClassForm({ orgSports, isOwner, teachers }: ClassFormProps) {
+export function ClassForm({ orgSports, isOwner, teachers, spaces }: ClassFormProps) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,10 +100,7 @@ export function ClassForm({ orgSports, isOwner, teachers }: ClassFormProps) {
         </div>
         <div>
           <label className="text-sm text-slate-400 block mb-1">Espaço</label>
-          <select name="court" required className={SELECT_CLS}>
-            <option value="1">Espaço 1</option>
-            <option value="2">Espaço 2</option>
-          </select>
+          <SpaceSelect name="court" spaces={spaces} required />
         </div>
       </div>
       {/* 2 colunas em celular: o controle nativo `type="time"` do iOS tem largura

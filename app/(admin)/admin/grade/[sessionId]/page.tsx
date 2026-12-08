@@ -28,6 +28,8 @@ import { RegenerateTodayButton } from '../RegenerateTodayButton'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { resolveSession } from '@/lib/aulas/sessionOverride'
+import { listSpaces } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { SessionOverrideForm } from '@/features/aulas/SessionOverrideForm'
 
 interface Props {
@@ -302,6 +304,9 @@ export default async function SessionDetailPage({ params }: Props) {
     .maybeSingle()
   const orgName = (orgRow as { name: string } | null)?.name ?? 'sua academia'
 
+  const spaces = await listSpaces(adminClient, orgId, { includeInactive: true })
+  const spaceNames = new Map(spaces.map((s) => [s.number, s.name]))
+
   const isToday = typedSession.session_date === brtToday(new Date())
 
   return (
@@ -323,7 +328,7 @@ export default async function SessionDetailPage({ params }: Props) {
           <span className="whitespace-nowrap">
             {formatTime(horario.startTime)} – {formatTime(horario.endTime)}
           </span>
-          {horario.court !== null && <> · Quadra {horario.court}</>}
+          {horario.court !== null && <> · {spaceLabel(spaceNames, horario.court)}</>}
         </p>
       </div>
 
@@ -331,6 +336,7 @@ export default async function SessionDetailPage({ params }: Props) {
           cancelar o dia — sem mexer na turma e, com ela, em todas as semanas
           seguintes. Editar a turma inteira fica em /admin/grade/turma/[classId]/editar. */}
       <SessionOverrideForm
+        spaces={spaces}
         sessionId={params.sessionId}
         sessionDate={typedSession.session_date}
         status={typedSession.status}

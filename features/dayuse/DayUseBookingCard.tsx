@@ -28,6 +28,8 @@ import {
 
 interface Props {
   slot: DayUseSlot
+  /** Nome do espaço já resolvido (spaceLabel). */
+  courtLabel: string
   bookingsCount: number
   myBookingId: string | null
   myBookingStatus?: string | null
@@ -52,7 +54,7 @@ interface Props {
   myPaymentMethod?: DayUsePaymentMethod | null
 }
 
-export function DayUseBookingCard({ slot, bookingsCount, myBookingId, myBookingStatus = null, attendees, priceCents, paymentTiming = 'on_site', cancelNotice = null, walletCents = 0, partnerOptions = [], myPaymentMethod = null }: Props) {
+export function DayUseBookingCard({ slot, courtLabel, bookingsCount, myBookingId, myBookingStatus = null, attendees, priceCents, paymentTiming = 'on_site', cancelNotice = null, walletCents = 0, partnerOptions = [], myPaymentMethod = null }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [bookingId, setBookingId] = useState<string | null>(myBookingId)
@@ -118,7 +120,7 @@ export function DayUseBookingCard({ slot, bookingsCount, myBookingId, myBookingS
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <DayUseBadges
-            court={slot.court}
+            courtLabel={courtLabel}
             sport={slot.sport}
             kind={slot.kind}
             priceCents={priceCents}

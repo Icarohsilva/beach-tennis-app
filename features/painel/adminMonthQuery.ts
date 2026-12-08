@@ -16,6 +16,8 @@ import {
 import { formatTime } from '@/lib/utils/dateHelpers'
 import { sportChip } from '@/lib/torneios/sportProfile'
 import { resolveSession, hasOverride } from '@/lib/aulas/sessionOverride'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { getHolidayMap } from '@/features/aulas/holidayQueries'
 import type { HolidayMap } from '@/lib/aulas/holidays'
 
@@ -46,6 +48,7 @@ interface Args {
 export async function getAdminMonth({ orgId, monthISO, todayISO }: Args): Promise<AdminMonth> {
   const admin = createAdminClient()
   const { from, to } = gridBounds(monthISO)
+  const spaceNamesP = getSpaceNames(admin, orgId) // uma leitura por chamada, em paralelo
 
   const [sessions, tournaments, dayUse, classes] = await Promise.all([
     fetchAllPages<SessionRow>(
@@ -153,6 +156,7 @@ export async function getAdminMonth({ orgId, monthISO, todayISO }: Args): Promis
     })
   }
 
+  const spaceNames = await spaceNamesP
   for (const d of dayUse) {
     events.push({
       id: d.id,
@@ -160,7 +164,7 @@ export async function getAdminMonth({ orgId, monthISO, todayISO }: Args): Promis
       date: d.date,
       start: d.start_time,
       end: d.end_time,
-      title: `Quadra ${d.court}`,
+      title: spaceLabel(spaceNames, d.court),
       subtitle: d.notes?.trim() || `${formatTime(d.start_time)} às ${formatTime(d.end_time)}`,
       sport: d.sport,
       mine: !d.is_active,

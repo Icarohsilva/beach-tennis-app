@@ -26,7 +26,9 @@ import {
   timingHint,
 } from '@/lib/dayuse/paymentMethod'
 import type { DayUsePaymentTiming } from '@/lib/dayuse/paymentMethod'
-import type { DayUseKind, DayUseRecurrence } from '@/types'
+import type { DayUseKind, DayUseRecurrence, Space } from '@/types'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
 import { DayUsePagePicker } from './DayUsePagePicker'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
@@ -39,7 +41,9 @@ export function DayUseRecurrencePanel({
   horizonDays,
   canCollectOnline,
   pageOptions = [],
+  spaces,
 }: {
+  spaces: Space[]
   recurrences: DayUseRecurrence[]
   /** Páginas de day use: a recorrência vinculada leva as datas para a página. */
   pageOptions?: Array<{ id: string; name: string }>
@@ -50,6 +54,7 @@ export function DayUseRecurrencePanel({
   canCollectOnline: boolean
 }) {
   const router = useRouter()
+  const spaceNames = new Map(spaces.map((s) => [s.number, s.name]))
   const [open, setOpen] = useState(recurrences.length === 0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -166,7 +171,7 @@ export function DayUseRecurrencePanel({
                   {DAYS[rec.day_of_week]} · {formatTime(rec.start_time)}–{formatTime(rec.end_time)}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <span className="text-xs text-slate-400">Espaço {rec.court}</span>
+                  <span className="text-xs text-slate-400">{spaceLabel(spaceNames, rec.court)}</span>
                   {rec.sport && (
                     <span className="text-xs text-slate-400">
                       {sportEmoji(rec.sport)} {sportLabel(rec.sport)}
@@ -219,10 +224,7 @@ export function DayUseRecurrencePanel({
             </div>
             <div className="min-w-0">
               <label className="text-xs text-slate-400 block mb-1">Espaço</label>
-              <select name="court" className={SELECT_CLS}>
-                <option value="1">Espaço 1</option>
-                <option value="2">Espaço 2</option>
-              </select>
+              <SpaceSelect name="court" spaces={spaces} />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

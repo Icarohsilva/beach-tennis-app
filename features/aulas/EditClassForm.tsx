@@ -8,20 +8,22 @@ import { Input } from '@/components/ui/Input'
 import { updateClass } from './class-form-actions'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, audienceOf, decodeAudience, type Audience } from './classAudience'
-import type { Class } from '@/types'
+import type { Class, Space } from '@/types'
 import type { TeacherOption } from './teacherOptions'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
 interface Props {
+  spaces: Space[]
   class_: Class
   orgSports: string[]
   isOwner: boolean
   teachers: TeacherOption[]
 }
 
-export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props) {
+export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -109,10 +111,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props
         </div>
         <div>
           <label className="text-sm text-slate-400 block mb-1">Espaço</label>
-          <select name="court" required className={SELECT_CLS} defaultValue={c.court}>
-            <option value="1">Espaço 1</option>
-            <option value="2">Espaço 2</option>
-          </select>
+          <SpaceSelect name="court" spaces={spaces} defaultValue={c.court} required />
         </div>
       </div>
       {/* Ver ClassForm: dois `type="time"` não caberiam em colunas de ~69px. */}
