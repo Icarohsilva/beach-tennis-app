@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  layoutLanes, statusAt, nextBusy, widenRange, countConflictingForced,
+  layoutLanes, statusAt, nextBusy, widenRange, countConflictingForced, conflictingForcedIds,
   type AgendaBlock, type OccRange,
 } from './agendaLayout'
 
@@ -137,5 +137,21 @@ describe('countConflictingForced', () => {
       occ('f2', 's1', '2026-12-10T20:30:00Z', '2026-12-10T21:30:00Z', true),
     ]
     expect(countConflictingForced(rows, Date.parse(now))).toBe(2)
+  })
+})
+
+describe('conflictingForcedIds', () => {
+  const now = Date.parse('2026-12-08T12:00:00.000Z')
+  const occ = (id: string, a: string, b: string, forced: boolean): OccRange => ({
+    id, spaceId: 's1', forced, startMs: Date.parse(a), endMs: Date.parse(b),
+  })
+  it('devolve os ids em ordem de início, os mesmos que a contagem soma', () => {
+    const rows = [
+      occ('base', '2026-12-10T20:00:00Z', '2026-12-10T23:00:00Z', false),
+      occ('f2', '2026-12-10T22:00:00Z', '2026-12-10T22:30:00Z', true),
+      occ('f1', '2026-12-10T21:00:00Z', '2026-12-10T21:30:00Z', true),
+    ]
+    expect(conflictingForcedIds(rows, now)).toEqual(['f1', 'f2'])
+    expect(countConflictingForced(rows, now)).toBe(2)
   })
 })

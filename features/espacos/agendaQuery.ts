@@ -9,15 +9,16 @@ import { resolveSession } from '@/lib/aulas/sessionOverride'
 import { gridRange } from '@/lib/espacos/openingHours'
 import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import {
-  countConflictingForced, widenRange,
+  conflictingForcedIds, widenRange,
   type AgendaBlock, type BlockKind, type OccRange,
 } from '@/lib/espacos/agendaLayout'
 import { parsePeriod, periodInstants, utcRange } from './conflictQueries'
-import { listSpaces, type AdminClient } from './queries'
+import { getSpaceNames, listSpaces, type AdminClient } from './queries'
 import type { OccupancySource, Space } from '@/types'
 
 const DAY_MS = 86_400_000
 const FORCED_HORIZON_DAYS = 400
+export const CONFLICT_LIST_MAX = 50
 
 interface OccRow {
   id: string
@@ -148,7 +149,7 @@ export async function getAgendaDay(
   orgId: string,
   date: string,
 ): Promise<{ spaces: Space[]; blocks: AgendaBlock[]; range: [string, string]; conflictsAhead: number }> {
-  const [allSpaces, rows, conflictsAhead] = await Promise.all([
+  const [allSpaces, rows, conflictIds] = await Promise.all([
     listSpaces(client, orgId, { includeInactive: true }),
     fetchAllPages<OccRow>(
       (a, b) => client.from('space_occupancies')
@@ -157,8 +158,9 @@ export async function getAgendaDay(
         .order('id').range(a, b),
       { label: 'espacos/agenda/occupancies' },
     ),
-    countConflictsAhead(client, orgId),
+    forcedConflicts(client, orgId),
   ])
+  const conflictsAhead = conflictIds.ids.length
 
   // O dia é o da hora de INÍCIO em Brasília: quem começou na véspera e atravessa a
   // meia-noite aparece no dia em que começou, não nos dois.
@@ -264,24 +266,32 @@ export async function getAgendaDay(
   return { spaces, blocks, range, conflictsAhead }
 }
 
+interface ForcedRow {
+  id: string; space_id: string; period: string; source_type: OccupancySource; source_id: string
+  spaces: { number: number } | { number: number }[] | null
+}
+
 /** Forçadas futuras (qualquer motivo) que ainda se sobrepõem a OUTRA ocupação do mesmo espaço. */
-async function countConflictsAhead(client: AdminClient, orgId: string): Promise<number> {
+async function forcedConflicts(
+  client: AdminClient, orgId: string,
+): Promise<{ ids: string[]; forced: ForcedRow[] }> {
   const nowMs = Date.now()
   const horizon = new Date(nowMs + FORCED_HORIZON_DAYS * DAY_MS).toISOString()
-  const forced = await fetchAllPages<{ id: string; space_id: string; period: string }>(
-    (a, b) => client.from('space_occupancies').select('id, space_id, period')
+  const forced = await fetchAllPages<ForcedRow>(
+    (a, b) => client.from('space_occupancies')
+      .select('id, space_id, period, source_type, source_id, spaces(number)')
       .eq('organization_id', orgId).eq('forced', true)
       .overlaps('period', `[${new Date(nowMs).toISOString()},${horizon})`)
       .order('id').range(a, b),
     { label: 'espacos/agenda/forced' },
   )
-  if (forced.length === 0) return 0
+  if (forced.length === 0) return { ids: [], forced }
 
   const parsed = forced.flatMap((f) => {
     const p = periodInstants(f.period)
     return p ? [{ ...f, ...p }] : []
   })
-  if (parsed.length === 0) return 0
+  if (parsed.length === 0) return { ids: [], forced }
   const lo = Math.min(...parsed.map((f) => f.startMs))
   const hi = Math.max(...parsed.map((f) => f.endMs))
   const window = `[${new Date(lo).toISOString()},${new Date(hi).toISOString()})`
@@ -299,6 +309,71 @@ async function countConflictsAhead(client: AdminClient, orgId: string): Promise<
       if (p) all.push({ id: r.id, spaceId: r.space_id, forced: r.forced, ...p })
     }
   }
-  return countConflictingForced(all, nowMs)
+  return { ids: conflictingForcedIds(all, nowMs), forced }
 }
 
+export interface ConflictAheadItem {
+  id: string
+  date: string // YYYY-MM-DD
+  start: string
+  end: string
+  spaceLabel: string
+  title: string
+  href: string
+}
+
+/**
+ * Os itens por trás de `conflictsAhead`: forçadas futuras que ainda se sobrepõem, em ordem
+ * de data, até `CONFLICT_LIST_MAX`. Só a página que abre a lista paga por isto.
+ */
+export async function listConflictsAhead(client: AdminClient, orgId: string): Promise<ConflictAheadItem[]> {
+  const { ids, forced } = await forcedConflicts(client, orgId)
+  if (ids.length === 0) return []
+  const byId = new Map(forced.map((f) => [f.id, f]))
+  const rows = ids.slice(0, CONFLICT_LIST_MAX).flatMap((id) => {
+    const f = byId.get(id)
+    const per = f ? parsePeriod(f.period) : null
+    return f && per ? [{ f, per }] : []
+  })
+  const idsOf = (t: OccupancySource) => rows.filter((r) => r.f.source_type === t).map((r) => r.f.source_id)
+
+  const names = await getSpaceNames(client, orgId)
+  const sessions = await readIn<{ id: string; class_id: string }>(
+    idsOf('class_session'), 'espacos/agenda/conflict-sessions',
+    (c, a, b) => client.from('class_sessions').select('id, class_id')
+      .eq('organization_id', orgId).in('id', c).order('id').range(a, b) as never,
+  )
+  const classes = await readIn<{ id: string; name: string }>(
+    sessions.map((s) => s.class_id), 'espacos/agenda/conflict-classes',
+    (c, a, b) => client.from('classes').select('id, name')
+      .eq('organization_id', orgId).in('id', c).order('id').range(a, b) as never,
+  )
+  const tournaments = await readIn<{ id: string; name: string }>(
+    idsOf('tournament'), 'espacos/agenda/conflict-tournaments',
+    (c, a, b) => client.from('tournaments').select('id, name')
+      .eq('organization_id', orgId).in('id', c).order('id').range(a, b) as never,
+  )
+  const className = new Map(classes.map((c) => [c.id, c.name]))
+  const sessionClass = new Map(sessions.map((s) => [s.id, s.class_id]))
+  const tournamentName = new Map(tournaments.map((t) => [t.id, t.name]))
+
+  return rows.map(({ f, per }) => {
+    const sp = Array.isArray(f.spaces) ? f.spaces[0] : f.spaces
+    let title = 'Ocupação'
+    let href = '/admin/agenda'
+    if (f.source_type === 'class_session') {
+      title = className.get(sessionClass.get(f.source_id) ?? '') ?? 'Aula'
+      href = `/admin/grade/${f.source_id}`
+    } else if (f.source_type === 'dayuse_slot') {
+      title = 'Day use'
+      href = `/admin/grade/dayuse/${f.source_id}`
+    } else if (f.source_type === 'tournament') {
+      title = tournamentName.get(f.source_id) ?? 'Torneio'
+      href = `/admin/torneios/${f.source_id}`
+    }
+    return {
+      id: f.id, date: per.date, start: per.start, end: per.end,
+      spaceLabel: sp ? spaceLabel(names, sp.number) : 'Espaço', title, href,
+    }
+  })
+}

@@ -1,0 +1,69 @@
+// lib/espacos/agendaDrag.ts
+// Aritmética do arrastar da agenda, pura: tudo em MINUTOS desde a meia-noite, e só na
+// borda volta para 'HH:MM'. O fim de um bloco que vai até a meia-noite é '24:00' (1440).
+
+export const SNAP_MINUTES = 30
+/** Movimento mínimo (px) para um toque virar arrasto. */
+export const DRAG_THRESHOLD_PX = 6
+
+/** 'HH:MM' (inclusive '24:00') -> minutos. */
+export function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+/** Minutos -> 'HH:MM'; 1440 vira '24:00'. */
+export function toHHMM(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+/** Arredonda ao múltiplo mais próximo de `step`. */
+export function snapMinutes(minutes: number, step = SNAP_MINUTES): number {
+  return Math.round(minutes / step) * step || 0 // `|| 0` troca -0 por 0
+}
+
+/** Toque (não arrasto) enquanto o dedo/mouse não passou do limite nos dois eixos. */
+export function isTap(dx: number, dy: number, threshold = DRAG_THRESHOLD_PX): boolean {
+  return Math.hypot(dx, dy) < threshold
+}
+
+/**
+ * Início ajustado: mantém a duração, encaixa em `step` e fica dentro de [rangeStart, rangeEnd].
+ * Duração maior que a faixa: cola no início da faixa.
+ */
+export function clampStart(
+  startMin: number, durationMin: number, rangeStartMin: number, rangeEndMin: number,
+): number {
+  const max = Math.max(rangeStartMin, rangeEndMin - durationMin)
+  return Math.min(Math.max(startMin, rangeStartMin), max)
+}
+
+/** Índice da coluna sob `x`, limitado a [0, count-1]. */
+export function columnIndexAt(x: number, left: number, width: number, count: number): number {
+  if (count <= 0 || width <= 0) return 0
+  const i = Math.floor(((x - left) / width) * count)
+  return Math.min(Math.max(i, 0), count - 1)
+}
+
+export interface DragFrom { spaceNumber: number; start: string; end: string }
+export interface DragTo { spaceNumber: number; start: string; end: string }
+
+/**
+ * Destino de um arrasto: desloca o início por `dyMinutes`, encaixa em 30 min, mantém a duração
+ * e prende o bloco dentro de `range`. `spaceNumber` já é o da coluna sob o ponteiro.
+ */
+export function dropTarget(
+  from: DragFrom, spaceNumber: number, dyMinutes: number, range: [string, string], step = SNAP_MINUTES,
+): DragTo {
+  const duration = toMinutes(from.end) - toMinutes(from.start)
+  const start = clampStart(
+    snapMinutes(toMinutes(from.start) + dyMinutes, step), duration, toMinutes(range[0]), toMinutes(range[1]),
+  )
+  return { spaceNumber, start: toHHMM(start), end: toHHMM(start + duration) }
+}
+
+export function sameSpot(a: DragFrom, b: DragTo): boolean {
+  return a.spaceNumber === b.spaceNumber && a.start === b.start && a.end === b.end
+}

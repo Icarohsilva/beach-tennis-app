@@ -120,18 +120,23 @@ export interface OccRange {
  * Intervalos [início, fim): encostar não sobrepõe.
  */
 export function countConflictingForced(rows: OccRange[], nowMs: number): number {
+  return conflictingForcedIds(rows, nowMs).length
+}
+
+/** Os ids das forçadas contadas por `countConflictingForced`, em ordem de início. */
+export function conflictingForcedIds(rows: OccRange[], nowMs: number): string[] {
   const bySpace = new Map<string, OccRange[]>()
   for (const r of rows) {
     const list = bySpace.get(r.spaceId)
     if (list) list.push(r)
     else bySpace.set(r.spaceId, [r])
   }
-  let count = 0
+  const hits: OccRange[] = []
   for (const list of Array.from(bySpace.values())) {
     for (const f of list) {
       if (!f.forced || f.endMs <= nowMs) continue
-      if (list.some((o) => o.id !== f.id && o.startMs < f.endMs && f.startMs < o.endMs)) count++
+      if (list.some((o) => o.id !== f.id && o.startMs < f.endMs && f.startMs < o.endMs)) hits.push(f)
     }
   }
-  return count
+  return hits.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id)).map((h) => h.id)
 }
