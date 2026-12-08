@@ -12,7 +12,7 @@ import { confirmDayUseReceipt, rejectDayUseReceipt } from '@/features/dayuse/rec
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import type { PendingReceipt } from '@/features/dayuse/refundQueries'
 
-export function ReceiptQueueRow({ item }: { item: PendingReceipt }) {
+export function ReceiptQueueRow({ item, courtLabel }: { item: PendingReceipt; courtLabel: string }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -60,8 +60,7 @@ export function ReceiptQueueRow({ item }: { item: PendingReceipt }) {
         {item.slot && (
           <p className="text-xs text-slate-500 first-letter:uppercase">
             {formatDate(item.slot.date, "EEEE, dd/MM")} ·{' '}
-            {formatTime(item.slot.start_time)}–{formatTime(item.slot.end_time)} · Espaço{' '}
-            {item.slot.court}
+            {formatTime(item.slot.start_time)}–{formatTime(item.slot.end_time)} · {courtLabel}
           </p>
         )}
         <p className="text-xs text-slate-500">

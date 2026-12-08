@@ -10,6 +10,8 @@ import { createAdminClient, getCurrentOrgId } from '@/lib/supabase/server'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { Card } from '@/components/ui/Card'
 import { getOrgRefunds, getPendingDayUseReceipts } from '@/features/dayuse/refundQueries'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
 import { RefundQueueRow } from './RefundQueueRow'
 import { ReceiptQueueRow } from './ReceiptQueueRow'
@@ -20,9 +22,10 @@ export default async function AdminDayUseFinanceiroPage() {
   if (!orgId) redirect('/selecionar-academia')
 
   const admin = createAdminClient()
-  const [refunds, receipts] = await Promise.all([
+  const [refunds, receipts, spaceNames] = await Promise.all([
     getOrgRefunds(admin, orgId),
     getPendingDayUseReceipts(admin, orgId),
+    getSpaceNames(admin, orgId),
   ])
   const aPagar = refunds.filter((r) => r.status === 'pendente')
   const aguardando = refunds.filter((r) => r.status === 'pago')
@@ -58,7 +61,7 @@ export default async function AdminDayUseFinanceiroPage() {
             </p>
           ) : (
             <ul className="divide-y divide-white/[0.06]">
-              {receipts.map((r) => <ReceiptQueueRow key={r.bookingId} item={r} />)}
+              {receipts.map((r) => <ReceiptQueueRow key={r.bookingId} item={r} courtLabel={spaceLabel(spaceNames, r.slot?.court)} />)}
             </ul>
           )}
         </Card>
@@ -75,7 +78,7 @@ export default async function AdminDayUseFinanceiroPage() {
             </p>
           ) : (
             <ul className="divide-y divide-white/[0.06]">
-              {aPagar.map((r) => <RefundQueueRow key={r.id} refund={r} />)}
+              {aPagar.map((r) => <RefundQueueRow key={r.id} refund={r} courtLabel={spaceLabel(spaceNames, r.slot?.court)} />)}
             </ul>
           )}
         </Card>
@@ -88,7 +91,7 @@ export default async function AdminDayUseFinanceiroPage() {
           </h2>
           <Card>
             <ul className="divide-y divide-white/[0.06]">
-              {aguardando.map((r) => <RefundQueueRow key={r.id} refund={r} />)}
+              {aguardando.map((r) => <RefundQueueRow key={r.id} refund={r} courtLabel={spaceLabel(spaceNames, r.slot?.court)} />)}
             </ul>
           </Card>
         </section>
@@ -101,7 +104,7 @@ export default async function AdminDayUseFinanceiroPage() {
           </h2>
           <Card>
             <ul className="divide-y divide-white/[0.06]">
-              {encerrados.slice(0, 20).map((r) => <RefundQueueRow key={r.id} refund={r} />)}
+              {encerrados.slice(0, 20).map((r) => <RefundQueueRow key={r.id} refund={r} courtLabel={spaceLabel(spaceNames, r.slot?.court)} />)}
             </ul>
           </Card>
         </section>
