@@ -11,6 +11,8 @@ import { TournamentPrizesCard } from './TournamentPrizesCard'
 import { TournamentPairGendersCard } from './TournamentPairGendersCard'
 import { TournamentShirtsCard } from './TournamentShirtsCard'
 import { TournamentLevelCard } from './TournamentLevelCard'
+import { TournamentCourtsCard } from './TournamentCourtsCard'
+import { listSpaces } from '@/features/espacos/queries'
 import { TournamentDrawRulesCard } from './TournamentDrawRulesCard'
 import type { StudentLevel } from '@/types'
 import type { PairGenders } from '@/types'
@@ -25,7 +27,7 @@ export default async function EditarTorneioPage({ params }: PageProps) {
 
   const { data: tournament } = await adminClient
     .from('tournaments')
-    .select('id, name, date, description, rules, venue, start_time, registration_deadline, event_id, allowed_pair_genders, participant_type, shirt_sizes_enabled, shirt_names_enabled, level, sport, format, draw_no_male_pairs, draw_same_type')
+    .select('id, name, date, description, rules, venue, start_time, registration_deadline, event_id, allowed_pair_genders, participant_type, shirt_sizes_enabled, shirt_names_enabled, level, sport, format, draw_no_male_pairs, draw_same_type, court_numbers, end_time')
     .eq('id', params.id)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -73,6 +75,8 @@ export default async function EditarTorneioPage({ params }: PageProps) {
     .order('position', { ascending: true })
   const prizes = sortPrizes((prizesRaw ?? []) as PrizeRow[])
 
+  const spaces = await listSpaces(adminClient, orgId, { includeInactive: true })
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <Link
@@ -99,6 +103,15 @@ export default async function EditarTorneioPage({ params }: PageProps) {
           registration_deadline: tournament.registration_deadline as string | null,
         }}
         resolved={resolved}
+      />
+
+      <TournamentCourtsCard
+        tournamentId={params.id}
+        tournamentDate={tournament.date as string}
+        spaces={spaces}
+        initialCourts={(tournament.court_numbers as number[] | null) ?? []}
+        initialStart={((tournament.start_time as string | null) ?? '').slice(0, 5)}
+        initialEnd={((tournament.end_time as string | null) ?? '').slice(0, 5)}
       />
 
       <TournamentPairGendersCard
