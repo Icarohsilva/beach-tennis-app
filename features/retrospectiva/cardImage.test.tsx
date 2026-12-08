@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ImageResponse } from 'next/og'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 import type { ArenaBrand } from './loaders'
-import { renderCardImage } from './cardImage'
+import { ARENA_NAME_SIZE, CONTENT_WIDTH, renderCardImage } from './cardImage'
+import { ellipsize } from './ellipsize'
 import { loadSoraFonts } from './fonts'
 import { readPngSize } from './testing/pngSize'
 
@@ -104,6 +105,20 @@ describe('renderCardImage', () => {
         { ...ARENA, name },
       ),
     )
+  })
+
+  it('o nome da arena passa pelo ellipsize: a imagem é a mesma do nome já cortado', async () => {
+    // Sem a ligação, o nome comprido seguiria inteiro para o CSS do Satori, que deixa as
+    // reticências fora da caixa. O PNG do nome longo tem de ser idêntico, byte a byte,
+    // ao do nome que o ellipsize já entregaria cortado.
+    const name = 'Complexo Esportivo Amaral Mendes Beach Tennis'
+    const cut = ellipsize(name, ARENA_NAME_SIZE, CONTENT_WIDTH)
+    expect(cut).not.toBe(name)
+
+    const longo = Buffer.from(await pngOf(SHORT_CARD, { ...ARENA, name }))
+    const cortado = Buffer.from(await pngOf(SHORT_CARD, { ...ARENA, name: cut }))
+
+    expect(longo.equals(cortado)).toBe(true)
   })
 
   it('logo que falha (rede) → PNG válido, igual ao do cartão sem logo', async () => {

@@ -12,6 +12,7 @@
 import { ImageResponse } from 'next/og'
 import { brandHex } from '@/lib/branding/theme'
 import type { RetroCard, RetroStat } from '@/lib/retrospectiva/cards'
+import { ellipsize } from './ellipsize'
 import { loadSoraFonts, type SoraFont } from './fonts'
 import { loadLogoDataUri } from './logo'
 import type { ArenaBrand } from './loaders'
@@ -24,7 +25,8 @@ const HEIGHT = 1920
  */
 const SAFE_Y = 250
 const PAD_X = 90
-const CONTENT_WIDTH = WIDTH - PAD_X * 2
+/** Largura útil do cartão (entre as margens). Exportada para o teste do corte. */
+export const CONTENT_WIDTH = WIDTH - PAD_X * 2
 
 // Paleta fixa da identidade ArenaHub (a escala `brand` varia por arena; estas não).
 const NAVY = '#0b1b33'
@@ -79,40 +81,8 @@ function statValueSize(base: number, value: string): number {
   return Math.max(STAT_MIN_SIZE, Math.min(base, fit))
 }
 
-const ARENA_NAME_SIZE = 42
-/** Largura das reticências em fração do corpo (a Sora desenha "…" com ~0,9 em; sobra folga). */
-const ELLIPSIS_EM = 1
-
-/** Largura estimada de uma letra da Sora 600, em fração do corpo: maiúscula e dígito são mais largos. */
-function glyphWidthEm(ch: string): number {
-  if (/[A-ZÀ-ÖØ-Þ0-9@%&MW]/.test(ch)) return 0.72
-  if (/[\s.,:;'!|ilIjtfr]/.test(ch)) return 0.34
-  return 0.58
-}
-
-/**
- * Corta o texto com reticências quando a largura ESTIMADA passa de `maxWidth`.
- *
- * O `textOverflow: 'ellipsis'` do Satori não basta: ele mede as reticências com
- * outra métrica, e elas saem fora da caixa e são cortadas pelo `overflow: hidden`
- * (o nome de 60 letras terminava em "Areia C." com UM ponto). O CSS fica como rede
- * de segurança; quem decide o corte é esta conta, conservadora de propósito.
- */
-function ellipsize(text: string, size: number, maxWidth: number): string {
-  // Por ponto de código, não por unidade UTF-16: cortar no meio de um emoji deixaria
-  // uma metade de par substituto na imagem.
-  const chars = Array.from(text)
-  const widths = chars.map((ch) => glyphWidthEm(ch) * size)
-  if (widths.reduce((sum, w) => sum + w, 0) <= maxWidth) return text
-
-  let used = ELLIPSIS_EM * size
-  let kept = 0
-  while (kept < chars.length && used + widths[kept] <= maxWidth) {
-    used += widths[kept]
-    kept += 1
-  }
-  return `${chars.slice(0, kept).join('').trimEnd()}…`
-}
+/** Corpo do nome da arena no cabeçalho (sem logo). Exportado para o teste do corte. */
+export const ARENA_NAME_SIZE = 42
 
 function StatBlock({
   stat,
@@ -198,14 +168,15 @@ function ArenaMark({ arena, logo }: { arena: ArenaBrand; logo: string | null }) 
         fontSize: ARENA_NAME_SIZE,
         color: SAND_LIGHT,
         // Nome de 60 letras não cabe em 900 px: uma linha só, cortada, em vez de
-        // quebrar e empurrar o conteúdo para fora da zona segura. O corte de verdade
-        // é o `ellipsize`; estas três linhas seguram o que a estimativa deixar passar.
+        // quebrar e empurrar o conteúdo para fora da zona segura. Quem corta de verdade é
+        // `ellipsize` (largura real da fonte + folga): o `textOverflow` do Satori deixa as
+        // reticências fora da caixa. Estas três linhas são só a rede de segurança.
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
       }}
     >
-      {ellipsize(arena.name, ARENA_NAME_SIZE, CONTENT_WIDTH - 40)}
+      {ellipsize(arena.name, ARENA_NAME_SIZE, CONTENT_WIDTH)}
     </div>
   )
 }
