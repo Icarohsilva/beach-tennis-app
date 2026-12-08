@@ -1,0 +1,188 @@
+-- supabase/migrations/20261208120000_spaces.sql
+-- Fase 1 do aluguel de quadras: o ESPAÇO vira entidade e a agenda passa a ser única.
+--
+-- Até aqui "quadra" era um inteiro solto (`classes.court`, `class_sessions.court`,
+-- `dayuse_slots.court`...). Esse número continua sendo a CHAVE: o código legado segue
+-- gravando número, e `space_id_for_court` traduz para o espaço (criando "Espaço N" se a
+-- academia ainda não cadastrou). Trocar a chave quebraria toda escrita existente.
+--
+-- `space_occupancies` é o livro-razão de quem ocupa o quê e quando, por período
+-- (`tstzrange` meio-aberto: 19:00-20:00 e 20:00-21:00 não colidem). A trava de
+-- sobreposição é uma EXCLUDE constraint, mas só para linhas NÃO forçadas: o que a
+-- academia decide por cima (admin) ou o que já existia em conflito (legado) entra como
+-- `forced`, fora da trava. Nada é cancelado sozinho — conflito vira marca, nunca erro.
+-- Por isso `put_occupancy` captura `exclusion_violation` e regrava como forçado:
+-- a escrita legada (aula, day use) NUNCA pode falhar por causa deste recurso.
+--
+-- Horário de referência: America/Sao_Paulo.
+
+create extension if not exists btree_gist;
+
+create table if not exists spaces (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references organizations(id) on delete cascade,
+  number int not null check (number > 0),
+  kind text not null default 'court' check (kind in ('court', 'other')),
+  name text not null,
+  sports text[] not null default '{}',
+  covered boolean not null default false,
+  lighting boolean not null default false,
+  capacity_people int check (capacity_people is null or capacity_people > 0),
+  opening_hours jsonb not null default '{}',
+  photo_url text,
+  photo_360_url text,
+  sort_order int not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (organization_id, number)
+);
+
+create index if not exists spaces_org_sort_idx on spaces (organization_id, sort_order);
+
+create table if not exists space_occupancies (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references organizations(id) on delete cascade,
+  space_id uuid not null references spaces(id) on delete cascade,
+  period tstzrange not null,
+  source_type text not null
+    check (source_type in ('class_session', 'dayuse_slot', 'tournament', 'rental', 'event', 'block')),
+  source_id uuid not null,
+  forced boolean not null default false,
+  forced_reason text check (forced_reason in ('admin', 'conflict')),
+  created_at timestamptz default now(),
+  unique (source_type, source_id, space_id)
+);
+
+create index if not exists space_occupancies_org_period_idx
+  on space_occupancies (organization_id, lower(period));
+
+-- Sem `add constraint if not exists` no Postgres: derruba e recria para ser idempotente.
+alter table space_occupancies drop constraint if exists space_occupancies_no_overlap;
+alter table space_occupancies
+  add constraint space_occupancies_no_overlap
+  exclude using gist (space_id with =, period with &&) where (not forced);
+
+-- RLS: leitura do espaço para qualquer membro (o aluno precisa ver onde joga);
+-- ocupação só para admin, e escrita só pelas funções security definer abaixo.
+alter table spaces enable row level security;
+alter table space_occupancies enable row level security;
+
+drop policy if exists "spaces_select_org" on spaces;
+create policy "spaces_select_org" on spaces for select
+  using (organization_id in (select auth_org_ids()));
+
+drop policy if exists "spaces_admin_all" on spaces;
+create policy "spaces_admin_all" on spaces for all
+  using (organization_id in (select auth_admin_org_ids()))
+  with check (organization_id in (select auth_admin_org_ids()));
+
+drop policy if exists "space_occupancies_admin_select" on space_occupancies;
+create policy "space_occupancies_admin_select" on space_occupancies for select
+  using (organization_id in (select auth_admin_org_ids()));
+
+-- Data + hora local -> intervalo meio-aberto em UTC. Nulo quando falta dado ou a
+-- janela é vazia/invertida (aula que cruza a meia-noite não é suportada: não ocupa).
+create or replace function occupancy_period(p_date date, p_start time, p_end time)
+returns tstzrange
+language sql immutable
+as $$
+  select case
+    when p_date is null or p_start is null or p_end is null or p_end <= p_start then null
+    else tstzrange(
+      (p_date + p_start) at time zone 'America/Sao_Paulo',
+      (p_date + p_end) at time zone 'America/Sao_Paulo',
+      '[)')
+  end
+$$;
+
+-- Número da quadra -> espaço, criando "Espaço N" se não existir. `on conflict do nothing`
+-- + reselect porque duas escritas simultâneas podem tentar criar o mesmo número.
+create or replace function space_id_for_court(p_org uuid, p_court int)
+returns uuid
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  select id into v_id from spaces where organization_id = p_org and number = p_court;
+  if v_id is not null then return v_id; end if;
+
+  insert into spaces (organization_id, number, name, sort_order)
+  values (p_org, p_court, 'Espaço ' || p_court, p_court)
+  on conflict (organization_id, number) do nothing
+  returning id into v_id;
+
+  if v_id is null then
+    select id into v_id from spaces where organization_id = p_org and number = p_court;
+  end if;
+  return v_id;
+end $$;
+
+-- Grava (ou move) a ocupação de uma fonte. Nunca levanta erro de sobreposição.
+create or replace function put_occupancy(
+  p_org uuid, p_space uuid, p_period tstzrange,
+  p_type text, p_source uuid, p_forced boolean default false
+)
+returns void
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  if p_period is null then return; end if;
+
+  if p_forced then
+    insert into space_occupancies (organization_id, space_id, period, source_type, source_id, forced, forced_reason)
+    values (p_org, p_space, p_period, p_type, p_source, true, 'admin')
+    on conflict (source_type, source_id, space_id)
+      do update set period = excluded.period, forced = true, forced_reason = 'admin';
+    return;
+  end if;
+
+  begin
+    insert into space_occupancies (organization_id, space_id, period, source_type, source_id)
+    values (p_org, p_space, p_period, p_type, p_source)
+    on conflict (source_type, source_id, space_id)
+      do update set period = excluded.period, forced = false, forced_reason = null;
+  exception when exclusion_violation then
+    insert into space_occupancies (organization_id, space_id, period, source_type, source_id, forced, forced_reason)
+    values (p_org, p_space, p_period, p_type, p_source, true, 'conflict')
+    on conflict (source_type, source_id, space_id)
+      do update set period = excluded.period, forced = true, forced_reason = 'conflict';
+  end;
+end $$;
+
+-- Só as funções security definer escrevem; ninguém chama direto do navegador.
+revoke all on function space_id_for_court(uuid, int) from public;
+revoke all on function put_occupancy(uuid, uuid, tstzrange, text, uuid, boolean) from public;
+
+-- Backfill: um espaço por número de quadra já em uso na academia.
+insert into spaces (organization_id, number, name, sort_order)
+select organization_id, court, 'Espaço ' || court, court
+from (
+  select organization_id, court from classes
+  union select organization_id, court from class_sessions
+  union select organization_id, court from dayuse_slots
+  union select organization_id, court from dayuse_recurrences
+) used
+where organization_id is not null and court is not null and court > 0
+on conflict (organization_id, number) do nothing;
+
+-- Fotos dos espaços: bucket público (o preview/vitrine é buscado sem autenticação),
+-- mesmo molde de `dayuse-images`.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('space-images', 'space-images', true, 8388608, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists "space-images upload" on storage.objects;
+create policy "space-images upload"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'space-images'
+    and (select auth.uid()) in (select user_id from memberships where role = 'admin')
+  );
+
+drop policy if exists "space-images public read" on storage.objects;
+create policy "space-images public read"
+  on storage.objects for select
+  using (bucket_id = 'space-images');

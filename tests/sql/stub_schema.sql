@@ -1,0 +1,60 @@
+-- Stub mínimo do schema do Supabase: só o que as migrações novas e os testes tocam.
+-- Colunas acompanham as tabelas reais; ao usar uma coluna nova num teste, acrescente aqui.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    create role authenticated;
+  end if;
+end $$;
+
+create schema if not exists auth;
+create schema if not exists storage;
+
+create or replace function auth.uid() returns uuid language sql stable as
+  $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+
+create table storage.buckets (
+  id text primary key, name text, public boolean,
+  file_size_limit bigint, allowed_mime_types text[]
+);
+create table storage.objects (bucket_id text);
+alter table storage.objects enable row level security;
+
+create table organizations (id uuid primary key default gen_random_uuid());
+create table profiles (id uuid primary key default gen_random_uuid());
+create table memberships (
+  user_id uuid, organization_id uuid references organizations(id), role text
+);
+create table classes (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references organizations(id),
+  day_of_week int, start_time time, end_time time, court int,
+  is_active boolean default true
+);
+create table class_sessions (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references organizations(id),
+  class_id uuid references classes(id),
+  session_date date, status text, start_time time, end_time time, court int,
+  unique (class_id, session_date)
+);
+create table dayuse_slots (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references organizations(id),
+  court int, date date, start_time time, end_time time,
+  is_active boolean default true
+);
+create table dayuse_recurrences (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references organizations(id),
+  court int
+);
+create table tournaments (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid references organizations(id),
+  date date
+);
+
+create function auth_admin_org_ids() returns setof uuid language sql stable security definer as
+  $$ select organization_id from memberships where user_id = auth.uid() and role = 'admin' $$;
+create function auth_org_ids() returns setof uuid language sql stable security definer as
+  $$ select organization_id from memberships where user_id = auth.uid() $$;
