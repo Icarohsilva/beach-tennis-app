@@ -98,20 +98,33 @@ function increment<K>(map: Map<K, number>, key: K): void {
   map.set(key, (map.get(key) ?? 0) + 1)
 }
 
+/**
+ * Dias DISTINTOS (ordenados) com presença, check-in do app ou de parceiro nas
+ * linhas recebidas. Trata todas as linhas como de uma pessoa só: quem chama
+ * filtra por aluno antes. Treino é o DIA: duas aulas no mesmo dia, ou um
+ * check-in mais uma presença, contam uma vez só.
+ */
+function trainingDaysOf(rows: RetroRows): string[] {
+  return Array.from(
+    new Set([
+      ...rows.attendance.map((r) => r.date),
+      ...rows.selfCheckins.map((r) => r.date),
+      ...rows.partnerCheckins.map((r) => r.date),
+    ]),
+  ).sort()
+}
+
+/** Ordem cronológica de um mês `YYYY-MM`: o mais antigo vence o empate. */
+function monthRank(month: string): number {
+  return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))
+}
+
 export function computeStudentStats(rows: RetroRows, studentId: string): StudentStats {
   const attendance = rows.attendance.filter((r) => r.studentId === studentId)
   const selfCheckins = rows.selfCheckins.filter((r) => r.studentId === studentId)
   const partnerCheckins = rows.partnerCheckins.filter((r) => r.studentId === studentId)
 
-  // Treino é o DIA: duas aulas no mesmo dia, ou um check-in mais uma presença,
-  // contam uma vez só.
-  const trainingDays = Array.from(
-    new Set([
-      ...attendance.map((r) => r.date),
-      ...selfCheckins.map((r) => r.date),
-      ...partnerCheckins.map((r) => r.date),
-    ]),
-  ).sort()
+  const trainingDays = trainingDaysOf({ attendance, selfCheckins, partnerCheckins })
 
   const weekdayCounts = new Map<number, number>()
   const monthCounts = new Map<string, number>()
@@ -129,8 +142,7 @@ export function computeStudentStats(rows: RetroRows, studentId: string): Student
 
   const weekday = topKey(weekdayCounts, mondayFirstOrder)
   const hour = topKey(hourCounts, (h) => h)
-  // Mês mais antigo primeiro: `YYYY-MM` vira um número crescente no tempo.
-  const month = topKey(monthCounts, (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)))
+  const month = topKey(monthCounts, monthRank)
 
   return {
     presencas: attendance.length,
@@ -141,5 +153,111 @@ export function computeStudentStats(rows: RetroRows, studentId: string): Student
     favoriteHour: hour ? { hour: hour.key, count: hour.count } : null,
     strongestMonth: month ? { month: month.key, treinos: month.count } : null,
     longestStreakWeeks: longestWeekStreak(trainingDays),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Estatísticas da ARENA (visão do dono)
+// ---------------------------------------------------------------------------
+
+export interface OrgStats {
+  /** Linhas de presença (chamada do professor) de todos os alunos. */
+  presencas: number
+  /** Check-ins do app + de parceiro de todos os alunos, um por linha (eventos). */
+  checkins: number
+  /** Soma dos treinos de cada aluno: aluno-dia, então dois alunos no mesmo dia contam dois. */
+  treinos: number
+  /** Alunos DISTINTOS com alguma presença, check-in do app ou de parceiro. */
+  activeStudents: number
+  /** Aulas (sessões) DISTINTAS com pelo menos uma presença. Check-in não tem aula. */
+  sessionsHeld: number
+  /** Mês (`YYYY-MM`) com mais aluno-dias de treino. */
+  strongestMonth: { month: string; treinos: number } | null
+  /** weekday: 0 = domingo ... 6 = sábado; treinos: aluno-dias naquele dia da semana. */
+  busiestWeekday: { weekday: number; treinos: number } | null
+  /** Hora de início com mais presenças (só presenças com horário). */
+  busiestHour: { hour: number; presencas: number } | null
+  /** Turma com mais presenças (presença sem turma não conta). */
+  topClass: { name: string; presencas: number } | null
+  /** Até 5 alunos com mais treinos: treinos desc, empate por studentId. */
+  topStudents: { studentId: string; treinos: number }[]
+}
+
+const TOP_STUDENTS_LIMIT = 5
+
+/** Separa as linhas por aluno numa passada só, para não varrer tudo uma vez por aluno. */
+function groupByStudent(rows: RetroRows): Map<string, RetroRows> {
+  const groups = new Map<string, RetroRows>()
+  const groupOf = (studentId: string): RetroRows => {
+    let group = groups.get(studentId)
+    if (!group) {
+      group = { attendance: [], selfCheckins: [], partnerCheckins: [] }
+      groups.set(studentId, group)
+    }
+    return group
+  }
+  for (const r of rows.attendance) groupOf(r.studentId).attendance.push(r)
+  for (const r of rows.selfCheckins) groupOf(r.studentId).selfCheckins.push(r)
+  for (const r of rows.partnerCheckins) groupOf(r.studentId).partnerCheckins.push(r)
+  return groups
+}
+
+/** Comparação por código, de propósito fora do locale: o desempate tem de ser igual em qualquer máquina. */
+function compareIds(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+export function computeOrgStats(rows: RetroRows): OrgStats {
+  const groups = groupByStudent(rows)
+
+  // Os histogramas por dia da semana e por mês contam ALUNO-DIA, então saem dos
+  // dias de treino de cada aluno, e não das linhas cruas.
+  const weekdayCounts = new Map<number, number>()
+  const monthCounts = new Map<string, number>()
+  const students: { studentId: string; treinos: number }[] = []
+  let treinos = 0
+  groups.forEach((group, studentId) => {
+    const own = computeStudentStats(group, studentId).treinos
+    treinos += own
+    students.push({ studentId, treinos: own })
+    for (const day of trainingDaysOf(group)) {
+      increment(weekdayCounts, weekdayOf(day))
+      increment(monthCounts, day.slice(0, 7))
+    }
+  })
+
+  const hourCounts = new Map<number, number>()
+  const classCounts = new Map<string, number>()
+  for (const r of rows.attendance) {
+    if (r.startTime !== null) increment(hourCounts, parseInt(r.startTime.slice(0, 2), 10))
+    if (r.className !== null) increment(classCounts, r.className)
+  }
+
+  // topKey desempata por um número: a posição na ordem alfabética pt-BR faz
+  // esse papel para o nome da turma ("Águas" antes de "Beach").
+  const classOrder = Array.from(classCounts.keys()).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const classRank = new Map(classOrder.map((name, i) => [name, i]))
+
+  const weekday = topKey(weekdayCounts, mondayFirstOrder)
+  const month = topKey(monthCounts, monthRank)
+  const hour = topKey(hourCounts, (h) => h)
+  const turma = topKey(classCounts, (name) => classRank.get(name) ?? 0)
+
+  const topStudents = students
+    .filter((s) => s.treinos >= 1)
+    .sort((a, b) => b.treinos - a.treinos || compareIds(a.studentId, b.studentId))
+    .slice(0, TOP_STUDENTS_LIMIT)
+
+  return {
+    presencas: rows.attendance.length,
+    checkins: rows.selfCheckins.length + rows.partnerCheckins.length,
+    treinos,
+    activeStudents: groups.size,
+    sessionsHeld: new Set(rows.attendance.map((r) => r.sessionId)).size,
+    strongestMonth: month ? { month: month.key, treinos: month.count } : null,
+    busiestWeekday: weekday ? { weekday: weekday.key, treinos: weekday.count } : null,
+    busiestHour: hour ? { hour: hour.key, presencas: hour.count } : null,
+    topClass: turma ? { name: turma.key, presencas: turma.count } : null,
+    topStudents,
   }
 }
