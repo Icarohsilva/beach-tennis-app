@@ -1,0 +1,193 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ImageResponse } from 'next/og'
+import type { RetroCard } from '@/lib/retrospectiva/cards'
+import type { ArenaBrand } from './loaders'
+import { renderCardImage } from './cardImage'
+import { loadSoraFonts } from './fonts'
+import { readPngSize } from './testing/pngSize'
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
+
+// Logo no formato que o Storage devolve; o fetch é sempre falso nestes testes.
+const LOGO_URL = 'https://abc.supabase.co/storage/v1/object/public/org-logos/x/logo.png?v=1'
+
+const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null, brandColor: '#a8834f' }
+
+const SHORT_CARD: RetroCard = {
+  kind: 'treinos',
+  eyebrow: 'Seus treinos',
+  headline: 'Dias em que você treinou',
+  stats: [{ value: '47', label: 'treinos' }],
+}
+
+const FOUR_STATS_CARD: RetroCard = {
+  kind: 'arena_ritmo',
+  eyebrow: 'O ritmo',
+  headline: 'O que mais enche a arena',
+  stats: [
+    { value: 'setembro', label: 'mês mais cheio' },
+    { value: 'quarta-feira', label: 'dia mais cheio' },
+    { value: '19h', label: 'horário mais cheio' },
+    { value: 'Iniciante da noite com Ação e Coração', label: 'turma mais frequentada' },
+  ],
+}
+
+const OPENING_CARD: RetroCard = {
+  kind: 'abertura',
+  eyebrow: 'Olá, José',
+  headline: 'Seu 2026 na Arena Sol',
+  stats: [],
+  note: '22 jul a 8 dez',
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+async function pngOf(card: RetroCard, arena: ArenaBrand, options?: Parameters<typeof renderCardImage>[2]) {
+  const response = await renderCardImage(card, arena, options)
+  return response.arrayBuffer()
+}
+
+function expectStoryPng(buf: ArrayBuffer) {
+  expect(Array.from(new Uint8Array(buf).slice(0, 4))).toEqual(PNG_SIGNATURE)
+  expect(readPngSize(buf)).toEqual({ width: 1080, height: 1920 })
+}
+
+/** Um PNG de verdade (logo de 300x100) feito com o próprio ImageResponse. */
+async function makeLogoPng(): Promise<Uint8Array<ArrayBuffer>> {
+  const fonts = await loadSoraFonts()
+  const res = new ImageResponse(
+    <div style={{ display: 'flex', width: 300, height: 100, background: '#2563eb', color: '#fff', fontSize: 40 }}>
+      LOGO
+    </div>,
+    { width: 300, height: 100, fonts },
+  )
+  return new Uint8Array(await res.arrayBuffer())
+}
+
+describe('renderCardImage', () => {
+  it('gera PNG 1080x1920 para um cartão com acentos', async () => {
+    const card: RetroCard = {
+      ...SHORT_CARD,
+      eyebrow: 'Presenças e check-ins',
+      headline: 'Você marcou presença: açaí, coração e ação',
+      stats: [{ value: '1.234', label: 'presenças confirmadas' }],
+      note: 'Check-in: você avisou que chegou. Presença: confirmada na chamada.',
+    }
+
+    expectStoryPng(await pngOf(card, ARENA))
+  })
+
+  it('cartão sem estatísticas e com nota (abertura)', async () => {
+    expectStoryPng(await pngOf(OPENING_CARD, ARENA))
+  })
+
+  it('cartão com quatro estatísticas, uma delas com valor comprido', async () => {
+    expectStoryPng(await pngOf(FOUR_STATS_CARD, ARENA))
+  })
+
+  it('sem logo (logoUrl nulo) cai no nome da arena em texto', async () => {
+    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null }))
+  })
+
+  it('nome de arena de 60 caracteres não quebra o layout', async () => {
+    const name = 'Arena Beach Tennis e Esportes de Areia Costa Dourada Norte 2'
+    expect(name).toHaveLength(60)
+
+    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, name }))
+    // O cartão de resumo repete o nome na manchete: o caso mais comprido.
+    expectStoryPng(
+      await pngOf(
+        { ...OPENING_CARD, kind: 'resumo', headline: `Meu 2026 na ${name}` },
+        { ...ARENA, name },
+      ),
+    )
+  })
+
+  it('logo que falha (rede) → PNG válido, igual ao do cartão sem logo', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const comFalha = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+    const semLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expectStoryPng(comFalha)
+    expect(comFalha.byteLength).toBe(semLogo.byteLength)
+  })
+
+  it('logo que carrega entra na imagem (PNG diferente do cartão sem logo)', async () => {
+    const logo = await makeLogoPng()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(logo, { status: 200, headers: { 'content-type': 'image/png' } })),
+    )
+
+    const comLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+    const semLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null })
+
+    expectStoryPng(comLogo)
+    expect(comLogo.byteLength).not.toBe(semLogo.byteLength)
+  })
+
+  it('logo SVG com largura e altura entra na imagem', async () => {
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="300" height="100" fill="#fff"/></svg>',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } })),
+    )
+
+    const comLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+    const semLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null })
+
+    expectStoryPng(comLogo)
+    expect(comLogo.byteLength).not.toBe(semLogo.byteLength)
+  })
+
+  it('SVG sem viewBox nem largura/altura faz o corpo falhar: é por isso que a rota tenta sem a logo', async () => {
+    // O ImageResponse é preguiçoso: renderCardImage devolve a resposta, e o erro do
+    // Satori ("missing viewBox") só aparece ao ler o corpo. Este teste fixa o
+    // comportamento que justifica o plano B de app/api/retrospectiva/card/[kind]/route.tsx;
+    // se uma atualização do Next consertar isso, ele cai e o plano B pode ser reavaliado.
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="300" height="100" fill="#fff"/></svg>',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } })),
+    )
+
+    const response = await renderCardImage(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+
+    await expect(response.arrayBuffer()).rejects.toThrow()
+  })
+
+  it('cor de marca fora da allowlist cai no default e ainda renderiza', async () => {
+    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, brandColor: '#123456' }))
+    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, brandColor: null }))
+  })
+
+  it('usa a Sora de verdade: sem a fonte o PNG sai diferente (não é fallback silencioso)', async () => {
+    // Se a Sora não carregasse, o Satori cairia calado numa fonte padrão e todos os
+    // testes de "PNG válido" continuariam passando. Por isso a prova é comparativa:
+    // o mesmo cartão com as fontes memoizadas (duas vezes, para provar que a
+    // memoização não quebra a segunda chamada) e com `fonts: []`, que faz o
+    // next/og usar a fonte embutida. A Sora tem outras métricas, então o
+    // PNG tem de ter outro tamanho.
+    const primeira = await pngOf(SHORT_CARD, ARENA)
+    const segunda = await pngOf(SHORT_CARD, ARENA)
+    const semSora = await pngOf(SHORT_CARD, ARENA, { fonts: [] })
+
+    expectStoryPng(primeira)
+    expectStoryPng(segunda)
+    expectStoryPng(semSora)
+    expect(segunda.byteLength).toBe(primeira.byteLength)
+    expect(semSora.byteLength).not.toBe(primeira.byteLength)
+  })
+})

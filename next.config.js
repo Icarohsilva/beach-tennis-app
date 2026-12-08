@@ -23,6 +23,14 @@ const nextConfig = {
         './node_modules/@tesseract.js-data/por/4.0.0_best_int/**',
         './node_modules/tesseract.js-core/*.wasm',
       ],
+      // Retrospectiva: o PNG do cartão usa a fonte Sora lida do disco
+      // (features/retrospectiva/fonts.ts). O nome do arquivo é montado com um
+      // template literal, então o rastreador da Vercel não o enxerga: sem isto a
+      // rota funciona no `next dev` e quebra no deploy. Os COLCHETES têm de ir
+      // escapados: sem a barra o glob lê `[kind]` como classe de caracteres (um
+      // único `k`, `i`, `n` ou `d`), a chave nunca casa com a rota e a fonte não
+      // entra na função.
+      '/api/retrospectiva/card/\\[kind\\]': ['./lib/retrospectiva/fonts/**'],
     },
   },
   // Identidade da build, inlinada em tempo de build no bundle do cliente E no do
