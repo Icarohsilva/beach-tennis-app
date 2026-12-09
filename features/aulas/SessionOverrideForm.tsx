@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/Input'
 import { updateSessionOverride, setSessionCancelled } from './adminActions'
 import { hasOverride } from '@/lib/aulas/sessionOverride'
 import { SpaceSelect } from '@/features/espacos/SpaceSelect'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import type { Space } from '@/types'
 
@@ -75,16 +76,33 @@ export function SessionOverrideForm({
   const cancelled = status === 'cancelled'
   const completed = status === 'completed'
   const alterada = hasOverride(current)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
+
+  type Patch = Parameters<typeof updateSessionOverride>[1]
+  /**
+   * Remarcar (ou voltar ao padrão da turma) pode cair em cima de outra ocupação: o servidor
+   * devolve a lista, o dono confirma o encaixe e a chamada repete com `allowConflicts`.
+   * `null` = o dono desistiu, nada foi gravado.
+   */
+  async function submit(patch: Patch) {
+    let result = await updateSessionOverride(sessionId, patch)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) return null
+      result = await updateSessionOverride(sessionId, patch, { allowConflicts: true })
+    }
+    return result
+  }
 
   function save() {
     setFeedback(null)
     startTransition(async () => {
-      const result = await updateSessionOverride(sessionId, {
+      const result = await submit({
         start_time: toDbTime(startTime),
         end_time: toDbTime(endTime),
         court: court.trim() === '' ? null : Number(court),
         max_students: maxStudents.trim() === '' ? null : Number(maxStudents),
       })
+      if (!result) return
       if (result.error) {
         setFeedback({ kind: 'erro', text: result.error })
         return
@@ -99,22 +117,24 @@ export function SessionOverrideForm({
   }
 
   function reset() {
-    setStartTime('')
-    setEndTime('')
-    setCourt('')
-    setMaxStudents('')
     setFeedback(null)
     startTransition(async () => {
-      const result = await updateSessionOverride(sessionId, {
+      const result = await submit({
         start_time: null,
         end_time: null,
         court: null,
         max_students: null,
       })
+      // Desistiu do encaixe: os campos continuam mostrando o que está gravado.
+      if (!result) return
       if (result.error) {
         setFeedback({ kind: 'erro', text: result.error })
         return
       }
+      setStartTime('')
+      setEndTime('')
+      setCourt('')
+      setMaxStudents('')
       setFeedback({ kind: 'ok', text: 'Esta data voltou a seguir a turma.' })
       router.refresh()
     })
@@ -290,6 +310,7 @@ export function SessionOverrideForm({
           )}
         </div>
       )}
+      {conflictDialog}
     </div>
   )
 }
