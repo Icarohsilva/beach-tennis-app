@@ -772,7 +772,11 @@ aviso de cookies e o texto do logotipo nos vídeos de `video/`.
 separados (cores diferentes), e a substituição por "ArenaHub" não o enxerga: a primeira troca
 deixou "ArenaHub" no cabeçalho e no rodapé da landing e nos cabeçalhos de ajuda e legal. Esses
 pontos agora leem `BRAND.wordmark.light`/`.gold`, e `landingCopy.test.ts` barra o nome digitado à
-mão na landing. Ao procurar o nome antigo, procure também `Hub` solto (`grep -rn ">Hub<\|Hub</"`). Foi feita por substituição que distingue maiúscula
+mão na landing. Ao procurar o nome antigo, procure também `Hub` solto (`grep -rn ">Hub<\|Hub</"`) e as **iniciais**
+"AH" desenhadas à mão no avatar do chat da landing e no ícone do tutorial de instalação (viraram
+"AO"). O vídeo `docs/marketing/reels/exemplo-abre-a-cortina.mp4` é render antigo de `video/` e
+ainda mostra ArenaHub: precisa ser renderizado de novo (Remotion), e a locução em `video/public/audio`
+só se troca regravando. Foi feita por substituição que distingue maiúscula
 (`ArenaHub` → `ArenaOrbi`), de propósito: domínio, e-mail e identificador estão em minúscula e
 ficam de fora sozinhos.
 
@@ -798,8 +802,14 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
 - **Capturas de tela do FAQ** (`public/faq/images`, cópia idêntica em `docs/faq/images`, servidas
   pela Central de Ajuda): são do **visual antigo** (tema preto e laranja, ícone laranja, "ArenaHub"),
   de antes da identidade azul-marinho. Trocar só o nome nelas não resolveria, as telas inteiras
-  estão desatualizadas. Refazer exige rodar o app logado numa academia de demonstração com dados
-  (não existe script para isso), e por isso ficou de fora.
+  estão desatualizadas. Existe o `docs/faq/capture.mjs` (Playwright, percorre os fluxos reais e
+  grava em `docs/faq/images/`; depois copie para `public/faq/images/`), mas ele **cria uma academia
+  de demonstração nova a cada execução** no banco para o qual o app aponta (`.env.local`), então não
+  foi rodado: apontá-lo para produção deixaria dados de teste lá. Rode contra um projeto Supabase de
+  teste. A exceção é `instalar-ios.gif` (tutorial de instalação), que sai da página pública
+  `/instalar` e **foi regerado** com `scripts/gerar-video-instalacao.mjs` (precisa do app rodando;
+  grava nas duas pastas). Nesta máquina o script não acha o Chromium do projeto: rode uma cópia
+  com `chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })`.
 - **Material de convite impresso** (`docs/marketing/convite-arenas`): peça pronta para a gráfica
   com nome, site, `@` do Instagram e QR do endereço antigo. Regere junto com a troca de links
   (`src/config.js` + `npm run build`): mudar só o nome deixaria a peça com ArenaOrbi e QR para
@@ -822,6 +832,31 @@ OG antiga, laranja, com "ArenaHub"; rodá-lo desfaria a imagem nova).
 
 **Para regenerar o símbolo da Retrospectiva** (`brandMark.ts`), o comando está no cabeçalho do
 próprio arquivo.
+
+### Abertura animada do app (`BrandSplash`)
+
+No app **instalado**, depois da tela de abertura do sistema (ícone sobre o azul, que não dá para
+animar), roda uma animação de ~2,8 s: a cúpula se desdobra em espelho formando o orbi, o orbi gira
+duas voltas e "Arena" + "Orbi" surgem embaixo. Componente em
+[components/pwa/BrandSplash.tsx](components/pwa/BrandSplash.tsx) com a linha do tempo em
+`brandSplash.module.css` (só `transform`/`opacity`); a imagem é `public/brand/arenaorbi-dome.png`.
+
+- **Quando aparece** é decidido por [lib/pwa/splash.ts](lib/pwa/splash.ts), num script inline no
+  `<body>` do layout raiz que roda ANTES do primeiro desenho (senão o app piscaria e só depois a
+  animação o cobriria). Só em `display-mode: standalone` (ou `navigator.standalone` no iPhone) e
+  **uma vez por sessão** (`sessionStorage`): voltar do segundo plano não repete, abrir de novo depois
+  de fechado sim. No navegador comum nunca (seria um atraso na frente da landing e do login), e o
+  `display: none` faz o navegador nem baixar a imagem (é `background-image`). O script põe
+  `data-splash` no `<html>`, por isso o `suppressHydrationWarning` ali.
+- **Pré-visualizar**: `?splash=1` em qualquer página força a animação, mesmo no navegador.
+- **Nunca prende o app**: sai sozinha no fim (`animationend`), um toque a encerra, e o CSS a
+  esconde ao fim mesmo que o JavaScript não rode (`splashOut`, com `visibility: hidden`). Quem
+  pede **menos movimento** (`prefers-reduced-motion`) vê o orbi pronto e o nome em fade, 1,4 s.
+- **Se mexer na linha do tempo**, `splashOut` (2800 ms, some a 85,7%) e `splashOutShort` (1400 ms)
+  têm de acompanhar o total, senão a animação some antes de acabar ou fica parada na tela.
+- No jsdom o React escuta `webkitAnimationEnd` (não existe `AnimationEvent`); os testes disparam os
+  dois nomes. O Chromium não emula `display-mode`: para testar o "instalado" no navegador, troque
+  `matchMedia` num `addInitScript`.
 
 ### Carregamento na navegação
 

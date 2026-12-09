@@ -1,0 +1,164 @@
+/* Abertura animada do app instalado (ver BrandSplash.tsx e lib/pwa/splash.ts).
+   Linha do tempo (ms), total 2800:
+     0-450     a cúpula aparece
+     300-1000  a cópia espelhada se desdobra para baixo e fecha o orbi
+     700-1800  o orbi gira duas voltas
+     1550-2150 "Arena" e "Orbi" surgem embaixo
+     2400-2800 a abertura inteira se dissolve
+   Só anima transform e opacity (barato em celular fraco). */
+
+.splash {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  align-items: center;
+  justify-content: center;
+  /* O mesmo azul do manifest (background_color) e do ícone: a passagem da tela de abertura
+     do sistema para esta não tem corte de cor. */
+  background: radial-gradient(ellipse at 50% 42%, #16345e 0%, #0b1b33 70%);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:global(html[data-splash]) .splash {
+  display: flex;
+  animation: splashOut 2800ms linear forwards;
+}
+
+.stage {
+  /* Largura da cúpula: a altura de cada metade é 0,417 dela (868x362). */
+  --w: min(58vw, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--w) * 0.16);
+}
+
+.orbWrap {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 0.834);
+  perspective: 900px;
+  animation: domeIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.glow {
+  position: absolute;
+  inset: -35%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(217, 185, 140, 0.34) 0%, rgba(217, 185, 140, 0) 62%);
+  opacity: 0;
+  animation: glow 1200ms ease-out 500ms both;
+}
+
+.orb {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: spin 1100ms cubic-bezier(0.45, 0.05, 0.2, 1) 700ms both;
+}
+
+.half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: url('/brand/arenaorbi-dome.png') center / 100% 100% no-repeat;
+}
+
+.top {
+  top: 0;
+  height: 50%;
+}
+
+.hinge {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 50%;
+  transform-origin: 50% 0;
+  animation: unfold 700ms cubic-bezier(0.3, 0.7, 0.2, 1) 300ms both;
+}
+
+.mirror {
+  top: 0;
+  transform: scaleY(-1);
+}
+
+.name {
+  display: flex;
+  font-family: var(--font-sora), system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(34px, 10vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.light {
+  color: #f3ede2;
+  animation: nameIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) 1550ms both;
+}
+
+.gold {
+  color: #d9b98c;
+  animation: nameIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) 1700ms both;
+}
+
+@keyframes domeIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes unfold {
+  from { transform: rotateX(180deg); }
+  to { transform: rotateX(0deg); }
+}
+
+@keyframes spin {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(720deg); }
+}
+
+@keyframes glow {
+  0% { opacity: 0; transform: scale(0.7); }
+  60% { opacity: 1; }
+  100% { opacity: 0.55; transform: scale(1); }
+}
+
+@keyframes nameIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Fica visível até 2400 ms (85,7%) e some. `forwards` mantém escondida; `visibility`
+   também tira o toque, então o app por baixo responde mesmo se o React não remover o nó. */
+@keyframes splashOut {
+  0%, 85.7% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+@keyframes splashOutShort {
+  0%, 64% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Quem pediu menos movimento não vê giro nem desdobrar: o orbi já pronto e o nome
+   aparecem em fade, e tudo sai em 1,4 s. */
+@media (prefers-reduced-motion: reduce) {
+  :global(html[data-splash]) .splash {
+    animation: splashOutShort 1400ms linear forwards;
+  }
+  .orbWrap { animation: fadeIn 400ms ease-out both; }
+  .orb { animation: none; }
+  .hinge { animation: none; transform: rotateX(0deg); }
+  .glow { animation: none; opacity: 0.5; }
+  .light, .gold { animation: fadeIn 400ms ease-out 250ms both; }
+}

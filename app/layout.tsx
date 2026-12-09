@@ -5,6 +5,8 @@ import './globals.css'
 import { CookieBanner } from '@/components/ui/CookieBanner'
 import { Suspense } from 'react'
 import { VersionGate } from '@/components/pwa/VersionGate'
+import { BrandSplash } from '@/components/pwa/BrandSplash'
+import { SPLASH_SCRIPT } from '@/lib/pwa/splash'
 import { NavigationProgress } from '@/components/ui/NavigationProgress'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
@@ -54,8 +56,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <body className={`${inter.className} ${inter.variable} ${sora.variable}`}>
+        {/* Decide, antes do primeiro desenho, se a abertura animada aparece (app instalado,
+            uma vez por sessão). Põe `data-splash` no <html>, daí o suppressHydrationWarning. */}
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
         {/* beforeinstallprompt dispara antes de o React hidratar e, sem
             preventDefault, o navegador consome o evento. Este script roda na
             análise do HTML e guarda o evento para o InstallGate usar depois. */}
@@ -69,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <NavigationProgress />
         </Suspense>
+        <BrandSplash />
         {children}
         <CookieBanner />
         {/* No layout raiz porque é o único ponto que cobre os quatro grupos de rota
