@@ -12,15 +12,31 @@
 import { getAuthUser } from '@/lib/supabase/server'
 import { renderCardImage } from '@/features/retrospectiva/cardImage'
 import { loadMyRetro, loadOrgRetro, type ArenaBrand } from '@/features/retrospectiva/loaders'
+import { logoBreaksSatori, rememberLogoBreaksSatori } from '@/features/retrospectiva/logo'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 
 // A fonte da Sora é lida do disco (fs): precisa de Node, não do Edge. E a resposta
 // depende da sessão, então nunca é estática.
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+// Mesmo teto da `/home` no caminho do OCR: a partida a frio do renderizador (Satori + o
+// wasm do resvg) somada à leitura da arena inteira, no cartão do dono, passa do padrão.
+export const maxDuration = 20
 
-/** Cache só do navegador de quem pediu, por um minuto: a imagem é pessoal. */
-const CACHE_CONTROL = 'private, max-age=60'
+/**
+ * Cabeçalhos da imagem, num lugar só para o cache não divergir entre os caminhos.
+ * `private, max-age=60`: cache só do navegador de quem pediu, por um minuto, porque a
+ * imagem é pessoal. E `Vary: Cookie`, porque a URL é a mesma para toda conta e toda
+ * academia: a sessão e a academia ativa (ver `resolveActiveOrgForUser` em
+ * `lib/supabase/server.ts`) moram em cookie. Sem o Vary, num celular compartilhado a conta
+ * B recebia do cache o cartão da conta A, e quem troca de academia, o da anterior, por
+ * até 60 s.
+ */
+const PNG_HEADERS = {
+  'Content-Type': 'image/png',
+  'Cache-Control': 'private, max-age=60',
+  Vary: 'Cookie',
+} as const
 
 /**
  * Desenha o cartão e devolve os bytes do PNG.
@@ -31,14 +47,26 @@ const CACHE_CONTROL = 'private, max-age=60'
  * `viewBox` nem largura e altura numéricas (`width="40px"` já não vale) e em PNG
  * corrompido, e `logo.ts` só confere o tipo e a assinatura. Falhou com logo → uma segunda
  * tentativa sem ela (nome da arena em texto); o cartão não pode sumir por causa da logo.
+ *
+ * Quando a segunda tentativa dá certo, ficou PROVADO que a logo era a causa, e ela é
+ * lembrada por instância (`logo.ts`): os pedidos seguintes vão direto ao cartão sem logo,
+ * em vez de desenhar duas vezes a cada cartão. Se as duas tentativas falham, a causa não
+ * era a logo e nada é lembrado.
  */
 async function renderPng(card: RetroCard, arena: ArenaBrand): Promise<ArrayBuffer> {
+  const { logoUrl } = arena
+  const semLogo = { ...arena, logoUrl: null }
+  if (logoUrl && logoBreaksSatori(logoUrl)) {
+    return (await renderCardImage(card, semLogo)).arrayBuffer()
+  }
   try {
     return await (await renderCardImage(card, arena)).arrayBuffer()
   } catch (err) {
-    if (!arena.logoUrl) throw err
+    if (!logoUrl) throw err
     console.error('[retrospectiva] renderização falhou com a logo; tentando sem ela', err)
-    return (await renderCardImage(card, { ...arena, logoUrl: null })).arrayBuffer()
+    const png = await (await renderCardImage(card, semLogo)).arrayBuffer()
+    rememberLogoBreaksSatori(logoUrl)
+    return png
   }
 }
 
@@ -50,11 +78,12 @@ function plain(status: number, message: string): Response {
 }
 
 export async function GET(req: Request, ctx: { params: { kind: string } }): Promise<Response> {
-  // 1) Sem usuário não se lê nada: 401 antes de qualquer carregador.
-  const user = await getAuthUser()
-  if (!user) return plain(401, 'Faça login para ver a sua retrospectiva.')
-
   try {
+    // 1) Sem usuário não se lê nada: 401 antes de qualquer carregador. Dentro do try para
+    // que um erro da leitura da sessão vire o nosso 500 (com `no-store`), não o do Next.
+    const user = await getAuthUser()
+    if (!user) return plain(401, 'Faça login para ver a sua retrospectiva.')
+
     // 2) Só o valor exato "arena" escolhe o escopo do dono.
     const ownerScope = new URL(req.url).searchParams.get('escopo') === 'arena'
 
@@ -79,10 +108,7 @@ export async function GET(req: Request, ctx: { params: { kind: string } }): Prom
     // 5) Reembala com os NOSSOS cabeçalhos: o do ImageResponse é "public, immutable, 1 ano",
     // o oposto do que serve para uma imagem pessoal.
     const png = await renderPng(card, deck.arena)
-    return new Response(png, {
-      status: 200,
-      headers: { 'Content-Type': 'image/png', 'Cache-Control': CACHE_CONTROL },
-    })
+    return new Response(png, { status: 200, headers: PNG_HEADERS })
   } catch (err) {
     // A causa vai para o log; o cliente recebe só uma frase genérica.
     console.error('[retrospectiva] falha ao gerar a imagem do cartão', err)

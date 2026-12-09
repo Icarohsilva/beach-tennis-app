@@ -14,7 +14,9 @@ export type RetroScope = 'aluno' | 'arena'
  * URL do PNG de um cartão. O escopo da arena é o único que leva query: sem ela a
  * rota entende "aluno", e é assim que o deck do aluno nunca pede imagem da arena.
  * O deck (que aquece o cache) e o botão de compartilhar saem desta mesma função:
- * URL diferente entre os dois jogaria fora o cache aquecido.
+ * URL diferente entre os dois jogaria fora o cache aquecido. A URL é a mesma para toda
+ * conta e toda academia; quem impede o cache de servir a imagem de outro é o
+ * `Vary: Cookie` que a rota responde (sessão e academia ativa moram em cookie).
  */
 export function cardImageUrl(kind: RetroCardKind, scope: RetroScope): string {
   const base = `/api/retrospectiva/card/${kind}`

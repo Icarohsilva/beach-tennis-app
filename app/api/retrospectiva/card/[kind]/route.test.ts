@@ -14,7 +14,8 @@ import { loadMyRetro, loadOrgRetro } from '@/features/retrospectiva/loaders'
 import type { ArenaBrand, MyRetro, OrgRetro } from '@/features/retrospectiva/loaders'
 import { renderCardImage } from '@/features/retrospectiva/cardImage'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
-import { dynamic, GET, runtime } from './route'
+import { LOGO_MEMO_TTL_MS, satoriRejectedLogos } from '@/features/retrospectiva/logo'
+import { dynamic, GET, maxDuration, runtime } from './route'
 
 const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null, brandColor: '#a8834f' }
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
@@ -59,6 +60,8 @@ function call(kind: string, query = '') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  // A memória "essa logo quebra o Satori" é de módulo: sem limpar, um caso contaminaria o outro.
+  satoriRejectedLogos.clear()
   vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-1' } as never)
   vi.mocked(loadMyRetro).mockResolvedValue(myRetro())
   vi.mocked(loadOrgRetro).mockResolvedValue(orgRetro())
@@ -71,6 +74,10 @@ describe('configuração da rota', () => {
   it('roda em Node (fonte lida do disco) e nunca é estática', () => {
     expect(runtime).toBe('nodejs')
     expect(dynamic).toBe('force-dynamic')
+  })
+
+  it('maxDuration de 20 s, o mesmo da /home no caminho do OCR: partida a frio do renderizador wasm + leitura da arena', () => {
+    expect(maxDuration).toBe(20)
   })
 })
 
@@ -183,6 +190,18 @@ describe('GET /api/retrospectiva/card/[kind]: sucesso', () => {
     expect(loadMyRetro).not.toHaveBeenCalled()
   })
 
+  it('a imagem varia pelo cookie: a sessão e a academia ativa moram nele (aluno e dono)', async () => {
+    // Sem `Vary: Cookie`, o cache do navegador servia o cartão de quem saiu (ou da outra
+    // arena) por até 60 s: a URL é a mesma para toda conta e toda academia.
+    const aluno = await call('treinos')
+    const dono = await call('arena_numeros', '?escopo=arena')
+
+    for (const res of [aluno, dono]) {
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Vary')).toMatch(/\bCookie\b/i)
+    }
+  })
+
   it('os cabeçalhos são os da rota, não os da imagem (que seria "public, immutable")', async () => {
     vi.mocked(renderCardImage).mockImplementation(
       async () =>
@@ -241,6 +260,26 @@ describe('GET /api/retrospectiva/card/[kind]: falhas', () => {
     expect(res.status).toBe(500)
     expect(await res.text()).not.toMatch(/satori/)
     expect(log).toHaveBeenCalledTimes(1)
+    log.mockRestore()
+  })
+
+  it('a leitura da sessão lança (auth fora do ar) → 500 genérico com no-store, sem ler nada', async () => {
+    // Fora do try, o Next respondia o 500 padrão dele, sem `no-store`.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(getAuthUser).mockRejectedValue(new Error('auth: connection refused 10.0.0.9:443'))
+
+    const res = await call('treinos')
+
+    expect(res.status).toBe(500)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+    expect(res.headers.get('Content-Type')).toMatch(/^text\/plain/)
+    const body = await res.text()
+    expect(body.length).toBeGreaterThan(0)
+    expect(body).not.toMatch(/10\.0\.0\.9|connection|auth:/)
+    expect(loadMyRetro).not.toHaveBeenCalled()
+    expect(loadOrgRetro).not.toHaveBeenCalled()
+    expect(renderCardImage).not.toHaveBeenCalled()
+    expect(String(log.mock.calls[0][0])).toContain('[retrospectiva]')
     log.mockRestore()
   })
 
@@ -313,6 +352,134 @@ describe('GET /api/retrospectiva/card/[kind]: falhas', () => {
       expect(res.status).toBe(200)
       expect(renderCardImage).toHaveBeenCalledTimes(1)
       expect(renderCardImage).toHaveBeenCalledWith(STUDENT_CARDS[1], LOGO_ARENA)
+    })
+
+    describe('lembra a logo que quebra (um render só nos pedidos seguintes)', () => {
+      /** O Satori recusa a logo: o render com ela lança, o sem ela sai. */
+      function satoriRecusaALogo() {
+        vi.mocked(renderCardImage).mockImplementation(async (_card, arena) =>
+          arena.logoUrl
+            ? (brokenImage() as never)
+            : (new Response(PNG_BYTES, { headers: { 'content-type': 'image/png' } }) as never),
+        )
+      }
+
+      it('o 1º pedido tenta duas vezes (a segunda prova que era a logo); o 2º já vai direto sem ela', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+        satoriRecusaALogo()
+
+        const primeiro = await call('treinos')
+        expect(primeiro.status).toBe(200)
+        expect(renderCardImage).toHaveBeenCalledTimes(2)
+
+        vi.mocked(renderCardImage).mockClear()
+        const segundo = await call('treinos')
+
+        expect(segundo.status).toBe(200)
+        expect(segundo.headers.get('Cache-Control')).toBe('private, max-age=60')
+        expect(new Uint8Array(await segundo.arrayBuffer())).toEqual(PNG_BYTES)
+        expect(renderCardImage).toHaveBeenCalledTimes(1)
+        expect(renderCardImage).toHaveBeenCalledWith(STUDENT_CARDS[1], { ...LOGO_ARENA, logoUrl: null })
+        // Só o 1º pedido registra a recusa; o 2º não repete o erro no log.
+        expect(log).toHaveBeenCalledTimes(1)
+        log.mockRestore()
+      })
+
+      it('vale também para outro cartão da mesma arena e para o escopo do dono', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+        vi.mocked(loadOrgRetro).mockResolvedValue(orgRetro({ arena: LOGO_ARENA }))
+        satoriRecusaALogo()
+        await call('treinos')
+        vi.mocked(renderCardImage).mockClear()
+
+        const resumo = await call('resumo')
+        const dono = await call('arena_numeros', '?escopo=arena')
+
+        expect(resumo.status).toBe(200)
+        expect(dono.status).toBe(200)
+        expect(renderCardImage).toHaveBeenCalledTimes(2)
+        expect(renderCardImage).toHaveBeenNthCalledWith(1, STUDENT_CARDS[2], { ...LOGO_ARENA, logoUrl: null })
+        expect(renderCardImage).toHaveBeenNthCalledWith(2, ORG_CARDS[1], { ...LOGO_ARENA, logoUrl: null })
+        log.mockRestore()
+      })
+
+      it('é por URL: outra arena, com logo boa, continua desenhando com a logo', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const BOA: ArenaBrand = { ...ARENA, name: 'Arena Boa', logoUrl: 'https://abc.supabase.co/storage/v1/object/public/org-logos/y/logo.png' }
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+        satoriRecusaALogo()
+        await call('treinos')
+
+        vi.mocked(renderCardImage).mockClear()
+        vi.mocked(renderCardImage).mockImplementation(
+          async () => new Response(PNG_BYTES, { headers: { 'content-type': 'image/png' } }) as never,
+        )
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: BOA }))
+        await call('treinos')
+
+        expect(renderCardImage).toHaveBeenCalledTimes(1)
+        expect(renderCardImage).toHaveBeenCalledWith(STUDENT_CARDS[1], BOA)
+        log.mockRestore()
+      })
+
+      it('trocar a logo (URL nova) volta a tentar com a logo, sem esperar o prazo', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+        satoriRecusaALogo()
+        await call('treinos')
+
+        const NOVA: ArenaBrand = { ...LOGO_ARENA, logoUrl: `${LOGO_ARENA.logoUrl}?v=2` }
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: NOVA }))
+        vi.mocked(renderCardImage).mockClear()
+        await call('treinos')
+
+        expect(renderCardImage).toHaveBeenNthCalledWith(1, STUDENT_CARDS[1], NOVA)
+        log.mockRestore()
+      })
+
+      it('só lembra quando a segunda tentativa deu certo: se as duas falham, a logo não é culpada', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+        vi.mocked(renderCardImage).mockImplementation(async () => brokenImage() as never)
+
+        const primeiro = await call('treinos')
+        expect(primeiro.status).toBe(500)
+
+        vi.mocked(renderCardImage).mockClear()
+        await call('treinos')
+
+        // Sem memória, o 2º pedido repete as duas tentativas, a primeira COM a logo.
+        expect(renderCardImage).toHaveBeenCalledTimes(2)
+        expect(renderCardImage).toHaveBeenNthCalledWith(1, STUDENT_CARDS[1], LOGO_ARENA)
+        log.mockRestore()
+      })
+
+      it('depois de 10 min tenta a logo de novo (a causa pode ter passado)', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        // Só o relógio de parede: o ReadableStream do corpo não pode depender de timer falso.
+        vi.useFakeTimers({ toFake: ['Date'] })
+        try {
+          vi.setSystemTime(new Date('2026-12-09T12:00:00Z'))
+          vi.mocked(loadMyRetro).mockResolvedValue(myRetro({ arena: LOGO_ARENA }))
+          satoriRecusaALogo()
+          await call('treinos')
+
+          vi.setSystemTime(Date.now() + LOGO_MEMO_TTL_MS - 1)
+          vi.mocked(renderCardImage).mockClear()
+          await call('treinos')
+          expect(renderCardImage).toHaveBeenCalledTimes(1) // ainda pula a logo
+
+          vi.setSystemTime(Date.now() + 1)
+          vi.mocked(renderCardImage).mockClear()
+          await call('treinos')
+          expect(renderCardImage).toHaveBeenNthCalledWith(1, STUDENT_CARDS[1], LOGO_ARENA)
+        } finally {
+          vi.useRealTimers()
+          log.mockRestore()
+        }
+      })
     })
   })
 })
