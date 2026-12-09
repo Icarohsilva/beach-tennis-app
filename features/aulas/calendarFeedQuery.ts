@@ -14,6 +14,8 @@ import { IN_CHUNK_SIZE, chunk, fetchAllPages } from '@/lib/supabase/paginate'
 import { resolveSession } from '@/lib/aulas/sessionOverride'
 import { sessionStartIso } from '@/lib/utils/sessionTime'
 import { brtToday } from '@/lib/utils/gridSchedule'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { getApprovedVacations } from './vacationQueries'
 import { isOnVacation } from '@/lib/aulas/vacation'
 import type { CalendarEvent } from '@/lib/aulas/icsFeed'
@@ -71,7 +73,7 @@ export async function getCalendarFeedEvents(
   const { orgId, studentId } = input
   const today = brtToday(new Date())
 
-  const [sessions, enrollments, vacations] = await Promise.all([
+  const [sessions, enrollments, vacations, spaceNames] = await Promise.all([
     fetchAllPages<SessionRow>(
       (a, b) =>
         client
@@ -103,6 +105,7 @@ export async function getCalendarFeedEvents(
     // linha `cancelled` para excluí-lo — sem esta leitura a aula seguiria no
     // calendário pessoal dele durante as férias.
     getApprovedVacations(client, studentId, orgId, today),
+    getSpaceNames(client, orgId),
   ])
 
   const fixedClassIds = new Set(enrollments.map((e) => e.class_id))
@@ -143,7 +146,7 @@ export async function getCalendarFeedEvents(
     events.push({
       uid: row.id,
       title: cls.name,
-      location: resolved.court !== null ? `Quadra ${resolved.court}` : null,
+      location: resolved.court !== null ? spaceLabel(spaceNames, resolved.court) : null,
       startsAtIso: sessionStartIso(row.session_date, resolved.startTime),
       endsAtIso: sessionStartIso(row.session_date, resolved.endTime),
     })

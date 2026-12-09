@@ -10,7 +10,7 @@ import { formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
 import { markRefundPaid } from '@/features/dayuse/refundActions'
 import type { AdminRefund } from '@/features/dayuse/refundQueries'
 
-export function RefundQueueRow({ refund }: { refund: AdminRefund }) {
+export function RefundQueueRow({ refund, courtLabel }: { refund: AdminRefund; courtLabel: string }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -45,8 +45,7 @@ export function RefundQueueRow({ refund }: { refund: AdminRefund }) {
         {refund.slot && (
           <p className="text-xs text-slate-500 first-letter:uppercase">
             {formatDate(refund.slot.date, "EEEE, dd/MM")} ·{' '}
-            {formatTime(refund.slot.start_time)}–{formatTime(refund.slot.end_time)} · Espaço{' '}
-            {refund.slot.court}
+            {formatTime(refund.slot.start_time)}–{formatTime(refund.slot.end_time)} · {courtLabel}
           </p>
         )}
         <p className="text-xs text-slate-500">

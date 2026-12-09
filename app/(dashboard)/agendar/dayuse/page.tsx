@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Sun } from 'lucide-react'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { createClient, createAdminClient, getAuthUser, getActiveOrgId } from '@/lib/supabase/server'
 import { DayUseBookingCard } from '@/features/dayuse/DayUseBookingCard'
 import { SectionHeader } from '@/components/ui/SectionHeader'
@@ -56,6 +58,7 @@ export default async function AgendarDayUsePage({
   // real dela, não o default.
   const refundWindowHours = await getRefundWindowHours(adminClient, orgId)
   const walletCents = await getWalletBalance(adminClient, orgId, user.id)
+  const spaceNames = await getSpaceNames(adminClient, orgId)
   const nowIso = new Date().toISOString()
 
   const { data: slots } = await supabase
@@ -154,6 +157,7 @@ export default async function AgendarDayUsePage({
                 <DayUseBookingCard
                   key={slot.id}
                   slot={slot}
+                  courtLabel={spaceLabel(spaceNames, slot.court)}
                   bookingsCount={countMap.get(slot.id) ?? 0}
                   myBookingId={myBookings.get(slot.id) ?? null}
                   myBookingStatus={myBookingStatus.get(slot.id) ?? null}

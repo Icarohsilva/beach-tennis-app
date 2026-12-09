@@ -25,6 +25,8 @@ import { DAY_USE_KIND_LABEL, formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
 import { DAY_USE_TIMING_STUDENT_LABEL } from '@/lib/dayuse/paymentMethod'
 import { PARTNER_SHORT_LABEL } from '@/lib/dayuse/partnerCheckin'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { formatDate, formatTime } from '@/lib/utils/dateHelpers'
 import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 import { cn } from '@/lib/utils/cn'
@@ -70,6 +72,7 @@ export default async function DayUsePublicPage({ params }: PageProps) {
 
   const { page, org, slots } = data
   const groups = groupPageSlots(slots, new Date())
+  const spaceNames = await getSpaceNames(createAdminClient(), org.id)
   const whatsapp = org.whatsapp?.replace(/\D/g, '') ?? ''
   const sports = Array.from(new Set(slots.map((s) => s.sport).filter((s): s is string => !!s)))
 
@@ -171,7 +174,7 @@ export default async function DayUsePublicPage({ params }: PageProps) {
                               {formatTime(slot.start_time)} às {formatTime(slot.end_time)}
                             </p>
                             <p className="text-xs text-slate-400">
-                              {DAY_USE_KIND_LABEL[slot.kind]} · Espaço {slot.court}
+                              {DAY_USE_KIND_LABEL[slot.kind]} · {spaceLabel(spaceNames, slot.court)}
                             </p>
                             <p className="text-sm text-slate-200">
                               <span className="font-semibold text-white">{formatDayUsePrice(slot.priceCents)}</span>

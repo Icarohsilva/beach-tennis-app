@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { createDayUseSlot } from './actions'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import {
   DAY_USE_KINDS,
@@ -17,7 +18,8 @@ import {
   timingHint,
 } from '@/lib/dayuse/paymentMethod'
 import type { DayUsePaymentTiming } from '@/lib/dayuse/paymentMethod'
-import type { DayUseKind } from '@/types'
+import type { DayUseKind, Space } from '@/types'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
 
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
@@ -25,7 +27,9 @@ export function CreateDayUseForm({
   orgSports,
   orgDefaultPriceCents,
   canCollectOnline,
+  spaces,
 }: {
+  spaces: Space[]
   orgSports: string[]
   /** system_settings.day_use_price da academia, para o admin saber no que cai o vazio. */
   orgDefaultPriceCents: number
@@ -35,6 +39,7 @@ export function CreateDayUseForm({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
   // Tipo no estado (e não só no FormData) porque a dica e o rótulo de vagas
   // mudam com ele: em "livre no período" o número é teto de PESSOAS no espaço,
   // não vaga num jogo — e o admin precisa ler isso antes de digitar.
@@ -50,7 +55,7 @@ export function CreateDayUseForm({
     setError(null)
     setSuccess(false)
     const fd = new FormData(e.currentTarget)
-    const result = await createDayUseSlot({
+    const payload = {
       court: Number(fd.get('court')),
       date: fd.get('date') as string,
       start_time: fd.get('start_time') as string,
@@ -61,13 +66,21 @@ export function CreateDayUseForm({
       price: (fd.get('price') as string) || null,
       payment_timing: fd.get('payment_timing') as DayUsePaymentTiming,
       notes: (fd.get('notes') as string) || undefined,
-    })
+    }
+    // O form pode ser reaproveitado/limpo durante o diálogo: guarda a referência agora.
+    const formEl = e.currentTarget
+    let result = await createDayUseSlot(payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await createDayUseSlot(payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     setSuccess(true)
     setKind('scheduled')
     setTiming('on_site')
-    ;(e.target as HTMLFormElement).reset()
+    ;formEl.reset()
   }
 
   return (
@@ -80,10 +93,7 @@ export function CreateDayUseForm({
         </div>
         <div>
           <label className="text-xs text-slate-400 block mb-1">Espaço</label>
-          <select name="court" className={SELECT_CLS}>
-            <option value="1">Espaço 1</option>
-            <option value="2">Espaço 2</option>
-          </select>
+          <SpaceSelect name="court" spaces={spaces} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -168,6 +178,7 @@ export function CreateDayUseForm({
       <Button type="submit" disabled={pending} size="sm">
         {pending ? 'Criando...' : 'Criar Slot'}
       </Button>
+      {conflictDialog}
     </form>
   )
 }

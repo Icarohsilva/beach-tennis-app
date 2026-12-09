@@ -14,6 +14,8 @@ import { DayUsePagePicker } from './DayUsePagePicker'
 
 interface Props {
   slot: DayUseSlot
+  /** Nome do espaço já resolvido (spaceLabel). */
+  courtLabel: string
   bookingsCount: number
   /** Preço da academia (slot → padrão), em centavos. */
   priceCents: number
@@ -23,7 +25,7 @@ interface Props {
   pageOptions?: Array<{ id: string; name: string }>
 }
 
-export function DayUseSlotCard({ slot, bookingsCount, priceCents, payOnSite = false, pageOptions = [] }: Props) {
+export function DayUseSlotCard({ slot, courtLabel, bookingsCount, priceCents, payOnSite = false, pageOptions = [] }: Props) {
   const [loading, setLoading] = useState(false)
   const { confirm, dialog } = useConfirm()
   const isFull = bookingsCount >= slot.capacity
@@ -62,7 +64,7 @@ export function DayUseSlotCard({ slot, bookingsCount, priceCents, payOnSite = fa
     <Card className="flex items-center justify-between gap-4">
       <div className="flex-1 min-w-0">
         <DayUseBadges
-          court={slot.court}
+          courtLabel={courtLabel}
           sport={slot.sport}
           kind={slot.kind}
           priceCents={priceCents}

@@ -8,6 +8,8 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { IN_CHUNK_SIZE, chunk, fetchAllPages } from '@/lib/supabase/paginate'
 import { gridBounds, sortArenaEvents, type ArenaEvent } from '@/lib/home/arenaAgenda'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { formatTime } from '@/lib/utils/dateHelpers'
 import { sportChip } from '@/lib/torneios/sportProfile'
 import { resolveSession } from '@/lib/aulas/sessionOverride'
@@ -35,6 +37,7 @@ export async function getArenaExtras({
   to,
 }: WindowArgs): Promise<ArenaEvent[]> {
   const admin = createAdminClient()
+  const spaceNamesP = getSpaceNames(admin, orgId)
 
   const [tournaments, dayUse] = await Promise.all([
     fetchAllPages<TournamentRow>(
@@ -105,6 +108,7 @@ export async function getArenaExtras({
     })
   }
 
+  const spaceNames = await spaceNamesP
   for (const d of dayUse) {
     events.push({
       id: d.id,
@@ -114,7 +118,7 @@ export async function getArenaExtras({
       end: d.end_time,
       // Só a quadra: a pastilha ao lado já diz "Day use", e repetir consumia a
       // largura do celular até o nome virar "Day use · Qua…".
-      title: `Quadra ${d.court}`,
+      title: spaceLabel(spaceNames, d.court),
       subtitle: d.notes?.trim() || `${formatTime(d.start_time)} às ${formatTime(d.end_time)}`,
       // Day use agora tem modalidade, então a pastilha de esporte da agenda vale
       // para ele como vale para turma e torneio.

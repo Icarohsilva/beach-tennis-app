@@ -1,6 +1,8 @@
 // features/painel/dayUseTodayQuery.ts
 import type { createAdminClient } from '@/lib/supabase/server'
 import type { TimelineSession } from './DayTimeline'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { countOccupiedBySlot } from '@/lib/painel/dayUseOccupancy'
 
 type AdminClient = ReturnType<typeof createAdminClient>
@@ -31,10 +33,11 @@ export async function getDayUseTimelineToday(
     .in('slot_id', slotIds)
 
   const bookedBySlot = countOccupiedBySlot(bookingsRaw ?? [])
+  const spaceNames = await getSpaceNames(client, input.orgId)
 
   return slots.map((s) => ({
     id: s.id,
-    className: `Day use · Quadra ${s.court}`,
+    className: `Day use · ${spaceLabel(spaceNames, s.court)}`,
     start: s.start_time,
     end: s.end_time,
     booked: bookedBySlot.get(s.id) ?? 0,

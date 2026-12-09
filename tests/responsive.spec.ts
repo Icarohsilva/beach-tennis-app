@@ -29,6 +29,7 @@ const BLOCOS = [
   'stat-cards-moeda',
   'update-banner',
   'linha-rotulo-chip',
+  'agenda-quadras',
 ] as const
 
 for (const width of LARGURAS) {

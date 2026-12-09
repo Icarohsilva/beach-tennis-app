@@ -7,7 +7,15 @@ import { brtToday, addDaysStr } from '@/lib/utils/gridSchedule'
 import { getOrgSports } from '@/lib/arenas/orgSports'
 import { normalizeSportForOrg } from '@/lib/arenas/sports'
 import { sanitizeTeacherFields } from '@/lib/aulas/classTeacherFields'
+import {
+  conflictOutcome, findTemplateConflicts, NEW_SOURCE_ID, type ConflictSummary,
+} from '@/features/espacos/conflictQueries'
 import type { ClassType, Gender } from '@/types'
+
+export interface ClassConflictOpts {
+  /** Só o dono confirma o encaixe; de outro papel vira erro, nunca é ignorado. */
+  allowConflicts?: boolean
+}
 
 export interface ClassFormData {
   name: string
@@ -33,7 +41,10 @@ export interface ClassFormData {
   teacher_split_percent?: number | null
 }
 
-export async function createClass(rawData: ClassFormData): Promise<{ error?: string }> {
+export async function createClass(
+  rawData: ClassFormData,
+  opts?: ClassConflictOpts,
+): Promise<{ error?: string; conflicts?: ConflictSummary[] }> {
   const staff = await getStaffContext()
   const data = sanitizeTeacherFields(rawData, staff?.isOwner ?? false)
   if (!data.name.trim()) return { error: 'Nome é obrigatório' }
@@ -45,6 +56,19 @@ export async function createClass(rawData: ClassFormData): Promise<{ error?: str
   const sport = normalizeSportForOrg(data.sport, await getOrgSports(orgId))
 
   const adminClient = createAdminClient()
+
+  // Antes de gravar: turma nova que cai em cima de outra ocupação da quadra.
+  const isOwner = staff?.isOwner ?? false
+  const gate = conflictOutcome(
+    opts?.allowConflicts && !isOwner ? [] : await findTemplateConflicts(adminClient, orgId, {
+      spaceNumber: data.court, dayOfWeek: data.day_of_week, start: data.start_time, end: data.end_time,
+      source: 'class_session', sourceId: NEW_SOURCE_ID, label: `Turma ${data.name.trim()}`,
+    }),
+    opts?.allowConflicts,
+    isOwner,
+  )
+  if (gate) return gate
+
   const { data: newClass, error } = await adminClient
     .from('classes')
     .insert({ ...data, sport, level: 'iniciante', is_active: true, organization_id: orgId })
@@ -72,7 +96,8 @@ export async function createClass(rawData: ClassFormData): Promise<{ error?: str
 export async function updateClass(
   classId: string,
   rawData: Partial<ClassFormData>,
-): Promise<{ error?: string }> {
+  opts?: ClassConflictOpts,
+): Promise<{ error?: string; conflicts?: ConflictSummary[] }> {
   const staff = await getStaffContext()
   const data = sanitizeTeacherFields(rawData, staff?.isOwner ?? false)
   if (data.name !== undefined && !data.name.trim()) return { error: 'Nome é obrigatório' }
@@ -83,6 +108,42 @@ export async function updateClass(
   if (!orgId) return { error: 'Academia não encontrada.' }
 
   const adminClient = createAdminClient()
+
+  // Só reavalia quando a turma muda de lugar ou de horário: renomear ou trocar
+  // professor não pode esbarrar num conflito que já existia antes.
+  const isOwner = staff?.isOwner ?? false
+  const { data: stored } = await adminClient
+    .from('classes')
+    .select('name, court, day_of_week, start_time, end_time, is_active')
+    .eq('id', classId)
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (stored) {
+    const next = {
+      court: data.court ?? stored.court,
+      day_of_week: data.day_of_week ?? stored.day_of_week,
+      start_time: (data.start_time ?? stored.start_time).slice(0, 5),
+      end_time: (data.end_time ?? stored.end_time).slice(0, 5),
+    }
+    const moved =
+      next.court !== stored.court
+      || next.day_of_week !== stored.day_of_week
+      || next.start_time !== String(stored.start_time).slice(0, 5)
+      || next.end_time !== String(stored.end_time).slice(0, 5)
+    if (moved || opts?.allowConflicts) {
+      const gate = conflictOutcome(
+        !moved || !stored.is_active || (opts?.allowConflicts && !isOwner)
+          ? []
+          : await findTemplateConflicts(adminClient, orgId, {
+              spaceNumber: next.court, dayOfWeek: next.day_of_week, start: next.start_time, end: next.end_time,
+              source: 'class_session', sourceId: classId, label: `Turma ${(data.name ?? stored.name).trim()}`,
+            }),
+        opts?.allowConflicts,
+        isOwner,
+      )
+      if (gate) return gate
+    }
+  }
 
   let payload: Partial<ClassFormData> = data
   if (data.sport !== undefined) {

@@ -21,6 +21,8 @@ interface Props {
   tournamentId: string
   tournamentDate: string
   own: OwnContent
+  /** Torneio com quadras: o horário é do card Quadras e horário. */
+  hasCourts?: boolean
   resolved: { description: ResolvedText | null; rules: ResolvedText | null; venue: ResolvedText | null }
 }
 
@@ -103,7 +105,7 @@ function InheritableField({
   )
 }
 
-export function TournamentContentForm({ tournamentId, tournamentDate, own, resolved }: Props) {
+export function TournamentContentForm({ tournamentId, tournamentDate, own, hasCourts = false, resolved }: Props) {
   const [description, setDescription] = useState(own.description ?? '')
   const [rules, setRules] = useState(own.rules ?? '')
   const [venue, setVenue] = useState(own.venue ?? '')
@@ -128,7 +130,7 @@ export function TournamentContentForm({ tournamentId, tournamentDate, own, resol
         description,
         rules,
         venue,
-        start_time: startTime ? `${startTime}:00` : null,
+        ...(hasCourts ? {} : { start_time: startTime ? `${startTime}:00` : null }),
         registration_deadline: deadlineIso,
       })
       if (res.error) setError(res.error)
@@ -173,7 +175,9 @@ export function TournamentContentForm({ tournamentId, tournamentDate, own, resol
             type="time"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
-            disabled={isPending}
+            disabled={isPending || hasCourts}
+            readOnly={hasCourts}
+            hint={hasCourts ? 'Definido em Quadras e horário' : undefined}
           />
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-slate-300">Prazo de inscrição</label>

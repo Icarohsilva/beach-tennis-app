@@ -564,9 +564,38 @@ export interface Tournament {
   venue: string | null
   /** 'HH:MM:SS'. Não herda do evento — varia por categoria (misto 8h, masculino 14h). */
   start_time: string | null
+  /** 'HH:MM:SS'. Fim previsto; com `court_numbers` vira ocupação dos espaços. */
+  end_time: string | null
+  /** Números dos espaços que o torneio ocupa (`spaces.number`). Vazio = nenhum. */
+  court_numbers: number[]
   /** ISO. Nulo = só fecha por troca de status (comportamento de hoje). */
   registration_deadline: string | null
 }
+
+export type SpaceKind = 'court' | 'other'
+
+/** Chave = day_of_week (0 = domingo). Ausente ou null = fechado nesse dia. */
+export type OpeningHours = Partial<Record<'0' | '1' | '2' | '3' | '4' | '5' | '6', [string, string] | null>>
+
+export interface Space {
+  id: string
+  organization_id: string
+  number: number
+  kind: SpaceKind
+  name: string
+  sports: string[]
+  covered: boolean
+  lighting: boolean
+  capacity_people: number | null
+  opening_hours: OpeningHours
+  photo_url: string | null
+  photo_360_url: string | null
+  sort_order: number
+  is_active: boolean
+  created_at: string
+}
+
+export type OccupancySource = 'class_session' | 'dayuse_slot' | 'tournament' | 'rental' | 'event' | 'block'
 
 export interface TournamentPrize {
   id: string

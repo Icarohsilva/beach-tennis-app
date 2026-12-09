@@ -2,7 +2,7 @@
 // features/aulas/adminActions.ts — admin-only student management server actions
 
 import { revalidatePath } from 'next/cache'
-import { createClient, createAdminClient, getActiveOrgId } from '@/lib/supabase/server'
+import { createClient, createAdminClient, getActiveOrgId, getStaffContext } from '@/lib/supabase/server'
 import { format, endOfMonth } from 'date-fns'
 import type { AgeGroup, StudentLevel } from '@/types'
 import { reconcileEnrollmentCredits } from './reconcileEnrollment'
@@ -34,6 +34,10 @@ import { reconcileAllActiveEnrollments } from './creditReconciliation'
 import { getApprovedVacations } from './vacationQueries'
 import { isOnVacation } from '@/lib/aulas/vacation'
 import { expectedStudentIds } from './sessionUtils'
+import { resolveSession } from '@/lib/aulas/sessionOverride'
+import {
+  conflictOutcome, findDateConflicts, type ConflictSummary,
+} from '@/features/espacos/conflictQueries'
 
 // ---------------------------------------------------------------------------
 // updateStudentLevel
@@ -1309,6 +1313,11 @@ export async function adminUnskipEnrollmentDate(
  * A validação de par de horários e de lotação positiva também está no banco
  * (CHECK em 20260815000000_class_session_overrides.sql); aqui ela existe para dar
  * mensagem em português em vez de erro de constraint.
+ *
+ * Mudar quadra ou horário passa pela MESMA trava de conflito da turma e do day use: a data
+ * remarcada para cima de outra ocupação devolve `conflicts` ao dono (a tela confirma e chama
+ * de novo com `allowConflicts`) e erro ao professor. Sem isto, "editar esta data" era o
+ * caminho para encaixar por cima de tudo sem ninguém ver. Mexer só na lotação não consulta.
  */
 export async function updateSessionOverride(
   sessionId: string,
@@ -1318,7 +1327,8 @@ export async function updateSessionOverride(
     court: number | null
     max_students: number | null
   },
-): Promise<{ error?: string; warning?: string }> {
+  opts?: { allowConflicts?: boolean },
+): Promise<{ error?: string; warning?: string; conflicts?: ConflictSummary[] }> {
   const { orgId, error: authErr } = await requireAdmin()
   if (authErr) return { error: authErr }
 
@@ -1326,7 +1336,7 @@ export async function updateSessionOverride(
 
   const { data: session } = await adminClient
     .from('class_sessions')
-    .select('id, session_date, class:classes(name, start_time, end_time, court, max_students)')
+    .select('id, session_date, start_time, end_time, court, class:classes(name, start_time, end_time, court, max_students)')
     .eq('id', sessionId)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -1345,6 +1355,33 @@ export async function updateSessionOverride(
   }
   if (patch.court !== null && patch.court < 1) {
     return { error: 'A quadra tem de ser um número positivo.' }
+  }
+
+  // Compara o EFETIVO (override ou turma) antes e depois: o patch que anula um campo volta a
+  // herdar a turma, e é o valor herdado que ocupa a quadra.
+  const cls = (Array.isArray(session.class) ? session.class[0] : session.class) as
+    { name: string; start_time: string; end_time: string; court: number | null; max_students: number } | null
+  if (cls) {
+    const hhmm = (t: string) => t.slice(0, 5)
+    const before = resolveSession(session, cls)
+    const after = resolveSession(patch, cls)
+    const moved =
+      before.court !== after.court
+      || hhmm(before.startTime) !== hhmm(after.startTime)
+      || hhmm(before.endTime) !== hhmm(after.endTime)
+    if (moved || opts?.allowConflicts) {
+      // Com `allowConflicts` a lista não muda a resposta (dono segue, professor recebe erro):
+      // não consulta. É o caso de `moveSessionOnAgenda`, que já conferiu antes.
+      const found = moved && !opts?.allowConflicts && after.court != null
+        ? await findDateConflicts(adminClient, orgId, {
+            spaceNumber: after.court, date: session.session_date as string,
+            start: hhmm(after.startTime), end: hhmm(after.endTime),
+            source: 'class_session', sourceId: sessionId, label: `Turma ${cls.name}`,
+          })
+        : []
+      const gate = conflictOutcome(found, opts?.allowConflicts, (await getStaffContext())?.isOwner ?? false)
+      if (gate) return gate
+    }
   }
 
   const { error: updateErr } = await adminClient

@@ -39,6 +39,8 @@ import type { BrowseTournament } from '@/lib/torneios/browse'
 import { TrialBookingForm } from './TrialBookingForm'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { getDayUsePricing } from '@/features/dayuse/pricing'
+import { getSpaceNames } from '@/features/espacos/queries'
+import { spaceLabel } from '@/lib/espacos/spaceLabel'
 import { DAY_USE_KIND_LABEL, dayUsePriceView, formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
 import { DAY_USE_TIMING_STUDENT_LABEL } from '@/lib/dayuse/paymentMethod'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
@@ -117,7 +119,7 @@ export default async function ArenaPage({ params }: PageProps) {
 
   const today = brtToday(new Date()) // BRT: em servidor UTC o "hoje" cru virava amanhã depois das 21h
 
-  const [showcase, trialDays, photos, memberships, dayUsePricing, viewer] = await Promise.all([
+  const [showcase, trialDays, photos, memberships, dayUsePricing, viewer, spaceNames] = await Promise.all([
     getArenaShowcase(org.id, today),
     getTrialSchedule(org.id),
     getRecentOrgPhotos(org.id, 6),
@@ -126,6 +128,7 @@ export default async function ArenaPage({ params }: PageProps) {
     // anunciar um valor e a reserva cobrar outro.
     getDayUsePricing(org.id),
     getAuthUser(),
+    getSpaceNames(createAdminClient(), org.id),
   ])
 
   // Logado, a experimental só pede o CPF: a conta já existe.
@@ -361,8 +364,7 @@ export default async function ArenaPage({ params }: PageProps) {
                           </p>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
                             <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                            {formatTime(slot.start_time)} às {formatTime(slot.end_time)} · Espaço{' '}
-                            {slot.court}
+                            {formatTime(slot.start_time)} às {formatTime(slot.end_time)} · {spaceLabel(spaceNames, slot.court)}
                           </p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                             {slot.sport && (

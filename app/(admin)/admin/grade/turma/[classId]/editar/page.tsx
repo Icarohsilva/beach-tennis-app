@@ -5,6 +5,7 @@ import { EditClassForm } from '@/features/aulas/EditClassForm'
 import { ClassRosterSection } from '@/features/aulas/ClassRosterSection'
 import type { Class } from '@/types'
 import { requirePlatformAccess } from '@/lib/billing/guard'
+import { listSpaces } from '@/features/espacos/queries'
 import { getOrgSports } from '@/lib/arenas/orgSports'
 import { getTeacherOptions } from '@/features/aulas/teacherOptions'
 
@@ -21,11 +22,12 @@ export default async function EditClassPage({ params }: { params: { classId: str
   const { classId } = params
   const adminClient = createAdminClient()
   const orgId = await getCurrentOrgId()
-  const [{ data }, staff, orgSports, org] = await Promise.all([
+  const [{ data }, staff, orgSports, org, spaces] = await Promise.all([
     adminClient.from('classes').select('*').eq('id', classId).eq('organization_id', orgId).single(),
     getStaffContext(),
     getOrgSports(orgId),
     getCurrentOrg(),
+    listSpaces(adminClient, orgId!, { includeInactive: true }),
   ])
   if (!data) notFound()
   const teachers = staff?.isOwner
@@ -37,6 +39,7 @@ export default async function EditClassPage({ params }: { params: { classId: str
       <h1 className="text-2xl font-bold text-white">Editar Turma</h1>
       <EditClassForm
         class_={data as Class}
+        spaces={spaces}
         orgSports={orgSports}
         isOwner={staff?.isOwner ?? false}
         teachers={teachers}

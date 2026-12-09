@@ -91,6 +91,7 @@ function makeClient(input: {
     if (table === 'enrollments') return builder(enrollments as unknown as Record<string, unknown>[])
     if (table === 'session_bookings') return builder(bookings as unknown as Record<string, unknown>[])
     if (table === 'vacations') return builder(vacations as unknown as Record<string, unknown>[])
+    if (table === 'spaces') return builder([])
     throw new Error(`tabela não modelada: ${table}`)
   })
 
@@ -120,7 +121,7 @@ describe('getCalendarFeedEvents', () => {
     })
     const events = await getCalendarFeedEvents(client, { orgId: 'org-1', studentId: 'aluno-1' })
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ uid: 's1', title: 'Beach Tennis Iniciante', location: 'Quadra 2' })
+    expect(events[0]).toMatchObject({ uid: 's1', title: 'Beach Tennis Iniciante', location: 'Espaço 2' })
   })
 
   it('matrícula fixa entra mesmo sem reserva avulsa na sessão', async () => {
@@ -155,7 +156,7 @@ describe('getCalendarFeedEvents', () => {
       bookings: [{ session_id: 's1' }],
     })
     const events = await getCalendarFeedEvents(client, { orgId: 'org-1', studentId: 'aluno-1' })
-    expect(events[0].location).toBe('Quadra 5')
+    expect(events[0].location).toBe('Espaço 5')
     expect(events[0].startsAtIso).toBe('2026-08-25T21:00:00-03:00')
     expect(events[0].endsAtIso).toBe('2026-08-25T22:00:00-03:00')
   })

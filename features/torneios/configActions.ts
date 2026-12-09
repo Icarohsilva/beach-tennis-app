@@ -7,7 +7,9 @@
 // academia ESCREVE sobre o torneio antes dele acontecer.
 import { normalizeGroupInviteUrl } from '@/lib/torneios/whatsappGroup'
 import { revalidatePath } from 'next/cache'
-import { createClient, createAdminClient, getActiveOrgId } from '@/lib/supabase/server'
+import { createClient, createAdminClient, getActiveOrgId, getStaffContext } from '@/lib/supabase/server'
+import { validateTournamentCourts } from '@/lib/espacos/tournamentCourts'
+import { conflictOutcome, findDateConflicts, type ConflictSummary } from '@/features/espacos/conflictQueries'
 import { presentOrNull } from '@/lib/torneios/content'
 import { canonicalizePairGenders } from '@/lib/torneios/pairRules'
 import { shirtConfig, validateShirtName, validateShirtSize } from '@/lib/torneios/shirt'
@@ -63,11 +65,26 @@ export async function updateTournamentContent(
 
   const { data: tournament } = await adminClient
     .from('tournaments')
-    .select('id, date, event:tournament_events(slug)')
+    .select('id, date, court_numbers, start_time, end_time, event:tournament_events(slug)')
     .eq('id', tournamentId)
     .eq('organization_id', orgId)
     .maybeSingle()
   if (!tournament) return { error: 'Torneio não encontrado.' }
+
+  // O horário é do card Quadras e horário quando o torneio tem quadras: um só dono
+  // da coluna, senão este formulário moveria a ocupação sem a trava de conflito.
+  if ('start_time' in input) {
+    const next = (presentOrNull(input.start_time) ?? '').slice(0, 5)
+    const stored = ((tournament.start_time as string | null) ?? '').slice(0, 5)
+    const courts = (tournament.court_numbers as number[] | null) ?? []
+    if (courts.length > 0 && next !== stored) {
+      return { error: 'O horário deste torneio é definido em Quadras e horário.' }
+    }
+    const end = ((tournament.end_time as string | null) ?? '').slice(0, 5)
+    if (next && end && next >= end) {
+      return { error: 'O horário de início deve ser antes do término do torneio.' }
+    }
+  }
 
   // Prazo não pode passar do próprio dia do torneio — comparação na action
   // (não em CHECK): misturar timestamptz com date+interval puxaria o fuso do
@@ -619,6 +636,83 @@ export async function updateTournamentLevel(
   const eventRaw = tournament.event as { slug: string } | { slug: string }[] | null
   const eventSlug = Array.isArray(eventRaw) ? eventRaw[0]?.slug : eventRaw?.slug
   revalidateTournament(tournamentId, eventSlug)
+  return {}
+}
+
+// ---------------------------------------------------------------------------
+// updateTournamentCourts
+// ---------------------------------------------------------------------------
+
+/**
+ * Quadras e horário que o torneio ocupa. Só ocupa a agenda com quadras E os dois horários
+ * (o trigger espelha em `space_occupancies`). Conflito: mesma trava da turma (Task 6), uma
+ * checagem por quadra, antes de gravar.
+ */
+export async function updateTournamentCourts(
+  tournamentId: string,
+  input: { courtNumbers: number[]; startTime: string | null; endTime: string | null },
+  opts?: { allowConflicts?: boolean },
+): Promise<{ error?: string; conflicts?: ConflictSummary[] }> {
+  const ctx = await requireAdmin()
+  if ('error' in ctx) return ctx
+  const { orgId, adminClient } = ctx
+
+  const parsed = validateTournamentCourts(input)
+  if ('error' in parsed) return parsed
+  const next = parsed.value
+
+  const { data: tournament } = await adminClient
+    .from('tournaments')
+    .select('id, name, date, court_numbers, start_time, end_time, event:tournament_events(slug)')
+    .eq('id', tournamentId)
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (!tournament) return { error: 'Torneio não encontrado.' }
+
+  const storedCourts = [...((tournament.court_numbers as number[] | null) ?? [])].sort((a, b) => a - b)
+  const storedStart = ((tournament.start_time as string | null) ?? '').slice(0, 5) || null
+  const storedEnd = ((tournament.end_time as string | null) ?? '').slice(0, 5) || null
+  const changed =
+    storedCourts.join(',') !== next.courtNumbers.join(',')
+    || storedStart !== next.startTime
+    || storedEnd !== next.endTime
+
+  const staff = await getStaffContext()
+  const isOwner = staff?.isOwner ?? false
+  const occupies = next.courtNumbers.length > 0 && !!next.startTime && !!next.endTime
+  if (changed || opts?.allowConflicts) {
+    let found: ConflictSummary[] = []
+    if (changed && occupies && !(opts?.allowConflicts && !isOwner)) {
+      const lists = await Promise.all(next.courtNumbers.map((n) =>
+        findDateConflicts(adminClient, orgId, {
+          spaceNumber: n, date: tournament.date as string,
+          start: next.startTime as string, end: next.endTime as string,
+          source: 'tournament', sourceId: tournamentId, label: `Torneio ${tournament.name as string}`,
+        }),
+      ))
+      const seen = new Set<string>()
+      found = lists.flat().filter((c) => {
+        const k = `${c.date}|${c.start}|${c.end}|${c.spaceLabel}|${c.label}`
+        if (seen.has(k)) return false
+        seen.add(k)
+        return true
+      }).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, 20)
+    }
+    const gate = conflictOutcome(found, opts?.allowConflicts, isOwner)
+    if (gate) return gate
+  }
+
+  const { error } = await adminClient
+    .from('tournaments')
+    .update({ court_numbers: next.courtNumbers, start_time: next.startTime, end_time: next.endTime })
+    .eq('id', tournamentId)
+    .eq('organization_id', orgId)
+  if (error) return { error: 'Erro ao salvar. Tente novamente.' }
+
+  const eventRaw = tournament.event as { slug: string } | { slug: string }[] | null
+  const eventSlug = Array.isArray(eventRaw) ? eventRaw[0]?.slug : eventRaw?.slug
+  revalidateTournament(tournamentId, eventSlug)
+  revalidatePath('/admin/agenda')
   return {}
 }
 

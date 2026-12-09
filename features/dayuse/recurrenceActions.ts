@@ -1,7 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient, getStaffContext } from '@/lib/supabase/server'
+import {
+  conflictOutcome, findTemplateConflicts, NEW_SOURCE_ID, type ConflictSummary,
+} from '@/features/espacos/conflictQueries'
 import { requireAdmin } from '@/features/aulas/authGuards'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { recurrenceConflict } from '@/lib/dayuse/recurrence'
@@ -26,7 +29,8 @@ export interface CreateDayUseRecurrenceData {
 
 export async function createDayUseRecurrence(
   data: CreateDayUseRecurrenceData,
-): Promise<{ error?: string; slotsCreated?: number }> {
+  opts?: { allowConflicts?: boolean },
+): Promise<{ error?: string; slotsCreated?: number; conflicts?: ConflictSummary[] }> {
   const { orgId, userId, error: authErr } = await requireAdmin()
   if (authErr) return { error: authErr }
 
@@ -52,6 +56,18 @@ export async function createDayUseRecurrence(
   if (clash) {
     return { error: `Já existe day use recorrente neste espaço e dia às ${clash.slice(0, 5)}.` }
   }
+
+  // Antes de gravar: o molde projetado contra turmas, torneios e outros day use.
+  const isOwner = (await getStaffContext())?.isOwner ?? false
+  const gate = conflictOutcome(
+    opts?.allowConflicts && !isOwner ? [] : await findTemplateConflicts(adminClient, orgId, {
+      spaceNumber: data.court, dayOfWeek: data.day_of_week, start: data.start_time, end: data.end_time,
+      source: 'dayuse_slot', sourceId: NEW_SOURCE_ID, label: 'Day use',
+    }),
+    opts?.allowConflicts,
+    isOwner,
+  )
+  if (gate) return gate
 
   const priceRaw = (data.price ?? '').trim()
 

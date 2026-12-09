@@ -6,25 +6,29 @@ import { Button } from '@/components/ui/Button'
 import { startNavigation } from '@/components/ui/NavigationProgress'
 import { Input } from '@/components/ui/Input'
 import { updateClass } from './class-form-actions'
+import { useConfirmConflicts } from '@/features/espacos/useConfirmConflicts'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
 import { AUDIENCE_OPTIONS, audienceOf, decodeAudience, type Audience } from './classAudience'
-import type { Class } from '@/types'
+import type { Class, Space } from '@/types'
 import type { TeacherOption } from './teacherOptions'
+import { SpaceSelect } from '@/features/espacos/SpaceSelect'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const SELECT_CLS = 'w-full bg-surface border border-surface-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-1 focus:ring-brand-500'
 
 interface Props {
+  spaces: Space[]
   class_: Class
   orgSports: string[]
   isOwner: boolean
   teachers: TeacherOption[]
 }
 
-export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props) {
+export function EditClassForm({ class_: c, orgSports, isOwner, teachers, spaces }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { confirmConflicts, dialog: conflictDialog } = useConfirmConflicts()
 
   // Mantém a modalidade já gravada visível mesmo se a academia parou de oferecê-la
   // — senão o select cairia em "Sem modalidade" e apagaria o dado ao salvar.
@@ -40,7 +44,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props
     const teacherId = (fd.get('teacher_id') as string) || null
     const teacherValueReais = fd.get('teacher_class_value') as string
     const teacherSplit = fd.get('teacher_split_percent') as string
-    const result = await updateClass(c.id, {
+    const payload = {
       name: fd.get('name') as string,
       description: fd.get('description') as string,
       type,
@@ -54,8 +58,14 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props
       teacher_id: teacherId,
       teacher_class_value_cents: teacherId && teacherValueReais ? Math.round(Number(teacherValueReais) * 100) : null,
       teacher_split_percent: teacherId && teacherSplit ? Number(teacherSplit) : null,
-    })
+    }
+    let result = await updateClass(c.id, payload)
+    if (result.conflicts?.length) {
+      if (!(await confirmConflicts(result.conflicts))) { setPending(false); return }
+      result = await updateClass(c.id, payload, { allowConflicts: true })
+    }
     setPending(false)
+    if (result.conflicts) return
     if (result.error) { setError(result.error); return }
     startNavigation()
     router.push('/admin/grade')
@@ -109,10 +119,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props
         </div>
         <div>
           <label className="text-sm text-slate-400 block mb-1">Espaço</label>
-          <select name="court" required className={SELECT_CLS} defaultValue={c.court}>
-            <option value="1">Espaço 1</option>
-            <option value="2">Espaço 2</option>
-          </select>
+          <SpaceSelect name="court" spaces={spaces} defaultValue={c.court} required />
         </div>
       </div>
       {/* Ver ClassForm: dois `type="time"` não caberiam em colunas de ~69px. */}
@@ -185,6 +192,7 @@ export function EditClassForm({ class_: c, orgSports, isOwner, teachers }: Props
           Cancelar
         </Button>
       </div>
+      {conflictDialog}
     </form>
   )
 }

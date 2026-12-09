@@ -2,7 +2,10 @@
 
 import { revalidatePath } from 'next/cache'
 import { awardLigaExtra } from '@/features/liga/extraPoints'
-import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { createAdminClient, createClient, getStaffContext } from '@/lib/supabase/server'
+import {
+  conflictOutcome, findDateConflicts, NEW_SOURCE_ID, type ConflictSummary,
+} from '@/features/espacos/conflictQueries'
 import { validateDayUseSlot } from './validation'
 import { requireAdmin } from '@/features/aulas/authGuards'
 import { brtToday } from '@/lib/utils/gridSchedule'
@@ -53,7 +56,10 @@ export interface CreateDayUseSlotData {
   notes?: string
 }
 
-export async function createDayUseSlot(data: CreateDayUseSlotData): Promise<{ error?: string }> {
+export async function createDayUseSlot(
+  data: CreateDayUseSlotData,
+  opts?: { allowConflicts?: boolean },
+): Promise<{ error?: string; conflicts?: ConflictSummary[] }> {
   // requireAdmin e não getActiveOrgId: criar day use é ato de admin, e sem esta
   // guarda qualquer aluno logado criava slot na academia dele — o resto das
   // actions administrativas (features/aulas/adminActions.ts) já entra por aqui.
@@ -81,6 +87,19 @@ export async function createDayUseSlot(data: CreateDayUseSlotData): Promise<{ er
     sameCourtSlots: (sameCourtRaw ?? []) as { start_time: string; end_time: string }[],
   })
   if (validation.error) return validation
+
+  // Conflito com aula, torneio ou molde projetado na mesma quadra e data. O dono pode
+  // confirmar o encaixe; a ocupação sobreposta vira `forced/conflict` pelo trigger.
+  const isOwner = (await getStaffContext())?.isOwner ?? false
+  const gate = conflictOutcome(
+    opts?.allowConflicts && !isOwner ? [] : await findDateConflicts(adminClient, orgId, {
+      spaceNumber: data.court, date: data.date, start: data.start_time, end: data.end_time,
+      source: 'dayuse_slot', sourceId: NEW_SOURCE_ID, label: 'Day use',
+    }),
+    opts?.allowConflicts,
+    isOwner,
+  )
+  if (gate) return gate
 
   // Preço: vazio herda o padrão da academia (price_cents null), '0' é escolha
   // explícita de day use gratuito. Ver reaisToCents/dayUsePriceCents.

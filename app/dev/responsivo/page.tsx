@@ -28,6 +28,7 @@ import { UpdateBanner } from '@/components/pwa/UpdateBanner'
 import { MatchScoreCard, type ScoreMatch } from '@/features/torneios/MatchScoreCard'
 import { ExportMatchesButton } from '@/features/torneios/ExportMatchesButton'
 import { matchesToSheet } from '@/lib/torneios/matchExport'
+import { AgendaBench } from './AgendaBench'
 import type { Class, StandingRow } from '@/types'
 
 export const dynamic = 'force-static'
@@ -232,6 +233,12 @@ export default function BancadaResponsiva() {
           <div className="relative h-24">
             <UpdateBanner />
           </div>
+        </Bloco>
+
+        {/* Agenda de quadras: planta ao vivo + grade arrastável. `onMove` é um fake dentro
+            de AgendaBench; a grade rola dentro do próprio contêiner, a página não. */}
+        <Bloco nome="agenda-quadras">
+          <AgendaBench />
         </Bloco>
 
         {/* Padrão A na forma mais crua: rótulo longo contra chip que não pode
