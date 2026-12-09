@@ -1,11 +1,20 @@
 /* Abertura animada do app instalado (ver BrandSplash.tsx e lib/pwa/splash.ts).
-   Linha do tempo (ms), total 2800:
-     0-450     a cúpula aparece
-     300-1000  a cópia espelhada se desdobra para baixo e fecha o orbi
-     700-1800  o orbi gira duas voltas
-     1550-2150 "Arena" e "Orbi" surgem embaixo
+
+   É a animação que o dono mandou (GIF de 9 quadros, 309x553, ~2 s), refeita em CSS para
+   ficar nítida e a 60 quadros em qualquer tela: o GIF original, esticado para um celular,
+   sairia borrado e a 4 quadros por segundo.
+
+   Relógio único de 2800 ms (percentual = ms / 28); cada camada tem a sua curva:
+     0-220     a cúpula aparece como fio de luz e o reflexo corre pela base
+     220-520   o fio acende, a cúpula enche de branco
+     440-880   o reflexo desce da base da cúpula até embaixo do nome
+     500-1130  "Arena" e "Orbi" entram da esquerda com rastro (o "Orbi" 70 ms depois)
+     1100-1400 brilho na ponta da cúpula; depois tudo assenta
      2400-2800 a abertura inteira se dissolve
-   Só anima transform e opacity (barato em celular fraco). */
+
+   As camadas animam só opacity/transform (o rastro do nome é text-shadow, num texto
+   pequeno e por ~0,5 s). Os brilhos são camadas já desfocadas (filter estático) que só
+   mudam de opacidade, e por isso ficam no compositor. */
 
 .splash {
   display: none;
@@ -14,9 +23,11 @@
   z-index: 2147483000;
   align-items: center;
   justify-content: center;
-  /* O mesmo azul do manifest (background_color) e do ícone: a passagem da tela de abertura
-     do sistema para esta não tem corte de cor. */
-  background: radial-gradient(ellipse at 50% 42%, #16345e 0%, #0b1b33 70%);
+  overflow: hidden;
+  /* O azul do manifest (background_color): é o que a tela de abertura do sistema mostra,
+     então o primeiro quadro desta não tem corte de cor. O fundo da animação (`.bg`, mais
+     escuro, com o miolo azul) entra por cima em 250 ms. */
+  background: #0b1b33;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -26,111 +37,288 @@
   animation: splashOut 2800ms linear forwards;
 }
 
+.bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 75% 52% at 50% 47%,
+    #01265e 0%,
+    #00183d 55%,
+    #000f27 85%,
+    #000c1f 100%
+  );
+  animation: bgIn 250ms ease-out both;
+}
+
 .stage {
-  /* Largura da cúpula: a altura de cada metade é 0,417 dela (868x362). */
-  --w: min(58vw, 260px);
+  /* --w é a largura do nome; a cúpula tem 87,5% dela e proporção 1200x500, como no GIF. */
+  --w: min(78vw, 360px);
+  --dw: calc(var(--w) * 0.875);
+  --dh: calc(var(--dw) * 0.41667);
+  --fs: calc(var(--w) * 0.192);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--w) * 0.16);
+  /* O conjunto fica um pouco acima do meio, como no GIF (cúpula a 33%, nome a 59%). */
+  margin-bottom: 5vh;
 }
 
-.orbWrap {
+.dome {
   position: relative;
-  width: var(--w);
-  height: calc(var(--w) * 0.834);
-  perspective: 900px;
-  animation: domeIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  width: var(--dw);
+  height: var(--dh);
 }
 
-.glow {
-  position: absolute;
-  inset: -35%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(217, 185, 140, 0.34) 0%, rgba(217, 185, 140, 0) 62%);
-  opacity: 0;
-  animation: glow 1200ms ease-out 500ms both;
-}
-
-.orb {
+.layer {
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
-  animation: spin 1100ms cubic-bezier(0.45, 0.05, 0.2, 1) 700ms both;
+  opacity: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
-.half {
+.fill {
+  background-image: url('/brand/arenaorbi-dome.png');
+  animation: fillIn 2800ms linear both;
+}
+
+.line {
+  background-image: url('/brand/arenaorbi-dome-line.png');
+  animation: lineIn 2800ms linear both;
+}
+
+/* Brilho azul no formato da cúpula: a máscara recorta o contorno, a cor é do fundo, e o
+   desfoque fica pronto (estático) para a animação mexer só na opacidade. */
+.fillGlow {
+  background-color: #4da3ff;
+  -webkit-mask: url('/brand/arenaorbi-dome.png') center / 100% 100% no-repeat;
+  mask: url('/brand/arenaorbi-dome.png') center / 100% 100% no-repeat;
+  filter: blur(calc(var(--dw) * 0.035));
+  animation: fillGlow 2800ms linear both;
+}
+
+.lineGlow {
+  background-color: #8fd0ff;
+  -webkit-mask: url('/brand/arenaorbi-dome-line.png') center / 100% 100% no-repeat;
+  mask: url('/brand/arenaorbi-dome-line.png') center / 100% 100% no-repeat;
+  filter: blur(calc(var(--dw) * 0.018));
+  animation: lineGlow 2800ms linear both;
+}
+
+/* Clarão azul por trás do conjunto, que acende quando a cúpula fecha. */
+.bloom {
   position: absolute;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: url('/brand/arenaorbi-dome.png') center / 100% 100% no-repeat;
+  left: 50%;
+  top: calc(var(--dh) * 0.55);
+  width: calc(var(--w) * 1.9);
+  height: calc(var(--w) * 1.9);
+  margin: calc(var(--w) * -0.95) 0 0 calc(var(--w) * -0.95);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(36, 120, 230, 0.3) 0%, rgba(36, 120, 230, 0) 62%);
+  opacity: 0;
+  animation: bloom 2800ms linear both;
 }
 
-.top {
-  top: 0;
-  height: 50%;
-}
-
-.hinge {
+.spark {
   position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  height: 50%;
-  transform-origin: 50% 0;
-  animation: unfold 700ms cubic-bezier(0.3, 0.7, 0.2, 1) 300ms both;
-}
-
-.mirror {
+  left: 50%;
   top: 0;
-  transform: scaleY(-1);
+  width: calc(var(--dw) * 0.2);
+  height: calc(var(--dw) * 0.2);
+  margin: calc(var(--dw) * -0.1) 0 0 calc(var(--dw) * -0.1);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(120, 190, 255, 0.95) 9%, rgba(50, 140, 255, 0.45) 28%, rgba(50, 140, 255, 0) 62%);
+  opacity: 0;
+  animation: spark 2800ms linear both;
 }
 
 .name {
   display: flex;
+  margin-top: calc(var(--w) * 0.105);
   font-family: var(--font-sora), system-ui, sans-serif;
   font-weight: 800;
-  font-size: clamp(34px, 10vw, 46px);
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-size: var(--fs);
+  line-height: 1;
+  letter-spacing: -0.03em;
   white-space: nowrap;
 }
 
+/* Branco e dourado do GIF (o logotipo do componente Logo, no app, é areia: #F3EDE2/#D9B98C). */
 .light {
-  color: #f3ede2;
-  animation: nameIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) 1550ms both;
+  color: #fefefe;
+  animation: nameInLight 560ms cubic-bezier(0.2, 0.7, 0.2, 1) 500ms both;
 }
 
 .gold {
-  color: #d9b98c;
-  animation: nameIn 450ms cubic-bezier(0.2, 0.7, 0.2, 1) 1700ms both;
+  color: #e3aa57;
+  animation: nameInGold 560ms cubic-bezier(0.2, 0.7, 0.2, 1) 570ms both;
 }
 
-@keyframes domeIn {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: scale(1); }
+/* Reflexo de lente. Linha larga na base da cúpula; ponto quente que corre por ela; e o
+   núcleo, que desce até embaixo do nome e fica ali, apagando devagar. */
+.flareWide {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--dh) + 2px);
+  width: 100vw;
+  height: 2px;
+  margin-left: -50vw;
+  background: linear-gradient(
+    90deg,
+    rgba(70, 150, 255, 0) 0%,
+    rgba(70, 150, 255, 0.55) 22%,
+    rgba(170, 215, 255, 0.95) 50%,
+    rgba(70, 150, 255, 0.55) 78%,
+    rgba(70, 150, 255, 0) 100%
+  );
+  box-shadow: 0 0 10px rgba(60, 140, 255, 0.7);
+  opacity: 0;
+  animation: flareWide 2800ms linear both;
 }
 
-@keyframes unfold {
-  from { transform: rotateX(180deg); }
-  to { transform: rotateX(0deg); }
+.flareHot {
+  position: absolute;
+  left: calc(var(--w) * 0.0625);
+  top: var(--dh);
+  width: calc(var(--w) * 0.62);
+  height: calc(var(--w) * 0.2);
+  margin: calc(var(--w) * -0.1) 0 0 calc(var(--w) * -0.31);
+  background: radial-gradient(
+    ellipse closest-side,
+    rgba(235, 247, 255, 1) 0%,
+    rgba(110, 190, 255, 0.75) 18%,
+    rgba(40, 120, 240, 0.3) 48%,
+    rgba(40, 120, 240, 0) 100%
+  );
+  opacity: 0;
+  animation: flareHot 2800ms linear both;
 }
 
-@keyframes spin {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(720deg); }
+.flareCore {
+  position: absolute;
+  left: 50%;
+  top: var(--dh);
+  width: calc(var(--w) * 0.5);
+  height: calc(var(--w) * 0.07);
+  margin: calc(var(--w) * -0.035) 0 0 calc(var(--w) * -0.25);
+  background:
+    radial-gradient(ellipse closest-side, rgba(235, 247, 255, 1) 0%, rgba(110, 190, 255, 0.8) 14%, rgba(40, 120, 240, 0) 100%) center / 100% 100% no-repeat,
+    linear-gradient(90deg, rgba(80, 160, 255, 0) 0%, rgba(150, 205, 255, 0.9) 50%, rgba(80, 160, 255, 0) 100%) center / 100% 2px no-repeat;
+  opacity: 0;
+  animation: flareCore 2800ms linear both;
 }
 
-@keyframes glow {
-  0% { opacity: 0; transform: scale(0.7); }
-  60% { opacity: 1; }
-  100% { opacity: 0.55; transform: scale(1); }
+@keyframes bgIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-@keyframes nameIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Fio de luz: aparece fraco (quadro 1 do GIF), acende (quadro 2) e cede a vez ao enchimento. */
+@keyframes lineIn {
+  0% { opacity: 0; }
+  3% { opacity: 0.55; }
+  7.86% { opacity: 0.65; }
+  11.79%, 18.57% { opacity: 1; }
+  22.14%, 100% { opacity: 0; }
+}
+
+@keyframes lineGlow {
+  0% { opacity: 0; }
+  7.86% { opacity: 0.25; }
+  11.79% { opacity: 1; }
+  18.57% { opacity: 0.7; }
+  22.14%, 100% { opacity: 0; }
+}
+
+@keyframes fillIn {
+  0%, 7.86% { opacity: 0; }
+  11.79% { opacity: 0.4; }
+  18.57%, 100% { opacity: 1; }
+}
+
+@keyframes fillGlow {
+  0%, 7.86% { opacity: 0; }
+  11.79% { opacity: 0.6; }
+  18.57% { opacity: 0.85; }
+  39.29% { opacity: 0.3; }
+  100% { opacity: 0.22; }
+}
+
+@keyframes bloom {
+  0%, 11.79% { opacity: 0; }
+  18.57% { opacity: 1; }
+  39.29% { opacity: 0.5; }
+  100% { opacity: 0.45; }
+}
+
+@keyframes spark {
+  0%, 38% { opacity: 0; transform: scale(0.5); }
+  42.5% { opacity: 1; transform: scale(1); }
+  50%, 100% { opacity: 0; transform: scale(1.1); }
+}
+
+/* O rastro é o texto repetido para trás (text-shadow com deslocamento horizontal) que se
+   recolhe enquanto o nome desliza para o lugar. */
+@keyframes nameInLight {
+  from {
+    opacity: 0;
+    transform: translateX(-14%);
+    text-shadow: -0.5em 0 0.14em rgba(255, 255, 255, 0.6), -0.22em 0 0.08em rgba(255, 255, 255, 0.5);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translateX(-4%);
+    text-shadow: -0.3em 0 0.1em rgba(255, 255, 255, 0.5), -0.14em 0 0.06em rgba(255, 255, 255, 0.45);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    text-shadow: 0 0 0 rgba(255, 255, 255, 0), 0 0 0 rgba(255, 255, 255, 0);
+  }
+}
+
+@keyframes nameInGold {
+  from {
+    opacity: 0;
+    transform: translateX(-14%);
+    text-shadow: -0.5em 0 0.14em rgba(227, 170, 87, 0.6), -0.22em 0 0.08em rgba(227, 170, 87, 0.5);
+  }
+  45% {
+    opacity: 0.95;
+    transform: translateX(-4%);
+    text-shadow: -0.3em 0 0.1em rgba(227, 170, 87, 0.5), -0.14em 0 0.06em rgba(227, 170, 87, 0.45);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+    text-shadow: 0 0 0 rgba(227, 170, 87, 0), 0 0 0 rgba(227, 170, 87, 0);
+  }
+}
+
+@keyframes flareWide {
+  0% { opacity: 0; }
+  5% { opacity: 1; }
+  15.71% { opacity: 0.8; }
+  21%, 100% { opacity: 0; }
+}
+
+/* O ponto quente nasce no pé esquerdo da cúpula e corre até o direito. */
+@keyframes flareHot {
+  0% { opacity: 0; transform: translateX(0); }
+  3% { opacity: 1; }
+  12% { opacity: 1; transform: translateX(0); }
+  18%, 100% { opacity: 0; transform: translateX(calc(var(--dw) * 0.95)); }
+}
+
+/* Núcleo: sai da base (440 ms), passa pela linha do nome (660 ms) e para embaixo dele
+   (880 ms), onde fica e vai apagando. */
+@keyframes flareCore {
+  0%, 11.79% { opacity: 0; transform: translateY(0) scaleX(1.2); }
+  15.71% { opacity: 1; transform: translateY(calc(var(--w) * 0.12)) scaleX(1.1); }
+  23.57% { opacity: 1; transform: translateY(calc(var(--w) * 0.26)) scaleX(0.9); }
+  31.43% { opacity: 0.95; transform: translateY(calc(var(--w) * 0.37)) scaleX(0.6); }
+  70.7%, 100% { opacity: 0.35; transform: translateY(calc(var(--w) * 0.37)) scaleX(0.55); }
 }
 
 /* Fica visível até 2400 ms (85,7%) e some. `forwards` mantém escondida; `visibility`
@@ -150,15 +338,16 @@
   to { opacity: 1; }
 }
 
-/* Quem pediu menos movimento não vê giro nem desdobrar: o orbi já pronto e o nome
+/* Quem pediu menos movimento não vê fio, reflexo nem rastro: a cúpula pronta e o nome
    aparecem em fade, e tudo sai em 1,4 s. */
 @media (prefers-reduced-motion: reduce) {
   :global(html[data-splash]) .splash {
     animation: splashOutShort 1400ms linear forwards;
   }
-  .orbWrap { animation: fadeIn 400ms ease-out both; }
-  .orb { animation: none; }
-  .hinge { animation: none; transform: rotateX(0deg); }
-  .glow { animation: none; opacity: 0.5; }
+  .bg { animation: none; }
+  .fill { animation: fadeIn 400ms ease-out both; }
+  .fillGlow { animation: none; opacity: 0.22; }
+  .bloom { animation: none; opacity: 0.5; }
+  .line, .lineGlow, .spark, .flareWide, .flareHot, .flareCore { animation: none; opacity: 0; }
   .light, .gold { animation: fadeIn 400ms ease-out 250ms both; }
 }

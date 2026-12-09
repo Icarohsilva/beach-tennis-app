@@ -836,22 +836,38 @@ próprio arquivo.
 ### Abertura animada do app (`BrandSplash`)
 
 No app **instalado**, depois da tela de abertura do sistema (ícone sobre o azul, que não dá para
-animar), roda uma animação de ~2,8 s: a cúpula se desdobra em espelho formando o orbi, o orbi gira
-duas voltas e "Arena" + "Orbi" surgem embaixo. Componente em
+animar), roda uma animação de ~2,8 s: a cúpula aparece como fio de luz, acende e enche de branco, um
+reflexo de lente corre pela base e desce até embaixo, e "Arena" + "Orbi" entram da esquerda com
+rastro. É a animação que o dono mandou (um GIF de 9 quadros, 309x553, ~2 s), **refeita em CSS**: o GIF
+esticado para um celular sairia borrado e a 4 quadros por segundo. Componente em
 [components/pwa/BrandSplash.tsx](components/pwa/BrandSplash.tsx) com a linha do tempo em
-`brandSplash.module.css` (só `transform`/`opacity`); a imagem é `public/brand/arenaorbi-dome.png`.
+`brandSplash.module.css`; as imagens são `public/brand/arenaorbi-dome.png` (cúpula cheia, branca) e
+`arenaorbi-dome-line.png` (só o contorno fino, o "fio de luz"), ambas PNG cinza+alfa de 1200 px de
+largura, geradas da cúpula do logotipo.
+
+- **Relógio único de 2800 ms**: as camadas multi-etapa (fio, enchimento, brilhos, reflexo, ponta)
+  usam `animation: … 2800ms linear both` com percentual = ms / 28, e a tabela de tempos está no
+  cabeçalho do CSS. Os quadros do GIF dão a referência (cada um dura 220 ms): ao mexer, renderize os
+  instantes `i*220+60` pausando `document.getAnimations()` (`currentTime = t`) e compare lado a lado
+  com o GIF. Anima só `opacity`/`transform`; os brilhos são camadas com `filter: blur` **estático**
+  (máscara da própria cúpula + cor de fundo) que só mudam de opacidade; a exceção é o rastro do nome
+  (`text-shadow` horizontal que se recolhe, num texto pequeno por ~0,5 s).
+- **Cores do GIF** (branco `#fefefe` e dourado `#e3aa57`, fonte Sora 800): são as da arte que o dono
+  mandou, e **não** as do componente `Logo` do app (areia `#F3EDE2`/`#D9B98C`). Se a marca for
+  uniformizada, é este arquivo e o `Logo` que têm de concordar.
 
 - **Quando aparece** é decidido por [lib/pwa/splash.ts](lib/pwa/splash.ts), num script inline no
   `<body>` do layout raiz que roda ANTES do primeiro desenho (senão o app piscaria e só depois a
   animação o cobriria). Só em `display-mode: standalone` (ou `navigator.standalone` no iPhone) e
   **uma vez por sessão** (`sessionStorage`): voltar do segundo plano não repete, abrir de novo depois
   de fechado sim. No navegador comum nunca (seria um atraso na frente da landing e do login), e o
-  `display: none` faz o navegador nem baixar a imagem (é `background-image`). O script põe
+  `display: none` faz o navegador nem baixar as imagens (são `background-image`/`mask`). O script põe
   `data-splash` no `<html>`, por isso o `suppressHydrationWarning` ali.
 - **Pré-visualizar**: `?splash=1` em qualquer página força a animação, mesmo no navegador.
 - **Nunca prende o app**: sai sozinha no fim (`animationend`), um toque a encerra, e o CSS a
   esconde ao fim mesmo que o JavaScript não rode (`splashOut`, com `visibility: hidden`). Quem
-  pede **menos movimento** (`prefers-reduced-motion`) vê o orbi pronto e o nome em fade, 1,4 s.
+  pede **menos movimento** (`prefers-reduced-motion`) vê a cúpula pronta e o nome em fade, 1,4 s,
+  sem fio, reflexo nem rastro.
 - **Se mexer na linha do tempo**, `splashOut` (2800 ms, some a 85,7%) e `splashOutShort` (1400 ms)
   têm de acompanhar o total, senão a animação some antes de acabar ou fica parada na tela.
 - No jsdom o React escuta `webkitAnimationEnd` (não existe `AnimationEvent`); os testes disparam os

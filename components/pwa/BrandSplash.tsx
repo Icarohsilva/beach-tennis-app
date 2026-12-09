@@ -1,8 +1,10 @@
 'use client'
 
 // components/pwa/BrandSplash.tsx
-// Abertura animada do app instalado: a cúpula se desdobra em espelho, forma o orbi, gira, e o
-// nome "ArenaOrbi" surge embaixo. Dura ~2,8 s (a linha do tempo está em brandSplash.module.css).
+// Abertura animada do app instalado, refeita em CSS a partir do GIF que o dono mandou: a
+// cúpula aparece como fio de luz, acende e enche de branco, um reflexo de lente desce da base
+// até embaixo, e o nome "ArenaOrbi" entra com rastro. Dura ~2,8 s (a linha do tempo está em
+// brandSplash.module.css).
 //
 // Quem decide SE ela aparece é o script de `lib/pwa/splash.ts`, que põe `data-splash` no
 // <html> antes do primeiro desenho; sem o atributo o CSS mantém tudo em `display: none` (e o
@@ -31,22 +33,23 @@ export function BrandSplash() {
         if (e.target === e.currentTarget) setDone(true)
       }}
     >
+      <div className={styles.bg} />
       <div className={styles.stage}>
-        <div className={styles.orbWrap}>
-          <div className={styles.glow} />
-          <div className={styles.orb}>
-            <div className={`${styles.half} ${styles.top}`} />
-            {/* A dobradiça é a linha de base da cúpula: a cópia espelhada nasce dobrada
-                sobre a cúpula de cima (idêntica, ninguém vê) e se abre para baixo. */}
-            <div className={styles.hinge}>
-              <div className={`${styles.half} ${styles.mirror}`} />
-            </div>
-          </div>
+        <div className={styles.bloom} />
+        <div className={styles.flareWide} />
+        <div className={styles.dome}>
+          <div className={`${styles.layer} ${styles.fillGlow}`} />
+          <div className={`${styles.layer} ${styles.lineGlow}`} />
+          <div className={`${styles.layer} ${styles.fill}`} />
+          <div className={`${styles.layer} ${styles.line}`} />
+          <div className={styles.spark} />
         </div>
         <div className={styles.name}>
           <span className={styles.light}>{BRAND.wordmark.light}</span>
           <span className={styles.gold}>{BRAND.wordmark.gold}</span>
         </div>
+        <div className={styles.flareHot} />
+        <div className={styles.flareCore} />
       </div>
     </div>
   )
