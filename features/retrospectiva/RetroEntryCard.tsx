@@ -21,7 +21,7 @@ export function RetroEntryCard({ treinos }: RetroEntryCardProps) {
           {treinosLabel(treinos)}
         </p>
         <p className="mt-1 break-words text-sm text-white/80">
-          Veja como foi o seu ano e compartilhe.
+          Veja o seu 2026 na arena e compartilhe.
         </p>
       </div>
       {/* Link por fora, Button por dentro: o botão com superfície e sombra é o que se lê como

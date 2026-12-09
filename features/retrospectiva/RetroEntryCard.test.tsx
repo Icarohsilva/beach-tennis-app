@@ -38,8 +38,16 @@ describe('RetroEntryCard', () => {
 
   it('traz o convite em uma linha e não cita marca de terceiros', () => {
     const { container } = render(<RetroEntryCard treinos={5} />)
-    expect(screen.getByText('Veja como foi o seu ano e compartilhe.')).toBeInTheDocument()
+    expect(screen.getByText('Veja o seu 2026 na arena e compartilhe.')).toBeInTheDocument()
     expect(container.textContent ?? '').not.toMatch(/spotify|wrapped|instagram|strava/i)
+  })
+
+  // A base confiável começa em 22/07 (ATTENDANCE_TRACKING_START): o título dos cartões é "Seu 2026
+  // na {arena}" e nunca "seu ano". O card da home é a primeira coisa que o aluno lê, então a mesma
+  // regra vale aqui: nenhuma frase do card promete o ano inteiro.
+  it('não promete o ano inteiro: nada no card diz "ano"', () => {
+    const { container } = render(<RetroEntryCard treinos={5} />)
+    expect(container.textContent ?? '').not.toMatch(/\bano\b/i)
   })
 
   it('usa o gradiente de marca de destaque (a cor da arena vem das variáveis brand-*)', () => {
