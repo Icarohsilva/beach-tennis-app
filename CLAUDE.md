@@ -779,12 +779,17 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
 - **Wellhub/TotalPass**: o texto em `IntegracoesClient` diz como a academia nos acha no portal do
   parceiro, onde o nome continua ArenaHub até o cadastro lá ser trocado.
 - **Depoimento de cliente** (`app/page.tsx`): é citação, e não se reescreve a fala de quem a deu.
-- **Imagens raster com o nome desenhado**: `public/og.png` (a pré-visualização do link no WhatsApp
-  e nas redes, que ainda mostra "ARENAHUB") e `public/brand/arenahub-logo.png`. Precisam de arte
-  nova: sem ela, o link da arena compartilhado continua dizendo ArenaHub. As capturas de tela de
-  `public/faq/images` podem mostrar o logotipo antigo e não foram refeitas. Os ícones do PWA e
+- **Imagens raster com o nome desenhado**: `public/brand/arenahub-logo.png` ainda tem "ARENAHUB"
+  (não é usada pelo app, só por material de marketing) e precisa de arte nova. As capturas de tela
+  de `public/faq/images` podem mostrar o logotipo antigo e não foram refeitas. Os ícones do PWA e
   `arenahub-symbol*.png` são só a cúpula, sem nome, e não precisam mudar (o nome do arquivo é
   caminho, não texto visível).
+- **`public/og.png`** (prévia do link no WhatsApp e nas redes) já é a ArenaOrbi: cúpula do
+  `arenahub-logo.png` + "ArenaOrbi" em Sora 800, 1200x630. Foi montada à mão, não há arte oficial.
+  O `app/layout.tsx` a referencia como `/og.png?v=2`: as redes guardam a prévia pelo endereço da
+  imagem, e sem a versão na URL o WhatsApp seguiria mostrando a antiga. **Ao trocar a imagem de
+  novo, suba o número do `v`.** Link já compartilhado antes pode continuar com a prévia velha
+  (o cache é da rede social).
 - **PWA já instalado** guarda o nome antigo até ser reinstalado: é do sistema operacional.
 - Specs e planos em `docs/superpowers/` e o material em `docs/marketing/` são históricos.
 

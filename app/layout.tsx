@@ -29,7 +29,7 @@ export const metadata: Metadata = {
       'Aulas, turmas, créditos, check-in e pagamentos para academias, escolas esportivas e estúdios. 1º mês grátis.',
     url: SITE_URL,
     siteName: 'ArenaOrbi',
-    images: ['/og.png'],
+    images: ['/og.png?v=2'],
     locale: 'pt_BR',
     type: 'website',
   },
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     title: 'ArenaOrbi | Gestão para arenas e academias de esporte',
     description:
       'Aulas, turmas, créditos, check-in e pagamentos para academias, escolas esportivas e estúdios. 1º mês grátis.',
-    images: ['/og.png'],
+    images: ['/og.png?v=2'],
   },
 }
 
