@@ -212,13 +212,19 @@ describe('decisões de tratamento da landing', () => {
     expect(css.slice(i, css.indexOf('}', i))).toContain('var(--lift-3)')
   })
 
-  it('"Arena" e "Hub" são um item flex só, não dois', () => {
+  it('as duas metades do nome (Arena + Orbi) são um item flex só, não dois', () => {
     // .logo é flex com gap (símbolo + nome). Texto solto + <span> dentro dele
-    // viram DOIS itens flex, e o gap separa "Arena" de "Hub". A marca tem de
-    // estar embrulhada em um elemento único.
-    expect(page).not.toMatch(/(?<!<span className=\{s\.wordmark\}>)Arena<span className=\{s\.dot\}>Hub<\/span>/)
-    const embrulhadas = page.match(/<span className=\{s\.wordmark\}>Arena<span className=\{s\.dot\}>Hub<\/span><\/span>/g) ?? []
+    // viram DOIS itens flex, e o gap separa as duas metades. A marca tem de
+    // estar embrulhada em um elemento único. As metades vêm de BRAND.wordmark
+    // (lib/brand.ts): digitar o nome aqui foi o que deixou "ArenaHub" na landing
+    // depois da troca de nome.
+    expect(page).not.toMatch(/(?<!<span className=\{s\.wordmark\}>)\{BRAND\.wordmark\.light\}<span className=\{s\.dot\}>/)
+    const embrulhadas =
+      page.match(
+        /<span className=\{s\.wordmark\}>\{BRAND\.wordmark\.light\}<span className=\{s\.dot\}>\{BRAND\.wordmark\.gold\}<\/span><\/span>/g,
+      ) ?? []
     expect(embrulhadas).toHaveLength(2) // cabeçalho e rodapé
+    expect(page).not.toMatch(/Arena<span className=\{s\.dot\}>/) // nada de nome digitado à mão
   })
 
   it('nenhum rótulo de botão termina em seta, em nenhum componente da landing', () => {

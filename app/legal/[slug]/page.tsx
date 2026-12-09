@@ -5,6 +5,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { MarkdownDoc } from '@/components/docs/MarkdownDoc'
+import { BRAND } from '@/lib/brand'
 import { LEGAL_DOCUMENTS, type LegalSlug } from '@/lib/legal/documents'
 
 export const dynamicParams = false
@@ -38,7 +39,7 @@ export default function LegalDocPage({ params }: { params: { slug: string } }) {
       <header className="sticky top-0 z-10 border-b border-surface-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <span className="text-sm font-bold text-white">
-            <span className="text-brand-500">Arena</span>Hub · {doc.title}
+            {BRAND.wordmark.light}<span className="text-brand-400">{BRAND.wordmark.gold}</span> · {doc.title}
           </span>
           <Link
             href="/"

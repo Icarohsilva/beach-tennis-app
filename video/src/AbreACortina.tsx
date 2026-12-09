@@ -1,5 +1,5 @@
 // Modelo "Abre a Cortina" (30 s, 9:16). Motion graphics: o caos do WhatsApp
-// e a virada com a agenda do ArenaHub. Os textos são os de um roteiro; para um
+// e a virada com a agenda do ArenaOrbi. Os textos são os de um roteiro; para um
 // vídeo novo, troque as listas abaixo.
 import type { ReactNode } from 'react'
 import {
@@ -212,7 +212,7 @@ const Chaos = () => {
   )
 }
 
-/** 10-22 s: a mesma academia no ArenaHub. */
+/** 10-22 s: a mesma academia no ArenaOrbi. */
 const AgendaScene = () => {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -386,7 +386,7 @@ const Closing = () => {
         <Mascot size={260} />
       </div>
       <div style={{ fontSize: 110, fontWeight: 800, opacity: s }}>
-        Arena<span style={{ color: C.sand }}>Hub</span>
+        Arena<span style={{ color: C.sand }}>Orbi</span>
       </div>
       <div style={{ fontSize: 50, fontWeight: 600, opacity: pop(frame, fps, 12) }}>1º mês grátis, sem cartão</div>
       <div

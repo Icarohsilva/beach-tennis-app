@@ -1,4 +1,4 @@
-// D01-V1 "Tem vaga às 18h?": primeiro vídeo do Teatro ArenaHub, montado com as
+// D01-V1 "Tem vaga às 18h?": primeiro vídeo do Teatro ArenaOrbi, montado com as
 // imagens do Gemini (video/public/teatro) e a narração em video/public/audio/d01v1.
 // Tempo em segundos; as cenas seguem a ficha de montagem do roteiro (03-roteiros).
 import type { ReactNode } from 'react'
@@ -359,7 +359,7 @@ const Final = () => {
       {card && (
         <AbsoluteFill style={{ background: `rgba(11,27,51,${0.94 * p})`, alignItems: 'center', justifyContent: 'center', gap: 36 }}>
           <Img src={staticFile('cupula.png')} style={{ width: 460, transform: `scale(${p})` }} />
-          <div style={{ fontSize: 112, fontWeight: 800, opacity: p }}>Arena<Hl>Hub</Hl></div>
+          <div style={{ fontSize: 112, fontWeight: 800, opacity: p }}>Arena<Hl>Orbi</Hl></div>
           <div style={{ fontSize: 50, fontWeight: 600, opacity: p }}>Primeiro mês grátis, sem cartão</div>
           <div style={{ marginTop: 16, padding: '26px 64px', borderRadius: 999, background: `linear-gradient(90deg, ${C.sand}, ${C.sandDeep})`, color: C.navy, fontSize: 54, fontWeight: 800, opacity: p }}>
             arenahub.website

@@ -7,7 +7,7 @@ export const C = {
   bg: '#0b1b33',
   card: '#13284a',
   border: '#24426b',
-  sand: '#D9B98C', // areia dourada: o "Hub" da logo, destaque de texto
+  sand: '#D9B98C', // areia dourada: o "Orbi" da logo, destaque de texto
   sandDeep: '#A8834F', // dourado fundo: fim dos gradientes
   sandLight: '#F3EDE2', // areia clara: a cúpula e o "Arena"
   navy: '#0B1B33', // texto sobre fundo de areia (branco ali não se lê)

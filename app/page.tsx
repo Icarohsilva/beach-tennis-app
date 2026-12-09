@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
 import s from './landing.module.css'
+import { BRAND } from '@/lib/brand'
 import { WhatsAppChat } from './_landing/WhatsAppChat'
 import { Reveal } from './_landing/Reveal'
 import { LiveDemo } from './_landing/LiveDemo'
@@ -76,7 +77,7 @@ export default function LandingPage() {
               priority
               className={s.logoBadge}
             />
-            <span className={s.wordmark}>Arena<span className={s.dot}>Hub</span></span>
+            <span className={s.wordmark}>{BRAND.wordmark.light}<span className={s.dot}>{BRAND.wordmark.gold}</span></span>
           </div>
           <div className={s.navlinks}>
             <a href="#liga">Liga</a>
@@ -424,7 +425,7 @@ export default function LandingPage() {
                 height={16}
                 className={s.logoBadge}
               />
-              <span className={s.wordmark}>Arena<span className={s.dot}>Hub</span></span>
+              <span className={s.wordmark}>{BRAND.wordmark.light}<span className={s.dot}>{BRAND.wordmark.gold}</span></span>
             </div>
             <span>© 2026 · arenahub.website</span>
           </div>
