@@ -8,14 +8,78 @@ do $$ begin
   assert occupancy_period('2026-12-10', null, '21:00') is null;
 end $$;
 
--- backfill
-do $$ begin
-  assert (select count(*) from spaces where organization_id = '00000000-0000-0000-0000-0000000000a1') = 2;
-  assert (select name from spaces where organization_id = '00000000-0000-0000-0000-0000000000a1' and number = 1) = 'Espaço 1';
-  assert (select name from spaces where organization_id = '00000000-0000-0000-0000-0000000000a1' and number = 2) = 'Espaço 2';
-  assert (select sort_order from spaces where organization_id = '00000000-0000-0000-0000-0000000000a1' and number = 2) = 2;
-  assert (select count(*) from spaces where organization_id = '00000000-0000-0000-0000-0000000000a2') = 0;
+-- backfill + semente 1 e 2
+do $$
+declare
+  a1 uuid := '00000000-0000-0000-0000-0000000000a1';
+  a2 uuid := '00000000-0000-0000-0000-0000000000a2';
+  a3 uuid := '00000000-0000-0000-0000-0000000000a3';
+begin
+  assert (select count(*) from spaces where organization_id = a1) = 2;
+  assert (select name from spaces where organization_id = a1 and number = 1) = 'Espaço 1';
+  assert (select name from spaces where organization_id = a1 and number = 2) = 'Espaço 2';
+  assert (select sort_order from spaces where organization_id = a1 and number = 2) = 2;
+  -- academia sem quadra em uso ganha 1 e 2 (os formulários antigos sempre ofereciam as duas)
+  assert (select array_agg(number order by number) from spaces where organization_id = a2) = '{1,2}';
+  assert (select name from spaces where organization_id = a2 and number = 2) = 'Espaço 2';
+  assert (select bool_and(kind = 'court' and is_active) from spaces where organization_id = a2);
+  -- quem usa outra quadra fica com ela E com a semente
+  assert (select array_agg(number order by number) from spaces where organization_id = a3) = '{1,2,5}';
 end $$;
+
+-- o btree_gist vai para `extensions`, e a EXCLUDE e o índice GiST acham o opclass de uuid lá
+do $$ begin
+  assert (select n.nspname from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+          where e.extname = 'btree_gist') = 'extensions';
+  assert exists (select 1 from pg_indexes where indexname = 'space_occupancies_org_period_gist_idx'
+                 and indexdef like '%USING gist (organization_id, period)%');
+  assert exists (select 1 from pg_constraint where conname = 'space_occupancies_no_overlap');
+end $$;
+
+-- a semente não mexe no que já existe com o número: o espaço 2 de a1 renomeado, desativado e
+-- virado "outro" continua assim depois de a migração inteira rodar de novo (idempotente)
+update spaces set name = 'Quadra Central', kind = 'other', is_active = false, sort_order = 9
+  where organization_id = '00000000-0000-0000-0000-0000000000a1' and number = 2;
+\ir ../../supabase/migrations/20261208120000_spaces.sql
+do $$
+declare
+  a1 uuid := '00000000-0000-0000-0000-0000000000a1';
+begin
+  assert (select count(*) from spaces where organization_id = a1) = 2;
+  assert (select (name, kind, is_active, sort_order) from spaces where organization_id = a1 and number = 2)
+         = ('Quadra Central'::text, 'other'::text, false, 9);
+  assert (select count(*) from spaces where organization_id = '00000000-0000-0000-0000-0000000000a2') = 2;
+  assert (select count(*) from spaces where organization_id = '00000000-0000-0000-0000-0000000000a3') = 3;
+end $$;
+
+-- RLS: o admin lê os espaços da academia, mas não escreve pelo PostgREST (professor também é
+-- admin; espaço se cadastra só pela action do dono, com service role)
+set test.uid = '00000000-0000-0000-0000-0000000000f1';
+set role authenticated;
+do $$
+declare n int;
+begin
+  assert (select count(*) from spaces) = 2, 'admin deveria ler só os 2 espaços de a1';
+  begin
+    insert into spaces (organization_id, number, name)
+      values ('00000000-0000-0000-0000-0000000000a1', 7, 'Invasor');
+    assert false, 'authenticated inseriu em spaces';
+  exception when insufficient_privilege then null; end;
+  update spaces set name = 'Mexido' where organization_id = '00000000-0000-0000-0000-0000000000a1';
+  get diagnostics n = row_count;
+  assert n = 0, 'authenticated alterou spaces';
+  delete from spaces where organization_id = '00000000-0000-0000-0000-0000000000a1';
+  get diagnostics n = row_count;
+  assert n = 0, 'authenticated apagou spaces';
+  begin
+    insert into space_occupancies (organization_id, space_id, period, source_type, source_id)
+      select organization_id, id, occupancy_period('2026-12-10', '08:00', '09:00'), 'block', gen_random_uuid()
+      from spaces limit 1;
+    assert false, 'authenticated inseriu em space_occupancies';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set test.uid = '';
 
 do $$
 declare

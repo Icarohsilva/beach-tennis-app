@@ -24,7 +24,12 @@
 --
 -- Horário de referência: America/Sao_Paulo.
 
-create extension if not exists btree_gist;
+-- btree_gist (igualdade de uuid dentro de índice GiST) mora no schema `extensions`, como
+-- toda extensão no Supabase: em `public` ela aparece no linter e expõe as funções dela pela
+-- API. A EXCLUDE e o índice abaixo acham o opclass de uuid mesmo fora do search_path, porque
+-- o opclass PADRÃO de um tipo é procurado no catálogo inteiro, não por nome. Se a extensão já
+-- existir em outro schema, o `if not exists` não a move.
+create extension if not exists btree_gist with schema extensions;
 
 create table if not exists spaces (
   id uuid primary key default gen_random_uuid(),
@@ -67,8 +72,12 @@ alter table space_occupancies
   add constraint space_occupancies_forced_reason_chk
   check (forced = (forced_reason is not null));
 
-create index if not exists space_occupancies_org_period_idx
-  on space_occupancies (organization_id, lower(period));
+-- Toda leitura por academia pergunta "o que se sobrepõe a esta janela?" (`period && ...`: a
+-- agenda do dia, os conflitos de 90 dias, as forçadas à frente). Um btree em `lower(period)`
+-- não atende `&&`, e nenhuma consulta ordena ou filtra por `lower(period)`; o GiST
+-- (academia, período) atende as duas condições juntas.
+create index if not exists space_occupancies_org_period_gist_idx
+  on space_occupancies using gist (organization_id, period);
 
 -- Sem `add constraint if not exists` no Postgres: derruba e recria para ser idempotente.
 alter table space_occupancies drop constraint if exists space_occupancies_no_overlap;
@@ -77,7 +86,11 @@ alter table space_occupancies
   exclude using gist (space_id with =, period with &&) where (not forced);
 
 -- RLS: leitura do espaço para qualquer membro (o aluno precisa ver onde joga);
--- ocupação só para admin, e escrita só pelas funções security definer abaixo.
+-- ocupação só para admin. NENHUMA policy de escrita, nas duas tabelas: o app grava
+-- `spaces` só por server action com service role (que checa o DONO — professor também é
+-- admin e não cadastra espaço), e `space_occupancies` só pelas funções security definer
+-- abaixo. Uma policy de escrita para admin deixaria o professor editar espaço direto pelo
+-- PostgREST, por cima da trava de dono.
 alter table spaces enable row level security;
 alter table space_occupancies enable row level security;
 
@@ -85,10 +98,12 @@ drop policy if exists "spaces_select_org" on spaces;
 create policy "spaces_select_org" on spaces for select
   using (organization_id in (select auth_org_ids()));
 
+-- Hoje redundante com a de cima (todo admin é membro); fica para o admin continuar lendo
+-- tudo se a leitura do membro for estreitada (ex.: esconder espaço inativo do aluno).
 drop policy if exists "spaces_admin_all" on spaces;
-create policy "spaces_admin_all" on spaces for all
-  using (organization_id in (select auth_admin_org_ids()))
-  with check (organization_id in (select auth_admin_org_ids()));
+drop policy if exists "spaces_admin_select" on spaces;
+create policy "spaces_admin_select" on spaces for select
+  using (organization_id in (select auth_admin_org_ids()));
 
 drop policy if exists "space_occupancies_admin_select" on space_occupancies;
 create policy "space_occupancies_admin_select" on space_occupancies for select
@@ -195,6 +210,17 @@ from (
   union select organization_id, court from dayuse_recurrences
 ) used
 where organization_id is not null and court is not null and court > 0
+on conflict (organization_id, number) do nothing;
+
+-- Toda academia ganha os espaços 1 e 2, mesmo sem uso. Os formulários antigos sempre
+-- ofereciam as quadras 1 e 2, e o seletor novo só lista espaço cadastrado: sem isto a arena
+-- que só usava a quadra 1 perderia a quadra 2 dos formulários no dia da migração. `do nothing`
+-- deixa intacto o que já existe com esses números (backfill acima ou cadastro da academia),
+-- nome inclusive, e torna a semente idempotente.
+insert into spaces (organization_id, number, name, sort_order)
+select o.id, n.number, 'Espaço ' || n.number, n.number
+from organizations o
+cross join (values (1), (2)) as n(number)
 on conflict (organization_id, number) do nothing;
 
 -- Fotos dos espaços: bucket público (o preview/vitrine é buscado sem autenticação),

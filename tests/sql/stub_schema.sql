@@ -12,9 +12,15 @@ end $$;
 -- Como no Supabase: função nova em public nasce executável por anon/authenticated.
 -- Sem isto, um `revoke ... from public` incompleto passaria despercebido.
 alter default privileges in schema public grant execute on functions to anon, authenticated;
+-- Também como no Supabase: tabela nova em public nasce com todos os privilégios para
+-- anon/authenticated, e quem barra a escrita é a RLS. Sem isto, um teste de "authenticated não
+-- escreve" passaria pela falta de GRANT, sem medir a policy.
+alter default privileges in schema public grant all on tables to anon, authenticated;
 
 create schema if not exists auth;
 create schema if not exists storage;
+-- O Supabase instala extensões no schema `extensions` (btree_gist vai para lá).
+create schema if not exists extensions;
 
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('test.uid', true), '')::uuid $$;

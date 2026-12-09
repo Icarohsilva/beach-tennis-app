@@ -79,8 +79,15 @@ begin
   where source_type = p_type and source_id = p_source and forced_reason = 'admin';
 
   -- Sem academia ou sem período válido não há o que ocupar — e nenhum espaço é criado.
+  -- Quadras em ordem crescente, seja qual for a ordem recebida: `put_occupancy` toma um
+  -- lock por espaço, e duas origens que pegassem os mesmos espaços em ordens opostas
+  -- ({1,2} e {2,1}) se travariam uma à outra. Isto ordena DENTRO de uma chamada; o lote da
+  -- grade (várias sessões num INSERT) continua travando na ordem das linhas.
   if p_org is not null and p_period is not null then
-    foreach v_court in array coalesce(p_courts, '{}') loop
+    foreach v_court in array coalesce(
+      (select array_agg(distinct c order by c) from unnest(p_courts) as c where c is not null),
+      '{}'
+    ) loop
       v_space := space_id_for_court(p_org, v_court);
       if v_space is not null and not (v_space = any (v_keep)) then
         perform put_occupancy(p_org, v_space, p_period, p_type, p_source, v_space = any (v_admin));
@@ -281,31 +288,5 @@ revoke all on function classes_occupancy_trg() from public, anon, authenticated;
 revoke all on function dayuse_slots_occupancy_trg() from public, anon, authenticated;
 revoke all on function tournaments_occupancy_trg() from public, anon, authenticated;
 
--- 6. Backfill de 30 dias atrás em diante: só o futuro colide com encaixe novo, o passado
---    recente dá contexto à agenda, e o histórico antigo só alongaria a migração.
---    Idempotente: rodar de novo deixa cada origem igual. Ordem fixa (aulas, day use,
---    torneios; por data) para o resultado não depender da ordem física: numa sobreposição
---    que já existia, a primeira a ser gravada fica livre e a outra vira `conflict`.
-do $$
-declare
-  v_from date := (now() at time zone 'America/Sao_Paulo')::date - 30;
-  v_id uuid;
-begin
-  for v_id in
-    select id from class_sessions where session_date >= v_from order by session_date, id
-  loop
-    perform mirror_class_session(v_id);
-  end loop;
-
-  for v_id in
-    select id from dayuse_slots where date >= v_from order by date, start_time, id
-  loop
-    perform mirror_dayuse_slot(v_id);
-  end loop;
-
-  for v_id in
-    select id from tournaments where date >= v_from order by date, id
-  loop
-    perform mirror_tournament(v_id);
-  end loop;
-end $$;
+-- 6. O backfill das ocupações existentes está em 20261208120200_space_occupancy_backfill.sql:
+--    separado para esta migração (DDL e gatilhos) confirmar logo e soltar os locks dela.

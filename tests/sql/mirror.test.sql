@@ -217,3 +217,52 @@ begin
     reset role; assert false, 'anon chamou mirror_tournament';
   exception when insufficient_privilege then reset role; end;
 end $$;
+
+-- Quadras fora de ordem espelham igual, e são percorridas em ordem crescente: `put_occupancy`
+-- toma um lock por espaço, e duas origens com os mesmos espaços em ordens opostas se
+-- travariam. A ordem em que os espaços NOVOS são criados é a ordem da iteração (e dos locks).
+create temp table space_creation_order (seq serial, number int);
+create function log_space_creation() returns trigger language plpgsql as $$
+begin
+  insert into space_creation_order (number) values (new.number);
+  return null;
+end $$;
+create trigger log_space_creation after insert on spaces
+  for each row execute function log_space_creation();
+
+do $$
+declare
+  org uuid := gen_random_uuid();
+  t uuid := gen_random_uuid();
+  ids uuid[];
+begin
+  insert into organizations (id) values (org);
+  insert into tournaments (id, organization_id, date, court_numbers, start_time, end_time)
+    values (t, org, current_date + 3, '{3,1,2,3}', '08:00', '12:00');
+  assert (select array_agg(number order by seq) from space_creation_order) = '{1,2,3}',
+    'os espaços deveriam ser percorridos em ordem crescente';
+  assert (select array_agg(s.number order by s.number)
+          from space_occupancies o join spaces s on s.id = o.space_id where o.source_id = t) = '{1,2,3}';
+  -- o mesmo conjunto em outra ordem não mexe em nada: as linhas ficam no lugar
+  select array_agg(id order by id) into ids from space_occupancies where source_id = t;
+  update tournaments set court_numbers = '{2,3,1}' where id = t;
+  assert (select array_agg(id order by id) from space_occupancies where source_id = t) = ids;
+end $$;
+
+drop trigger log_space_creation on spaces;
+drop function log_space_creation();
+
+-- o backfill (arquivo próprio) é idempotente: rodado de novo sobre o próprio resultado, não
+-- muda nada. (Uma passada depois de mudar a turma reescreve as sessões dos últimos 30 dias
+-- pelo horário novo — é o que o backfill faz de propósito; por isso a prova roda duas vezes.)
+\ir ../../supabase/migrations/20261208120200_space_occupancy_backfill.sql
+create temp table occ_before as
+  select id, space_id, period, forced, forced_reason from space_occupancies;
+\ir ../../supabase/migrations/20261208120200_space_occupancy_backfill.sql
+do $$ begin
+  assert (select count(*) from space_occupancies) = (select count(*) from occ_before);
+  assert not exists (
+    select id, space_id, period, forced, forced_reason from space_occupancies
+    except select * from occ_before
+  ), 'o backfill de novo mudou ocupações';
+end $$;
