@@ -479,7 +479,8 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   reexporta) até o menor entre hoje (BRT) e `RETRO_YEAR_END` (31/12). Antes do corte a frequência não
   era rastreada (ninguém conferiu aquelas aulas), então contar para trás seria chute. Por isso o
   título é **"Seu 2026 na {arena}"** e a legenda diz o período ("22 jul a 8 dez"), nunca "seu ano":
-  a base começa em julho.
+  a base começa em julho. A regra vale para todo texto que o aluno lê, inclusive o convite do card
+  da `/home` (`RetroEntryCard.test.tsx` barra a palavra "ano" no card).
 - **Três números, três definições.** *Presenças* = `attendance.status = 'present'`, de qualquer
   origem. *Check-ins* = `self_checkins` `validated` + `checkins` de parceiro (Wellhub/TotalPass), um
   por linha, **com ou sem aula ligada** (em produção, 555 de 802 check-ins de parceiro não têm aula e
@@ -550,8 +551,8 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   (`grep -rn "2026" features/retrospectiva lib/retrospectiva app/api/retrospectiva "app/(dashboard)/retrospectiva" "app/(admin)/admin/retrospectiva"`)
   está em: as quatro manchetes de [lib/retrospectiva/cards.ts](lib/retrospectiva/cards.ts) ("Seu 2026
   na…", "Meu 2026 na…", "O 2026 da…", "Nosso 2026 na…"); `cardImageFilename` em
-  [lib/retrospectiva/share.ts](lib/retrospectiva/share.ts); "Sua retrospectiva 2026" em
-  `RetroEntryCard.tsx`; o `aria-label` de `RetroDeck.tsx` e `RetroStage.tsx`; "para montar o seu
+  [lib/retrospectiva/share.ts](lib/retrospectiva/share.ts); "Sua retrospectiva 2026" e "Veja o seu 2026 na arena…"
+  em `RetroEntryCard.tsx`; o `aria-label` de `RetroDeck.tsx` e `RetroStage.tsx`; "para montar o seu
   2026" em `app/(dashboard)/retrospectiva/page.tsx`; e o `<h1>` de `app/(admin)/admin/retrospectiva/page.tsx`.
   O rótulo do menu do admin ("Retrospectiva", em `app/(admin)/layout.tsx`) não leva ano; o resto do
   grep são comentários e fixtures de teste.
