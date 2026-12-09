@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ImageResponse } from 'next/og'
+import sharp from 'sharp'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 import type { ArenaBrand } from './loaders'
 import { ARENA_NAME_SIZE, CONTENT_WIDTH, renderCardImage } from './cardImage'
@@ -208,5 +209,52 @@ describe('renderCardImage', () => {
     expectStoryPng(semSora)
     expect(segunda.byteLength).toBe(primeira.byteLength)
     expect(semSora.byteLength).not.toBe(primeira.byteLength)
+  })
+
+  it('o rodapé ArenaOrbi é desenhado e não encosta no conteúdo do cartão mais cheio', async () => {
+    // O rodapé tem ~85 px (símbolo, nome e slogan) e o conteúdo mora numa caixa de
+    // `overflow: hidden` que encolhe para dar lugar a ele. Se um dia o rodapé crescer, o
+    // cartão mais cheio perde a última linha SEM erro nenhum. Por isso a prova é nos pixels:
+    // o `resumo` com o nome de arena de 60 letras (manchete de 4 linhas, 3 estatísticas e
+    // a nota) é o pior caso, e entre a última linha dele e o rodapé tem de sobrar respiro.
+    const name = 'Arena Beach Tennis e Esportes de Areia Costa Dourada Norte 2'
+    const resumo: RetroCard = {
+      kind: 'resumo',
+      eyebrow: 'Resumo',
+      headline: `Meu 2026 na ${name}`,
+      stats: [
+        { value: '12.345', label: 'treinos' },
+        { value: '12.345', label: 'presenças confirmadas' },
+        { value: '12.345', label: 'check-ins realizados' },
+      ],
+      note: '22 jul a 8 dez',
+    }
+
+    const { data, info } = await sharp(Buffer.from(await pngOf(resumo, { ...ARENA, name })))
+      .greyscale()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+
+    // Linhas com tinta clara (texto), fora a margem lateral; juntas em blocos de linhas.
+    const inked: number[] = []
+    for (let y = 0; y < info.height; y++) {
+      let hit = false
+      for (let x = 60; x < info.width - 60 && !hit; x++) hit = data[y * info.width + x] > 110
+      if (hit) inked.push(y)
+    }
+    const blocks: Array<[number, number]> = []
+    for (const y of inked) {
+      const last = blocks[blocks.length - 1]
+      if (last && y - last[1] <= 3) last[1] = y
+      else blocks.push([y, y])
+    }
+
+    // O último bloco é o rodapé (símbolo e texto se sobrepõem na vertical); o de antes é a nota.
+    expect(blocks.length).toBeGreaterThan(2)
+    const [footer, note] = [blocks[blocks.length - 1], blocks[blocks.length - 2]]
+    expect(footer[1] - footer[0]).toBeGreaterThan(60)
+    expect(footer[0] - note[1]).toBeGreaterThanOrEqual(16)
+    // E o rodapé fica dentro da zona segura de baixo (250 px do fim).
+    expect(footer[1]).toBeLessThanOrEqual(info.height - 250)
   })
 })

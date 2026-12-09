@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
   })
 
   const ics = buildIcsCalendar(
-    `Agenda ${org?.name ?? 'ArenaHub'}`,
+    `Agenda ${org?.name ?? 'ArenaOrbi'}`,
     events,
     new Date().toISOString(),
   )

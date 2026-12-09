@@ -1,6 +1,6 @@
 'use client'
 // components/ui/CookieBanner.tsx
-// Aviso informativo, não um consent manager com opt-in granular: hoje o ArenaHub usa
+// Aviso informativo, não um consent manager com opt-in granular: hoje o ArenaOrbi usa
 // SOMENTE o cookie de sessão do Supabase Auth (estritamente necessário — LGPD art. 6º,
 // VI exige transparência, não opt-in, quando não há cookie opcional). Se um dia entrar
 // qualquer analytics/pixel de terceiro, ESTE componente deve ser trocado por um consent

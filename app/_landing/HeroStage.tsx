@@ -100,7 +100,7 @@ export function HeroStage() {
               <span className={s.phTag}>confirmada</span>
             </div>
             <div className={s.phCard}>
-              <div className={s.phCardT}>Open ArenaHub</div>
+              <div className={s.phCardT}>Open ArenaOrbi</div>
               <div className={s.phCardS}>Sáb, 12 jul · inscrições abertas</div>
             </div>
           </div>

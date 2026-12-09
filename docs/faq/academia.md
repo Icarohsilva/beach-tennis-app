@@ -1,6 +1,6 @@
-# Manual da Academia | ArenaHub
+# Manual da Academia | ArenaOrbi
 
-> Guia completo para arenas e academias que estão conhecendo o **ArenaHub** agora.
+> Guia completo para arenas e academias que estão conhecendo o **ArenaOrbi** agora.
 > Cobre do zero: **cadastro da academia → configuração → integrações (Mercado Pago e Wellhub) → cadastro de alunos → gestão do dia a dia.**
 >
 > Cada seção traz o passo a passo, a tela real do sistema e um bloco **🔧 Nos bastidores** explicando o que acontece no banco de dados / na infraestrutura.
@@ -16,7 +16,7 @@
 
 - [Instale o app no seu celular](#instale-o-app-no-seu-celular)
 
-1. [O que é o ArenaHub](#1-o-que-é-o-arenahub)
+1. [O que é o ArenaOrbi](#1-o-que-é-o-arenaorbi)
 2. [Cadastro da academia](#2-cadastro-da-academia)
 3. [Onboarding: endereço, esportes e marca](#3-onboarding-endereço-esportes-e-marca)
 4. [Painel administrativo (Dashboard)](#4-painel-administrativo-dashboard)
@@ -45,14 +45,14 @@ hora, pagamento confirmado.
 
 ![Passo a passo de instalação no iPhone](images/instalar-ios.gif)
 
-1. Abra o ArenaHub no **Safari** (não pelo Instagram nem pelo Chrome).
+1. Abra o ArenaOrbi no **Safari** (não pelo Instagram nem pelo Chrome).
 2. Toque no botão **Compartilhar**, na barra de baixo.
 3. Role o menu e toque em **"Adicionar à Tela de Início"**.
 4. Toque em **"Adicionar"** no canto superior direito.
 
 ### No Android
 
-Abra o ArenaHub e toque em **Instalar** no aviso que aparece. Se ele não
+Abra o ArenaOrbi e toque em **Instalar** no aviso que aparece. Se ele não
 aparecer, use os três pontinhos do Chrome → **"Instalar aplicativo"**.
 
 ### Ative as notificações
@@ -65,11 +65,11 @@ Você pode mandar este link direto para seus alunos: **arenahub.website/instalar
 
 ---
 
-## 1. O que é o ArenaHub
+## 1. O que é o ArenaOrbi
 
-O ArenaHub é um sistema de **gestão para academias e escolas esportivas**: beach tennis, padel, futevôlei, crossfit, pilates, futebol, luta e qualquer outra modalidade que dá aulas e tem alunos. Ele resolve o "fim do caderninho e do grupo de WhatsApp lotado": agenda de aulas, controle de presença, cobrança de mensalidades/avulsas, comunidade, torneios e notificações, tudo em um só lugar.
+O ArenaOrbi é um sistema de **gestão para academias e escolas esportivas**: beach tennis, padel, futevôlei, crossfit, pilates, futebol, luta e qualquer outra modalidade que dá aulas e tem alunos. Ele resolve o "fim do caderninho e do grupo de WhatsApp lotado": agenda de aulas, controle de presença, cobrança de mensalidades/avulsas, comunidade, torneios e notificações, tudo em um só lugar.
 
-![Landing page do ArenaHub](images/landing.png)
+![Landing page do ArenaOrbi](images/landing.png)
 
 O sistema é **multi-inquilino (multi-tenant)**: cada academia é uma organização isolada. Dono, professores e alunos são vinculados à academia por uma **membership** (vínculo com papel). A mesma pessoa pode ser aluno de uma academia e dono de outra. Os papéis são por academia, não globais.
 
@@ -280,7 +280,7 @@ A aba **Integrações** conecta o **gateway de pagamento**, detalhado nas próxi
 
 ## 8. Integração com o banco (Mercado Pago)
 
-O ArenaHub recebe pagamentos de alunos (planos, aula avulsa, day use) **direto na conta Mercado Pago da própria academia**, via marketplace/OAuth. Ou seja: o dinheiro cai na conta da arena, não numa conta intermediária.
+O ArenaOrbi recebe pagamentos de alunos (planos, aula avulsa, day use) **direto na conta Mercado Pago da própria academia**, via marketplace/OAuth. Ou seja: o dinheiro cai na conta da arena, não numa conta intermediária.
 
 ![Financeiro: integrações (Mercado Pago)](images/admin-financeiro-integracoes.png)
 
@@ -293,7 +293,7 @@ O ArenaHub recebe pagamentos de alunos (planos, aula avulsa, day use) **direto n
 
 1. Vá em **Financeiro → Integrações**.
 2. No cartão **Mercado Pago**, clique em **Conectar Mercado Pago**.
-3. Você é levado ao site oficial do Mercado Pago (`auth.mercadopago.com`) para **autorizar** o ArenaHub a criar cobranças em nome da sua conta.
+3. Você é levado ao site oficial do Mercado Pago (`auth.mercadopago.com`) para **autorizar** o ArenaOrbi a criar cobranças em nome da sua conta.
 4. Após autorizar, o Mercado Pago redireciona de volta e a conta aparece como **conectada**.
 
 Enquanto não está conectado, o cartão exibe o status **"Não conectado"**.
@@ -303,7 +303,7 @@ Enquanto não está conectado, o cartão exibe o status **"Não conectado"**.
 >   `https://auth.mercadopago.com/authorization?client_id={MP_APP_ID}&response_type=code&platform_id=mp&state={assinado}&redirect_uri={SITE}/api/integrations/mercadopago/callback`.
 > - O **`state`** é assinado com o segredo da aplicação (`MP_APP_SECRET`) e carrega `orgId`/`userId`: protege contra CSRF e identifica de qual academia veio a conexão.
 > - No callback, o `code` é trocado por tokens (`mpExchangeOAuthCode`) e salvo em **`org_gateway_accounts`** (`gateway = 'mercadopago'`, `status`, `mp_user_id`, `token_expires_at` + tokens). O token é renovado automaticamente (`mpRefreshOAuthToken`).
-> - **Credenciais da plataforma** (definidas pela ArenaHub, não pela academia): variáveis de ambiente `MP_APP_ID` e `MP_APP_SECRET`. Se ausentes, o botão retorna "Integração indisponível no momento".
+> - **Credenciais da plataforma** (definidas pela ArenaOrbi, não pela academia): variáveis de ambiente `MP_APP_ID` e `MP_APP_SECRET`. Se ausentes, o botão retorna "Integração indisponível no momento".
 > - Cobranças usam: **preapproval** (assinaturas/mensalidades recorrentes) e **Checkout Pro** (aula avulsa e day use). Os pagamentos confirmam via **webhook** do Mercado Pago.
 
 ### 8.3 Desconectar
@@ -324,7 +324,7 @@ Ao fechar o contrato com a Wellhub, a academia recebe as credenciais da **Access
 
 | Campo | O que é / onde consegue |
 |---|---|
-| **URL de webhook** | Gerada pelo ArenaHub: `/api/webhooks/wellhub`. **Copie e cadastre na Wellhub**: é para lá que a Wellhub envia os check-ins. |
+| **URL de webhook** | Gerada pelo ArenaOrbi: `/api/webhooks/wellhub`. **Copie e cadastre na Wellhub**: é para lá que a Wellhub envia os check-ins. |
 | **Gym ID (Wellhub)** | Identificador da sua unidade na Wellhub. |
 | **Webhook secret** | Segredo compartilhado usado para **validar a assinatura** dos webhooks. |
 | **API key (Access Control)** | Chave que **valida** o acesso do aluno na hora do check-in e **gera o pagamento** para a academia. |
@@ -336,7 +336,7 @@ Clique em **Conectar**. O status muda de **"Desconectado"** para conectado.
 
 1. O aluno faz check-in pelo app da Wellhub na sua arena.
 2. A Wellhub dispara um webhook para `/api/webhooks/wellhub`.
-3. O ArenaHub identifica a academia pelo **Gym ID**, valida a **assinatura** do webhook e registra o check-in.
+3. O ArenaOrbi identifica a academia pelo **Gym ID**, valida a **assinatura** do webhook e registra o check-in.
 4. Se a academia informou a **API key**, o sistema também chama o endpoint **validate** da Wellhub para confirmar o acesso e gerar o pagamento.
 
 ### 9.3 Check-ins pendentes
@@ -363,22 +363,22 @@ Ao vincular, o ID do parceiro é gravado no aluno: os próximos check-ins dele p
 
 ### 9.4 TotalPass
 
-A integração com a **TotalPass** segue outra lógica: em vez de colar a URL do ArenaHub no portal do parceiro (como na Wellhub), é o **ArenaHub que se registra na TotalPass por você** — a academia só cola uma chave.
+A integração com a **TotalPass** segue outra lógica: em vez de colar a URL do ArenaOrbi no portal do parceiro (como na Wellhub), é o **ArenaOrbi que se registra na TotalPass por você** — a academia só cola uma chave.
 
 **O que você precisa (credencial)**
 
 | Campo | O que é / onde consegue |
 |---|---|
-| **place_api_key** | Portal de Parceiros da TotalPass → **Integrações** → **Configurar integrações** → selecione **ArenaHub** → **Gerar place_api_key**. |
+| **place_api_key** | Portal de Parceiros da TotalPass → **Integrações** → **Configurar integrações** → selecione **ArenaOrbi** → **Gerar place_api_key**. |
 | **Ambiente** | **Sandbox** (testes) ou **Produção**. |
 
-Cole a `place_api_key` no cartão **TotalPass**, em **Integrações**, e clique em **Conectar**. O ArenaHub autentica na TotalPass e registra o webhook de check-in automaticamente — não existe campo de "Gym ID" ou "webhook secret" para digitar aqui, como há no cartão da Wellhub: são gerados pelo próprio sistema.
+Cole a `place_api_key` no cartão **TotalPass**, em **Integrações**, e clique em **Conectar**. O ArenaOrbi autentica na TotalPass e registra o webhook de check-in automaticamente — não existe campo de "Gym ID" ou "webhook secret" para digitar aqui, como há no cartão da Wellhub: são gerados pelo próprio sistema.
 
 **Como funciona o check-in**
 
 1. O aluno solicita entrada pelo app da TotalPass na sua arena.
-2. A TotalPass envia o evento ao ArenaHub, com uma confirmação válida por **90 minutos**.
-3. O ArenaHub casa o aluno pelo código da TotalPass, confirma o check-in dentro da janela e registra a presença. O valor por check-in é configurado na mesma seção **Parceiros** do Financeiro, igual à Wellhub.
+2. A TotalPass envia o evento ao ArenaOrbi, com uma confirmação válida por **90 minutos**.
+3. O ArenaOrbi casa o aluno pelo código da TotalPass, confirma o check-in dentro da janela e registra a presença. O valor por check-in é configurado na mesma seção **Parceiros** do Financeiro, igual à Wellhub.
 
 Check-ins sem aluno casado caem na mesma seção **Check-ins pendentes** da Wellhub, para vincular manualmente.
 
@@ -391,7 +391,7 @@ Se a academia usa outro banco/gateway (Pagar.me, Asaas, Stripe, PagSeguro…), h
 Preencha **Banco/gateway** e **Observações** e clique em **Enviar solicitação**.
 
 > **🔧 Nos bastidores** (`requestGatewayIntegration`)
-> - Grava a solicitação em **`gateway_integration_requests`** (`organization_id`, `requested_by`, `gateway_name`, `notes`). É uma fila de pedidos que a equipe ArenaHub avalia, não conecta automaticamente.
+> - Grava a solicitação em **`gateway_integration_requests`** (`organization_id`, `requested_by`, `gateway_name`, `notes`). É uma fila de pedidos que a equipe ArenaOrbi avalia, não conecta automaticamente.
 
 ---
 
@@ -477,7 +477,7 @@ No bloco **Adicionar professor**, informe **Nome, Email, Telefone** e uma **Senh
 
 ## 15. Assinatura da plataforma
 
-A academia usa o ArenaHub via **assinatura mensal**. O **primeiro mês é grátis** (30 dias de trial). Um banner no topo do painel lembra quantos dias faltam; ao fim do período, é preciso assinar para manter o painel ativo.
+A academia usa o ArenaOrbi via **assinatura mensal**. O **primeiro mês é grátis** (30 dias de trial). Um banner no topo do painel lembra quantos dias faltam; ao fim do período, é preciso assinar para manter o painel ativo.
 
 ![Assinatura da plataforma](images/admin-assinatura.png)
 

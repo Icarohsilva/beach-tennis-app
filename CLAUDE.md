@@ -531,6 +531,16 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   com a tabela REAL de avanços da Sora 600, porque o `textOverflow` do Satori perde as reticências. A
   logo ([features/retrospectiva/logo.ts](features/retrospectiva/logo.ts)) é enfeite: falha vira "sem
   logo", e se o Satori a recusar ao desenhar (SVG sem `viewBox`) a rota tenta de novo sem ela.
+- **Rodapé de marca na imagem** (`BrandFooter` em `cardImage.tsx`): símbolo da cúpula, "ArenaOrbi"
+  em duas cores e o slogan, em TODO cartão. A imagem circula no Stories e no WhatsApp sem a tela do
+  app em volta, e sem isso ninguém sabe de onde ela veio. Nome e slogan saem de `lib/brand.ts`; o
+  símbolo é um PNG de 6,5 KB embutido como data URI em
+  [features/retrospectiva/brandMark.ts](features/retrospectiva/brandMark.ts), e **não** lido de
+  `public/` com `fs`: o rastreador da Vercel não vê esse caminho (a mesma armadilha da Sora), então
+  o arquivo funcionaria no `next dev` e sumiria no deploy. O rodapé tem ~85 px e a caixa do
+  conteúdo (`overflow: hidden`) encolhe para dar lugar a ele; o `resumo` com a arena de 60 letras é o
+  pior caso e sobra ~38 px até o rodapé. `cardImage.test.tsx` mede isso nos pixels: rodapé maior
+  que o respiro faria o cartão cheio perder a última linha SEM erro nenhum.
 - **Nome de aluno só na tela do dono, nunca em imagem:** `buildOrgCards` recebe só números, e os
   nomes existem apenas em `OrgRetro.topStudents` (a lista "Mais assíduos").
 - **Palco do deck** ([features/retrospectiva/RetroStage.tsx](features/retrospectiva/RetroStage.tsx))
@@ -708,13 +718,14 @@ mudam só a cor.
 ### Design System
 
 Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:
-"Arena" em areia clara #F3EDE2, "Hub" em areia dourada #D9B98C). Key Tailwind tokens:
+"Arena" em areia clara #F3EDE2, "Orbi" em areia dourada #D9B98C; nome e slogan em
+[lib/brand.ts](lib/brand.ts), ver "Marca ArenaOrbi" abaixo). Key Tailwind tokens:
 
 ```
 bg-surface        #0b1b33  (page background, azul-marinho)
 bg-surface-card   #13284a  (cards/panels)
 border-surface-border  #24426b
-text-brand-400    #d9b98c  (areia da logo: destaque em texto, o "Hub" do Logo)
+text-brand-400    #d9b98c  (areia da logo: destaque em texto, o "Orbi" do Logo)
 text-brand-500    #a8834f  (dourado: cor-base da escala, default de academia sem cor)
 Gradiente de marca: bg-gradient-to-br from-brand-600 to-brand-800 (headers/CTAs de destaque)
 ```
@@ -734,6 +745,51 @@ depois de uma revalidação. Em `/admin/torneios` ele guarda "Páginas de evento
 Torneio", que antes empurravam a lista para a segunda rolagem; a lista é agrupada por status
 em `groupTournamentsByStatus` ([lib/torneios/statusGroups.ts](lib/torneios/statusGroups.ts)):
 em andamento, inscrições abertas, rascunhos e **encerrados sempre por último**.
+
+### Marca ArenaOrbi
+
+O produto se chamava **ArenaHub** e passou a **ArenaOrbi**. O nome, a divisão do logotipo
+("Arena" + "Orbi") e o slogan vivem em [lib/brand.ts](lib/brand.ts) (`BRAND`): o `Logo` e a imagem
+da Retrospectiva leem dali, e texto novo que cite o produto deve usar `BRAND.name` em vez de
+digitar o nome. O slogan ("Gestão de arenas e academias") foi tirado de
+`docs/marketing/reels/01-base-de-conhecimento-arenahub.md`; **não há arte nova da marca**, o
+símbolo continua sendo a cúpula, então confirme o slogan com o dono antes de divulgar.
+
+A troca foi só no que o usuário **lê**: títulos e `siteName` do `app/layout.tsx`, `manifest.json`,
+landing, FAQ, instruções de instalação do PWA, push, mensagens de cobrança do painel da
+plataforma e o aviso de cookies. Foi feita por substituição que distingue maiúscula
+(`ArenaHub` → `ArenaOrbi`), de propósito: domínio, e-mail e identificador estão em minúscula e
+ficam de fora sozinhos.
+
+**O que ficou como ArenaHub, de propósito** (cada item muda dado que já existe fora do código ou
+quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
+
+- **Links, domínios e e-mails** (`arenahub.app`, `arenahub.website`, remetente das notificações,
+  `mailto:`): o dono vai trocar a parte de links depois. Os modelos de e-mail do Supabase Auth são
+  do painel do Supabase, não do repo.
+- **Identificadores gravados**: chaves de cookie, `localStorage` e nomes de evento, e o
+  `UID`/`PRODID` do feed `.ics` (`lib/aulas/icsFeed.ts`). Trocar o UID faria todo calendário
+  assinado duplicar cada aula; trocar cookie/storage derruba preferência e sessão.
+- **Cobrança no Mercado Pago**: `PLATFORM_PLAN.reason` (`lib/billing/platformPlan.ts`) é o texto
+  da assinatura já criada no gateway.
+- **Documentos legais** (`docs/legal/`): termos e políticas têm aceite versionado, e mexer no texto
+  sem nova versão invalida o aceite. Peça revisão jurídica e suba versão.
+- **Prefixo dos contatos do WhatsApp** (`CONTACT_NAME_PREFIX`): é o nome que já está salvo no
+  celular de quem importou os contatos de um torneio; mudar partiria a busca em dois nomes.
+- **Wellhub/TotalPass**: o texto em `IntegracoesClient` diz como a academia nos acha no portal do
+  parceiro, onde o nome continua ArenaHub até o cadastro lá ser trocado.
+- **Depoimento de cliente** (`app/page.tsx`): é citação, e não se reescreve a fala de quem a deu.
+- **Imagens raster com o nome desenhado**: `public/og.png` (a pré-visualização do link no WhatsApp
+  e nas redes, que ainda mostra "ARENAHUB") e `public/brand/arenahub-logo.png`. Precisam de arte
+  nova: sem ela, o link da arena compartilhado continua dizendo ArenaHub. As capturas de tela de
+  `public/faq/images` podem mostrar o logotipo antigo e não foram refeitas. Os ícones do PWA e
+  `arenahub-symbol*.png` são só a cúpula, sem nome, e não precisam mudar (o nome do arquivo é
+  caminho, não texto visível).
+- **PWA já instalado** guarda o nome antigo até ser reinstalado: é do sistema operacional.
+- Specs e planos em `docs/superpowers/` e o material em `docs/marketing/` são históricos.
+
+**Para regenerar o símbolo da Retrospectiva** (`brandMark.ts`), o comando está no cabeçalho do
+próprio arquivo.
 
 ### Carregamento na navegação
 

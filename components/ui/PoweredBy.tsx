@@ -13,7 +13,7 @@ export function PoweredBy({ className = '' }: { className?: string }) {
     >
       <span>Powered by</span>
       <Image src={SYMBOL} alt="" aria-hidden width={24} height={10} className="object-contain opacity-70" />
-      <span className="font-semibold text-slate-400">ArenaHub</span>
+      <span className="font-semibold text-slate-400">ArenaOrbi</span>
     </a>
   )
 }

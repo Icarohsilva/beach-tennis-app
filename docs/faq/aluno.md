@@ -1,6 +1,6 @@
-# Manual do Aluno | ArenaHub
+# Manual do Aluno | ArenaOrbi
 
-> Guia completo para o **aluno** que vai usar o ArenaHub no dia a dia.
+> Guia completo para o **aluno** que vai usar o ArenaOrbi no dia a dia.
 > Cobre do zero: **cadastro pelo link da academia (ou senha temporária) → primeiro acesso → agendar aulas, day use, financeiro, Liga (ranking) com os vídeos das quadras, torneios e perfil.**
 >
 > Cada seção traz o passo a passo, a tela real do app e um bloco **🔧 Nos bastidores** explicando o que o sistema faz por baixo dos panos.
@@ -32,7 +32,7 @@
 
 ## Instale o app no seu celular
 
-O ArenaHub funciona melhor instalado: abre direto da tela de início, sem digitar
+O ArenaOrbi funciona melhor instalado: abre direto da tela de início, sem digitar
 endereço, e é a única forma de receber os avisos de aula cancelada, vaga liberada
 na fila e lembrete de treino.
 
@@ -42,7 +42,7 @@ O iPhone não tem botão de instalar. O caminho é pelo Safari:
 
 ![Passo a passo de instalação no iPhone](images/instalar-ios.gif)
 
-1. Abra o ArenaHub no **Safari**. Pelo Instagram, pelo Facebook ou pelo Chrome
+1. Abra o ArenaOrbi no **Safari**. Pelo Instagram, pelo Facebook ou pelo Chrome
    não funciona, o menu deles não tem a opção.
 2. Toque no botão **Compartilhar** (o quadradinho com a seta pra cima, na barra
    de baixo).
@@ -51,7 +51,7 @@ O iPhone não tem botão de instalar. O caminho é pelo Safari:
 
 ### No Android
 
-Bem mais rápido: abra o ArenaHub e toque em **Instalar** no aviso que aparece.
+Bem mais rápido: abra o ArenaOrbi e toque em **Instalar** no aviso que aparece.
 Se o aviso não aparecer, toque nos três pontinhos do Chrome e escolha
 **"Instalar aplicativo"**.
 
@@ -67,7 +67,7 @@ lado do endereço no navegador e libere as notificações do site.
 
 ## 1. Como entrar na academia
 
-Há **duas formas** de você virar aluno de uma academia no ArenaHub.
+Há **duas formas** de você virar aluno de uma academia no ArenaOrbi.
 
 ### A) Cadastro pelo link de convite
 
@@ -274,7 +274,7 @@ Liga: ninguém recebe notificação a cada mudança de posição.
 ganhando pontos normalmente; só os outros alunos não veem sua posição.
 
 **Vídeos das quadras.** As gravações das câmeras ficam num bloco dentro da Liga (antes eram uma
-aba própria). Faça login com as credenciais do próprio site de vídeos — o ArenaHub só exibe a
+aba própria). Faça login com as credenciais do próprio site de vídeos — o ArenaOrbi só exibe a
 página e não guarda essa senha. Se ela não carregar dentro do app, use **Abrir em nova aba**. Se
 não aparecer nada, a academia ainda não cadastrou a URL.
 
@@ -333,6 +333,6 @@ A aba **Perfil** concentra seus dados pessoais, segurança, créditos, acesso de
 5. **Perfil**: completar dados, ID de parceiro, gênero e ficha médica.
 6. Assistir aos **vídeos das quadras** e participar dos **Torneios**.
 
-> **Instale o app:** adicione o ArenaHub à tela inicial (PWA) para receber notificações push e abrir mais rápido.
+> **Instale o app:** adicione o ArenaOrbi à tela inicial (PWA) para receber notificações push e abrir mais rápido.
 >
 > **Manual complementar:** a operação da academia está em [`academia.md`](academia.md).

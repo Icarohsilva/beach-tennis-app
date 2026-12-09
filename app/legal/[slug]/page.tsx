@@ -15,7 +15,7 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   const doc = LEGAL_DOCUMENTS[params.slug as LegalSlug]
-  return { title: doc ? `${doc.title} | ArenaHub` : 'Documento legal | ArenaHub' }
+  return { title: doc ? `${doc.title} | ArenaOrbi` : 'Documento legal | ArenaOrbi' }
 }
 
 function loadContent(file: string): string {

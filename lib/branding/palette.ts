@@ -4,7 +4,7 @@
 // Todas têm contraste garantido no tema escuro e com texto branco.
 
 export const ALLOWED_BRAND_COLORS = [
-  '#a8834f', // areia dourada (default ArenaHub)
+  '#a8834f', // areia dourada (default ArenaOrbi)
   '#f97316', // laranja (o default antigo: academia que o escolheu continua com ele)
   '#7c3aed', // violeta
   '#2563eb', // azul

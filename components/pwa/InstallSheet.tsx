@@ -80,7 +80,7 @@ export function InstallSheet({
 
         {decision === 'install-android' && (
           <>
-            <h2 className="mb-1 pr-8 text-base font-bold text-white">Instalar o ArenaHub?</h2>
+            <h2 className="mb-1 pr-8 text-base font-bold text-white">Instalar o ArenaOrbi?</h2>
             <p className="mb-4 text-sm text-slate-400">
               Um toque e ele vira app de verdade no seu celular. Abre mais rápido e te avisa das
               suas aulas.
@@ -101,7 +101,7 @@ export function InstallSheet({
             <div className="mb-1 flex items-center gap-2 pr-8">
               <Share size={18} className="shrink-0 text-brand-500" />
               <h2 className="text-base font-bold text-white">
-                Bota o ArenaHub na sua tela de início 🏐
+                Bota o ArenaOrbi na sua tela de início 🏐
               </h2>
             </div>
             <p className="mb-4 text-sm text-slate-400">

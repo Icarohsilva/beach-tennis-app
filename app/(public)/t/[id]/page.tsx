@@ -71,7 +71,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .not('status', 'eq', 'draft')
     .single()
 
-  if (!t) return { title: 'Torneio | ArenaHub' }
+  if (!t) return { title: 'Torneio | ArenaOrbi' }
 
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://arenahub.website'
   const images = t.cover_image_url

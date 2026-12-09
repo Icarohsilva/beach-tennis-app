@@ -87,7 +87,7 @@ async function loadArena(slug: string): Promise<ArenaRow | null> {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const org = await loadArena(params.slug)
-  if (!visible(org)) return { title: 'Arena | ArenaHub' }
+  if (!visible(org)) return { title: 'Arena | ArenaOrbi' }
 
   const local = [org.neighborhood, org.city, org.state].filter(Boolean).join(', ')
   const sports = org.sports.map((s) => sportChip(s).label).join(' · ')

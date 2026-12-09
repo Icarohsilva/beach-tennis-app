@@ -154,7 +154,7 @@ export async function createTrialBooking(input: TrialBookingInput): Promise<Tria
     if (userErr || !created?.user) {
       if (userErr?.message?.toLowerCase().includes('already')) {
         return {
-          error: 'Este e-mail já tem conta no ArenaHub. Entre com sua senha para marcar a experimental.',
+          error: 'Este e-mail já tem conta no ArenaOrbi. Entre com sua senha para marcar a experimental.',
           loginRequired: true,
         }
       }
