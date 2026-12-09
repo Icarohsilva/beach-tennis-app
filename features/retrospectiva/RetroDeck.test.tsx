@@ -56,6 +56,10 @@ function mockMotionPreference(reduced: boolean) {
 }
 
 beforeEach(() => {
+  focusVisible = true
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+    return selector === ':focus-visible' ? focusVisible : matchesOriginal.call(this, selector)
+  })
   vi.useFakeTimers()
   shareMock.mockReset()
   shareMock.mockResolvedValue('shared')
@@ -67,6 +71,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.mocked(Element.prototype.matches).mockRestore()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(window, 'matchMedia')
@@ -79,6 +84,35 @@ const advance = (ms: number) =>
   act(() => {
     vi.advanceTimersByTime(ms)
   })
+
+/** Deixa as promises pendentes (o `shareCardImage` mockado) terminarem dentro de `act`. */
+const settle = () =>
+  act(async () => {
+    await Promise.resolve()
+  })
+
+/** O botão de compartilhar do deck. */
+const compartilhar = () => screen.getByRole('button', { name: 'Compartilhar este cartão' })
+
+/**
+ * O `:focus-visible` do jsdom depende de estado interno (resultado diferente conforme o que
+ * rodou antes), então o teste o controla: foco de teclado por padrão, e `focoPorPonteiro()`
+ * simula o clique/toque que o Chrome também foca mas NÃO marca como `:focus-visible`.
+ * Quem de fato decide isso é o navegador; a sonda em Chromium real cobre esse lado.
+ */
+let focusVisible = true
+const matchesOriginal = Element.prototype.matches
+
+/** Foca como o teclado faria. */
+const focarPorTeclado = (el: HTMLElement) =>
+  act(() => {
+    el.focus()
+  })
+
+/** Daqui em diante o foco chega como se viesse de clique ou toque. */
+function focoPorPonteiro() {
+  focusVisible = false
+}
 
 /** Toque rápido: o dedo desce, sobe e o navegador dispara o click. */
 function tap(zone: HTMLElement, heldMs = 80) {
@@ -351,10 +385,12 @@ describe('RetroDeck: contagem dos números', () => {
 })
 
 describe('RetroDeck: compartilhar', () => {
-  it('o botão compartilha a imagem do cartão atual', () => {
+  it('o botão compartilha a imagem do cartão atual', async () => {
     render(<RetroDeck cards={CARDS} scope="aluno" />)
     fireEvent.click(screen.getByRole('button', { name: 'Compartilhar este cartão' }))
     expect(shareMock).toHaveBeenCalledWith('/api/retrospectiva/card/abertura', 'retrospectiva-2026-abertura.png')
+    // Deixa o primeiro compartilhamento terminar: com um em andamento o botão não aceita outro.
+    await settle()
 
     fireEvent.click(proximo())
     fireEvent.click(screen.getByRole('button', { name: 'Compartilhar este cartão' }))
@@ -425,5 +461,219 @@ describe('RetroDeck: cache da imagem', () => {
     })
     fireEvent.click(proximo())
     expect(heading()).toBe('Dias em que você treinou')
+  })
+})
+
+describe('RetroDeck: rodapé não engole toques', () => {
+  // O jsdom não tem hit-testing: o que dá para travar aqui é a ESTRUTURA. Num navegador
+  // real (Chromium, 320x568 e 375x812) o `elementFromPoint` da faixa de baixo cai nas zonas
+  // de navegação, e é isso que esta estrutura garante.
+  it('só o botão de compartilhar recebe toque: o rodapé e o contêiner de dentro ignoram', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const region = screen.getByRole('region', { name: 'Retrospectiva 2026' })
+    const botao = compartilhar()
+    expect(botao.className).toContain('pointer-events-auto')
+
+    const ancestrais: HTMLElement[] = []
+    for (let el = botao.parentElement; el && el !== region; el = el.parentElement) ancestrais.push(el)
+    expect(ancestrais.length).toBeGreaterThanOrEqual(2)
+    for (const el of ancestrais) expect(el.className).not.toContain('pointer-events-auto')
+
+    // O rodapé (filho direto do deck) e o contêiner que centraliza o botão: ambos "none".
+    const rodape = ancestrais[ancestrais.length - 1]
+    expect(rodape.parentElement).toBe(region)
+    expect(rodape.className).toContain('pointer-events-none')
+    const centralizador = botao.parentElement?.parentElement
+    expect(centralizador?.className).toContain('pointer-events-none')
+    expect(centralizador?.className).toContain('justify-center')
+  })
+
+  it('a mensagem de status também não captura toque', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    expect(screen.getByRole('status').className).not.toContain('pointer-events-auto')
+  })
+})
+
+describe('RetroDeck: botão de compartilhar entre cartões', () => {
+  it('é o MESMO elemento depois de trocar de cartão, à mão ou sozinho', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const antes = compartilhar()
+    fireEvent.click(proximo())
+    expect(compartilhar()).toBe(antes)
+    advance(6000)
+    expect(heading()).toBe('Meu 2026 na Arena Sol')
+    expect(compartilhar()).toBe(antes)
+  })
+
+  it('mantém o foco depois de avançar à mão', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const botao = compartilhar()
+    focarPorTeclado(botao)
+    fireEvent.click(proximo())
+    expect(heading()).toBe('Dias em que você treinou')
+    expect(document.activeElement).toBe(botao)
+  })
+
+  it('mantém o foco depois do avanço automático (foco de clique não pausa o deck)', () => {
+    focoPorPonteiro()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const botao = compartilhar()
+    focarPorTeclado(botao)
+    advance(6000)
+    expect(heading()).toBe('Dias em que você treinou')
+    expect(document.activeElement).toBe(botao)
+  })
+})
+
+describe('RetroDeck: pausa por foco de teclado', () => {
+  const posicao = () => screen.getByText(/^Cartão \d de 3$/).textContent
+
+  it('com o foco dentro do deck o avanço automático não dispara; ao sair, retoma de onde parou', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    advance(4000)
+    focarPorTeclado(compartilhar())
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+
+    act(() => {
+      compartilhar().blur()
+    })
+    // Sobravam 2000 ms: o tempo com foco não contou.
+    advance(1999)
+    expect(posicao()).toBe('Cartão 1 de 3')
+    advance(1)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('passar o foco de um controle do deck para outro não retoma o relógio', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const fill = screen.getByTestId('retro-progress').children[0].firstElementChild as HTMLElement
+    focarPorTeclado(compartilhar())
+    fireEvent.focusOut(compartilhar(), { relatedTarget: proximo() })
+    // Entre o blur e o foco seguinte o relógio não chega a retomar (o foco só trocou de lugar).
+    expect(fill.style.animationPlayState).toBe('paused')
+    focarPorTeclado(proximo())
+    advance(60_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+  })
+
+  it('foco que veio de clique ou toque não pausa (o Chrome foca o botão tocado)', () => {
+    focoPorPonteiro()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    focarPorTeclado(proximo())
+    advance(6000)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('apertar uma tecla dentro do deck pausa, mesmo com o foco vindo do clique', () => {
+    focoPorPonteiro()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    focarPorTeclado(proximo())
+    fireEvent.keyDown(proximo(), { key: 'ArrowRight' })
+    expect(posicao()).toBe('Cartão 2 de 3')
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 2 de 3')
+    act(() => {
+      proximo().blur()
+    })
+    advance(6000)
+    expect(posicao()).toBe('Cartão 3 de 3')
+  })
+
+  it('compõe com o segurar: qualquer uma das razões basta para pausar', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    focarPorTeclado(compartilhar())
+    fireEvent.pointerDown(proximo())
+    fireEvent.pointerLeave(proximo())
+    // Soltou o dedo, mas o foco continua dentro.
+    advance(60_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+
+    fireEvent.pointerDown(proximo())
+    act(() => {
+      compartilhar().blur()
+    })
+    // Saiu o foco, mas o dedo continua segurando.
+    advance(60_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+
+    fireEvent.pointerLeave(proximo())
+    advance(5999)
+    expect(posicao()).toBe('Cartão 1 de 3')
+    advance(1)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('a barra de progresso para junto com o foco', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const fill = screen.getByTestId('retro-progress').children[0].firstElementChild as HTMLElement
+    expect(fill.style.animationPlayState).toBe('running')
+    focarPorTeclado(compartilhar())
+    expect(fill.style.animationPlayState).toBe('paused')
+    act(() => {
+      compartilhar().blur()
+    })
+    expect(fill.style.animationPlayState).toBe('running')
+  })
+})
+
+describe('RetroDeck: pausa enquanto compartilha', () => {
+  const posicao = () => screen.getByText(/^Cartão \d de 3$/).textContent
+
+  function compartilhamentoPendente() {
+    let terminar: (resultado: 'shared' | 'downloaded' | 'error' | 'cancelled') => void = () => {}
+    shareMock.mockReturnValue(
+      new Promise((resolve) => {
+        terminar = resolve
+      }),
+    )
+    return {
+      terminar: (resultado: 'shared' | 'downloaded' | 'error' | 'cancelled') =>
+        act(async () => {
+          terminar(resultado)
+        }),
+    }
+  }
+
+  it('o relógio não corre com o compartilhamento em andamento e retoma quando ele termina', async () => {
+    const pendente = compartilhamentoPendente()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    advance(4000)
+    fireEvent.click(compartilhar())
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+
+    await pendente.terminar('shared')
+    // Sobravam 2000 ms dos 6000.
+    advance(1999)
+    expect(posicao()).toBe('Cartão 1 de 3')
+    advance(1)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('o "Gerando…" sobrevive à troca de cartão à mão, e o resultado de um cartão que já saiu não vira mensagem', async () => {
+    const pendente = compartilhamentoPendente()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    fireEvent.click(compartilhar())
+    fireEvent.click(proximo())
+    expect(heading()).toBe('Dias em que você treinou')
+    expect(compartilhar()).toHaveTextContent('Gerando…')
+    expect(compartilhar()).toHaveAttribute('aria-disabled', 'true')
+
+    await pendente.terminar('downloaded')
+    expect(compartilhar()).not.toHaveAttribute('aria-disabled')
+    expect(compartilhar()).toHaveTextContent('Compartilhar')
+    // "Imagem baixada." falaria do cartão anterior.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('terminando no mesmo cartão, a mensagem aparece e some ao trocar de cartão', async () => {
+    shareMock.mockResolvedValue('downloaded')
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    fireEvent.click(compartilhar())
+    await settle()
+    expect(screen.getByRole('status')).toHaveTextContent('Imagem baixada.')
+    fireEvent.click(proximo())
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 })

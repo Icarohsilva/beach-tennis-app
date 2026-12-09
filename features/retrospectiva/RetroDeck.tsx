@@ -13,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type FocusEvent,
   type MouseEvent,
 } from 'react'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
@@ -61,6 +62,21 @@ function subscribeVisibility(onChange: () => void): () => void {
 }
 const getPageHidden = (): boolean => document.hidden
 const getServerPageHidden = (): boolean => false
+
+/**
+ * O foco que chegou foi de TECLADO (ou de leitor de tela)? Clicar num botão com o mouse
+ * ou com o dedo também o foca no Chrome, e pausar o deck por isso o deixaria parado
+ * depois do primeiro toque. `:focus-visible` separa os dois casos; onde o seletor não
+ * existe, pausar é o lado seguro (quem lê pausa; quem toca não tinha foco no Safari).
+ */
+function isKeyboardFocus(target: EventTarget): boolean {
+  if (!(target instanceof Element)) return true
+  try {
+    return target.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Cache da imagem
@@ -116,16 +132,22 @@ export function RetroDeck({ cards, scope }: RetroDeckProps) {
   const pageHidden = useSyncExternalStore(subscribeVisibility, getPageHidden, getServerPageHidden)
   const [index, setIndex] = useState(0)
   const [holding, setHolding] = useState(false)
+  // Foco de teclado dentro do deck e compartilhamento em andamento: mais duas razões
+  // para o relógio parar (WCAG 2.2.2: conteúdo que se move sozinho por mais de 5 s
+  // precisa de pausa que o teclado alcance).
+  const [keyboardFocus, setKeyboardFocus] = useState(false)
+  const [shareBusy, setShareBusy] = useState(false)
 
   const last = cards.length - 1
   // `cards` pode encolher com o deck aberto: o índice nunca aponta para fora da lista.
   const current = Math.min(index, Math.max(last, 0))
   const card: RetroCard | undefined = cards[current]
 
-  // Só corre o relógio com o cartão à vista, sem dedo segurando, sem movimento
-  // reduzido e antes do último (o deck não dá a volta).
+  // Só corre o relógio com o cartão à vista, sem dedo segurando, sem foco de teclado
+  // dentro do deck, sem compartilhamento em andamento, sem movimento reduzido e antes do
+  // último (o deck não dá a volta). Qualquer uma das razões basta para parar.
   const advancing = !reduced && current < last
-  const running = advancing && !holding && !pageHidden
+  const running = advancing && !holding && !pageHidden && !keyboardFocus && !shareBusy
 
   // Quanto falta do cartão. Pausar e retomar não pode devolver os 6 s inteiros (quem
   // segura repetidas vezes nunca sairia do cartão), então o saldo é guardado por cartão.
@@ -219,8 +241,19 @@ export function RetroDeck({ cards, scope }: RetroDeckProps) {
         // que nunca recebeu o click (o navegador não o dispara em todo gesto longo)
         // não pode engolir esta ativação.
         swallowClick.current = false
+        // Tecla apertada aqui dentro é uso por teclado, ainda que o foco tenha chegado
+        // por clique: o deck fica parado até o foco sair dele.
+        setKeyboardFocus(true)
         if (event.key === 'ArrowRight') step(1)
         else if (event.key === 'ArrowLeft') step(-1)
+      }}
+      onFocus={(event: FocusEvent) => setKeyboardFocus(isKeyboardFocus(event.target))}
+      onBlur={(event: FocusEvent) => {
+        // Só conta como sair quando o foco vai para FORA do deck: passar de uma zona
+        // para o botão de compartilhar não é sair.
+        const next = event.relatedTarget
+        if (next instanceof Node && event.currentTarget.contains(next)) return
+        setKeyboardFocus(false)
       }}
       className="relative mx-auto h-[100dvh] w-full max-w-md overflow-hidden bg-surface text-white"
     >
@@ -265,10 +298,14 @@ export function RetroDeck({ cards, scope }: RetroDeckProps) {
 
       <p className="sr-only" aria-live="polite">{`Cartão ${current + 1} de ${cards.length}`}</p>
 
-      {/* O wrapper não captura toque (as zonas de baixo seguem recebendo); só o botão. */}
+      {/* O rodapé inteiro ignora o toque (`pointer-events-none`, também o contêiner de
+          dentro): as zonas de navegação continuam recebendo em toda a faixa de baixo,
+          onde fica o polegar. Só o botão de compartilhar se declara alvo de toque. */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-4 pb-safe">
-        <div className="pointer-events-auto flex justify-center pb-4 pt-2">
-          <ShareCardButton key={card.kind} kind={card.kind} scope={scope} />
+        <div className="pointer-events-none flex justify-center pb-4 pt-2">
+          {/* Sem `key`: remontar ao trocar de cartão tirava o foco do botão e descartava
+              o "Gerando…" em andamento. */}
+          <ShareCardButton kind={card.kind} scope={scope} onBusyChange={setShareBusy} />
         </div>
       </div>
     </div>
