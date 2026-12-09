@@ -19,8 +19,7 @@ import type { RetroCard } from '@/lib/retrospectiva/cards'
 // depende da sessão, então nunca é estática.
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-// Mesmo teto da `/home` no caminho do OCR: a partida a frio do renderizador (Satori + o
-// wasm do resvg) somada à leitura da arena inteira, no cartão do dono, passa do padrão.
+// Mesmo teto da `/home` no OCR: partida a frio do renderizador wasm + leitura da arena inteira.
 export const maxDuration = 20
 
 /**
