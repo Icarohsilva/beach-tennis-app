@@ -35,7 +35,7 @@ export function WhatsAppChat() {
         <div className={s.panel} role="dialog" aria-label="Conversar pelo WhatsApp">
           <div className={s.header}>
             <div className={s.avatar} aria-hidden="true">
-              <span>AH</span>
+              <span>AO</span>
             </div>
             <div className={s.headerText}>
               <strong>ArenaOrbi</strong>
