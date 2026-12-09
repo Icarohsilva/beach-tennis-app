@@ -32,9 +32,23 @@ function hexToTriplet(hex: string): string {
   return `${r} ${g} ${b}`
 }
 
-export function accentVars(color: unknown): Record<string, string> {
+// Cor fora da allowlist (ou nula) cai na areia default; o casamento ignora maiúsculas.
+function scaleFor(color: unknown): Scale {
   const key = isAllowedBrandColor(color) ? (color as string).toLowerCase() : DEFAULT_BRAND_COLOR
-  const scale = SCALES[key] ?? SCALES[DEFAULT_BRAND_COLOR]
+  return SCALES[key] ?? SCALES[DEFAULT_BRAND_COLOR]
+}
+
+/**
+ * Hex de UM tom da escala da cor de marca, para quem não pode usar as variáveis CSS
+ * (a imagem da Retrospectiva é desenhada pelo Satori, sem Tailwind nem `var()`).
+ * Mesma normalização do `accentVars`; o 500 é a própria cor da allowlist.
+ */
+export function brandHex(color: unknown, stop: 400 | 500 | 600 | 700 | 800 = 500): string {
+  return scaleFor(color)[STOPS.indexOf(stop)]
+}
+
+export function accentVars(color: unknown): Record<string, string> {
+  const scale = scaleFor(color)
   const vars: Record<string, string> = {}
   STOPS.forEach((stop, i) => {
     vars[`--brand-${stop}`] = hexToTriplet(scale[i])
