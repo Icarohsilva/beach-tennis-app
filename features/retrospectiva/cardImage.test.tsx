@@ -6,6 +6,7 @@ import type { ArenaBrand } from './loaders'
 import { ARENA_NAME_SIZE, CONTENT_WIDTH, renderCardImage } from './cardImage'
 import { ellipsize } from './ellipsize'
 import { loadSoraFonts } from './fonts'
+import { logoMemo } from './logo'
 import { readPngSize } from './testing/pngSize'
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
@@ -44,6 +45,9 @@ const OPENING_CARD: RetroCard = {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  // A logo fica lembrada por instância (também a que falhou, por 2 min); sem limpar, a
+  // primeira resposta de `fetch` falsa valeria para todos os testes seguintes, que usam a mesma URL.
+  logoMemo.clear()
 })
 
 async function pngOf(card: RetroCard, arena: ArenaBrand, options?: Parameters<typeof renderCardImage>[2]) {
