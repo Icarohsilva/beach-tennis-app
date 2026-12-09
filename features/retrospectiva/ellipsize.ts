@@ -69,10 +69,11 @@ export const FALLBACK_ADVANCE = 660
 
 /**
  * Folga, em px, que `ellipsize` deixa livre dentro da caixa. A tabela é exata para a
- * soma dos avanços, mas o Satori aplica kerning e arredonda por glifo; 80 px (cerca de
- * 2 letras a 42 px) cobre isso com sobra. Conferido contra o PNG de verdade com nomes
- * cheios de m e w: o texto real terminou 25 a 40 px ANTES do que a tabela prevê, e a
- * última reticência ficou a mais de 100 px da borda que a corta.
+ * soma dos avanços, mas o Satori aplica kerning e arredonda por glifo, então o render
+ * não coincide com ela por pouco. Medido no PNG real de 8 nomes (m e w, caixa alta, só
+ * "i"), o último pixel de tinta ficou de 4 px ANTES a 7 px DEPOIS do fim que a tabela
+ * prevê, e a última reticência parou a 79 px ou mais da borda que corta (990). Os 80 px
+ * (cerca de 2 letras a 42 px) são, portanto, margem pura: cerca de 11 vezes o pior desvio.
  */
 export const SLACK_PX = 80
 

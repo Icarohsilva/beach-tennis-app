@@ -1,6 +1,7 @@
 // lib/retrospectiva/stats.ts
-// Estatísticas da Retrospectiva de UM aluno. Puro, sem I/O: recebe as linhas já
-// lidas e filtradas (RetroRows) e devolve só números e datas.
+// Estatísticas da Retrospectiva: as de UM aluno (`computeStudentStats`) e as da arena
+// inteira, para o dono (`computeOrgStats`). Puro, sem I/O: recebe as linhas já lidas e
+// filtradas (RetroRows) e devolve só números e datas.
 //
 // Datas são strings `YYYY-MM-DD`. Todo cálculo de calendário (dia da semana,
 // semana) usa aritmética UTC sobre a string: `new Date('2026-09-01')` e
