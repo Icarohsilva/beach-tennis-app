@@ -11,7 +11,9 @@
 // estilos repetidos abaixo — não há Tailwind nem classe aqui dentro.
 import { ImageResponse } from 'next/og'
 import { brandHex } from '@/lib/branding/theme'
+import { BRAND } from '@/lib/brand'
 import type { RetroCard, RetroStat } from '@/lib/retrospectiva/cards'
+import { SYMBOL_DATA_URI, SYMBOL_HEIGHT, SYMBOL_WIDTH } from './brandMark'
 import { ellipsize } from './ellipsize'
 import { loadSoraFonts, type SoraFont } from './fonts'
 import { loadLogoDataUri } from './logo'
@@ -28,13 +30,17 @@ const PAD_X = 90
 /** Largura útil do cartão (entre as margens). Exportada para o teste do corte. */
 export const CONTENT_WIDTH = WIDTH - PAD_X * 2
 
-// Paleta fixa da identidade ArenaHub (a escala `brand` varia por arena; estas não).
+// Paleta fixa da identidade da plataforma (a escala `brand` varia por arena; estas não).
 const NAVY = '#0b1b33'
 const SAND_LIGHT = '#F3EDE2'
 const SAND_GOLD = '#D9B98C'
 
 /** Altura máxima da logo; a largura acompanha a proporção. */
 const LOGO_HEIGHT = 120
+
+/** Altura do símbolo da plataforma no rodapé; a largura sai da proporção do arquivo. */
+const FOOTER_SYMBOL_HEIGHT = 64
+const FOOTER_SYMBOL_WIDTH = Math.round((FOOTER_SYMBOL_HEIGHT * SYMBOL_WIDTH) / SYMBOL_HEIGHT)
 
 /** Hex "#rrggbb" + opacidade → "rgba(r, g, b, a)" (o Satori não lê hex com alfa). */
 function withAlpha(hex: string, alpha: number): string {
@@ -181,6 +187,49 @@ function ArenaMark({ arena, logo }: { arena: ArenaBrand; logo: string | null }) 
   )
 }
 
+/**
+ * Assinatura da plataforma no rodapé: símbolo, nome e slogan. A imagem circula no Stories
+ * e no WhatsApp sem a tela do app em volta, então é ela que diz de onde o cartão veio.
+ */
+function BrandFooter() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      {/* Satori desenha <img> com data URI; next/image não existe aqui. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={SYMBOL_DATA_URI}
+        alt=""
+        width={FOOTER_SYMBOL_WIDTH}
+        height={FOOTER_SYMBOL_HEIGHT}
+        style={{ width: FOOTER_SYMBOL_WIDTH, height: FOOTER_SYMBOL_HEIGHT }}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', marginLeft: 24 }}>
+        <div style={{ display: 'flex' }}>
+          <div style={{ display: 'flex', fontFamily: 'Sora', fontWeight: 800, fontSize: 46, lineHeight: 1.1, color: SAND_LIGHT }}>
+            {BRAND.wordmark.light}
+          </div>
+          <div style={{ display: 'flex', fontFamily: 'Sora', fontWeight: 800, fontSize: 46, lineHeight: 1.1, color: SAND_GOLD }}>
+            {BRAND.wordmark.gold}
+          </div>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            marginTop: 4,
+            fontFamily: 'Sora',
+            fontWeight: 600,
+            fontSize: 25,
+            lineHeight: 1.2,
+            color: withAlpha(SAND_LIGHT, 0.72),
+          }}
+        >
+          {BRAND.slogan}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function cardTree(card: RetroCard, arena: ArenaBrand, logo: string | null) {
   const accent = brandHex(arena.brandColor, 400)
   const deep = brandHex(arena.brandColor, 700)
@@ -286,15 +335,7 @@ function cardTree(card: RetroCard, arena: ArenaBrand, logo: string | null) {
         ) : null}
       </div>
 
-      {/* Rodapé discreto: assina o cartão sem competir com ele. */}
-      <div style={{ display: 'flex', alignItems: 'center', opacity: 0.7 }}>
-        <div style={{ display: 'flex', fontFamily: 'Sora', fontWeight: 800, fontSize: 34, color: SAND_LIGHT }}>
-          Arena
-        </div>
-        <div style={{ display: 'flex', fontFamily: 'Sora', fontWeight: 800, fontSize: 34, color: SAND_GOLD }}>
-          Hub
-        </div>
-      </div>
+      <BrandFooter />
     </div>
   )
 }

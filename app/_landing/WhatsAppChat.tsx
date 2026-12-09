@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import s from './whatsapp-chat.module.css'
 
 const PHONE = '5531996313913'
-const DEFAULT_MESSAGE = 'Olá! Vim pelo site do ArenaHub e queria saber mais.'
+const DEFAULT_MESSAGE = 'Olá! Vim pelo site do ArenaOrbi e queria saber mais.'
 
 export function WhatsAppChat() {
   const [open, setOpen] = useState(false)
@@ -38,7 +38,7 @@ export function WhatsAppChat() {
               <span>AH</span>
             </div>
             <div className={s.headerText}>
-              <strong>ArenaHub</strong>
+              <strong>ArenaOrbi</strong>
               <span><span className={s.dot} /> Geralmente responde em minutos</span>
             </div>
             <button className={s.close} onClick={() => setOpen(false)} aria-label="Fechar">×</button>

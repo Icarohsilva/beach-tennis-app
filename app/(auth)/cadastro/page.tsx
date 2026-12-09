@@ -222,7 +222,7 @@ function CadastroInner() {
     )
   }
 
-  // Visitante NÃO logado com convite válido: pergunta se já tem conta na ArenaHub
+  // Visitante NÃO logado com convite válido: pergunta se já tem conta na ArenaOrbi
   // antes de mostrar o formulário — evita que quem já tem conta tente recadastrar.
   if (orgName && !loggedIn && !showForm) {
     return (
@@ -235,7 +235,7 @@ function CadastroInner() {
             para entrar na <span className="text-brand-400">{orgName}</span>.
           </p>
         </div>
-        <p className="text-sm text-slate-300 text-center mb-4">Você já tem conta na ArenaHub?</p>
+        <p className="text-sm text-slate-300 text-center mb-4">Você já tem conta na ArenaOrbi?</p>
         <div className="flex flex-col gap-3">
           <Link
             href={`/login?convite=${encodeURIComponent(inviteCode)}`}

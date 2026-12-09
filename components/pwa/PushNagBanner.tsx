@@ -50,7 +50,7 @@ export function PushNagBanner({
         <BellOff className="h-4 w-4 shrink-0 text-slate-400" />
         <span className="min-w-0 flex-1">
           {standalone
-            ? 'As notificações estão bloqueadas. Libere nas configurações do celular, em Notificações → ArenaHub.'
+            ? 'As notificações estão bloqueadas. Libere nas configurações do celular, em Notificações → ArenaOrbi.'
             : 'As notificações estão bloqueadas no navegador. Toque no cadeado 🔒 ao lado do endereço pra liberar.'}
         </span>
         <Link

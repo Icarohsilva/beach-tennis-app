@@ -47,7 +47,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
               <ShieldCheck className="h-4 w-4 text-white" />
             </span>
             <span className="text-sm font-bold">
-              ArenaHub <span className="text-slate-500">· Plataforma</span>
+              ArenaOrbi <span className="text-slate-500">· Plataforma</span>
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-3">

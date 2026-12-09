@@ -32,7 +32,7 @@ export function isRecentAcademy(createdAt: string, now: Date, days = RECENT_ACAD
 export function buildAcademyCheckinMessage(t: { name: string; ownerName: string | null }): string {
   const to = firstName(t.ownerName)
   const greeting = to ? `Oi, ${to}!` : 'Oi!'
-  return `${greeting} Aqui é o suporte do ArenaHub. Passando pra saber como estão as coisas na ${t.name} — precisa de alguma ajuda?`
+  return `${greeting} Aqui é o suporte do ArenaOrbi. Passando pra saber como estão as coisas na ${t.name} — precisa de alguma ajuda?`
 }
 
 /** Mensagem de boas-vindas para academia nova, com o link do manual. */
@@ -43,7 +43,7 @@ export function buildAcademyWelcomeMessage(
   const to = firstName(t.ownerName)
   const greeting = to ? `Oi, ${to}!` : 'Oi!'
   return (
-    `${greeting} Seja bem-vindo(a) ao ArenaHub! A ${t.name} já está cadastrada. ` +
+    `${greeting} Seja bem-vindo(a) ao ArenaOrbi! A ${t.name} já está cadastrada. ` +
     `Preparamos um manual com o passo a passo: ${manualUrl}\n\n` +
     'Qualquer dúvida, pode me chamar por aqui — estou à disposição para ajudar.'
   )

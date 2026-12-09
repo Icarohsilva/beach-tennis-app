@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .eq('is_published', true)
     .maybeSingle()
 
-  if (!data) return { title: 'Evento | ArenaHub' }
+  if (!data) return { title: 'Evento | ArenaOrbi' }
 
   const event = data as {
     name: string

@@ -104,7 +104,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <span className="inline-flex items-center gap-2 max-w-[60%]">
             <Logo variant="icon" size="sm" logoUrl={org?.logo_url ?? null} orgName={org?.name ?? undefined} />
             {/* Sem academia o nome sairia vazio e a barra ficaria órfã. */}
-            <span className="text-sm font-semibold text-white truncate">{org?.name ?? 'ArenaHub'}</span>
+            <span className="text-sm font-semibold text-white truncate">{org?.name ?? 'ArenaOrbi'}</span>
           </span>
         )}
         <div className="flex items-center gap-1">

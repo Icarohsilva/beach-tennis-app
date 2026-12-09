@@ -45,7 +45,7 @@ export default function LandingPage() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'ArenaHub',
+    name: 'ArenaOrbi',
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     description:
@@ -93,7 +93,7 @@ export default function LandingPage() {
               href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Instagram do ArenaHub"
+              aria-label="Instagram do ArenaOrbi"
               title="Instagram"
             >
               <InstagramIcon />
@@ -180,7 +180,7 @@ export default function LandingPage() {
           <div className={s.wellGrid}>
             <div className={s.wellCopy}>
               <div className={s.labelUp}>Integração Wellhub</div>
-              <h2>O check-in acontece no Wellhub. A presença aparece sozinha no ArenaHub.</h2>
+              <h2>O check-in acontece no Wellhub. A presença aparece sozinha no ArenaOrbi.</h2>
               <ul className={s.wellList}>
                 <li>O check-in do Wellhub vira presença na aula que o aluno reservou.</li>
                 <li>Pendência baixada e meta contada, sem ninguém digitar.</li>
@@ -375,7 +375,7 @@ export default function LandingPage() {
             </details>
             <details className={s.faqItem}>
               <summary>E se eu já tenho alunos cadastrados em outro lugar?</summary>
-              <p>A gente monta a sua arena junto com você: turmas, horários e planos. Os alunos entram pelo seu link no ritmo deles. O histórico começa no ArenaHub no dia da virada.</p>
+              <p>A gente monta a sua arena junto com você: turmas, horários e planos. Os alunos entram pelo seu link no ritmo deles. O histórico começa no ArenaOrbi no dia da virada.</p>
             </details>
             <details className={s.faqItem}>
               <summary>Meus alunos vão conseguir usar sozinhos?</summary>
@@ -401,7 +401,7 @@ export default function LandingPage() {
             </Link>
             <a
               className={`${s.btn} ${s.btnGhost} ${s.btnLg}`}
-              href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub e queria conversar.')}`}
+              href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaOrbi e queria conversar.')}`}
               data-umami-event="cta-whatsapp-final"
               target="_blank"
               rel="noopener noreferrer"
@@ -461,7 +461,7 @@ export default function LandingPage() {
             </a>
             <a
               className={`${s.footerSoc} ${s.wa}`}
-              href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaHub.')}`}
+              href={`https://wa.me/5531996313913?text=${encodeURIComponent('Olá! Vim pelo site do ArenaOrbi.')}`}
               data-umami-event="link-whatsapp-rodape"
               target="_blank"
               rel="noopener noreferrer"

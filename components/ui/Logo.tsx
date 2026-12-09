@@ -1,9 +1,10 @@
 import Image from 'next/image'
+import { BRAND } from '@/lib/brand'
 
 interface Props {
   size?: 'sm' | 'md' | 'lg'
   variant?: 'full' | 'icon'
-  /** Logo da academia (Supabase Storage). Quando presente, sobrescreve o logo ArenaHub. */
+  /** Logo da academia (Supabase Storage). Quando presente, sobrescreve o logo da plataforma. */
   logoUrl?: string | null
   /** Nome da academia — usado como alt da logo. */
   orgName?: string
@@ -32,7 +33,7 @@ export function Logo({ size = 'md', variant = 'full', logoUrl, orgName }: Props)
   const symbolW = Math.round(px * 1.6)
   const symbolH = Math.round(symbolW / SYMBOL_RATIO)
 
-  // Override por academia: renderiza a logo enviada, sem a wordmark ArenaHub.
+  // Override por academia: renderiza a logo enviada, sem a wordmark da plataforma.
   if (logoUrl) {
     return (
       <Image
@@ -49,16 +50,16 @@ export function Logo({ size = 'md', variant = 'full', logoUrl, orgName }: Props)
 
   if (variant === 'icon') {
     return (
-      <Image src={SYMBOL} alt="ArenaHub" width={symbolW} height={symbolH} priority className="object-contain" />
+      <Image src={SYMBOL} alt={BRAND.name} width={symbolW} height={symbolH} priority className="object-contain" />
     )
   }
 
   return (
     <span className={`inline-flex items-center gap-2 font-extrabold tracking-tight ${textSizes[size]}`}>
       <Image src={SYMBOL} alt="" aria-hidden width={symbolW} height={symbolH} priority className="object-contain" />
-      <span aria-label="ArenaHub">
-        <span className="text-white">Arena</span>
-        <span className="text-brand-400">Hub</span>
+      <span aria-label={BRAND.name}>
+        <span className="text-white">{BRAND.wordmark.light}</span>
+        <span className="text-brand-400">{BRAND.wordmark.gold}</span>
       </span>
     </span>
   )

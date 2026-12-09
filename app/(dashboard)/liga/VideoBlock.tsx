@@ -29,7 +29,7 @@ export function VideoBlock({ videoFeedUrl }: Props) {
         </a>
       </div>
       <p className="text-xs text-slate-500 mb-2">
-        Conteúdo do site de vídeos da academia, fora do controle do ArenaHub. Não compartilhe
+        Conteúdo do site de vídeos da academia, fora do controle do ArenaOrbi. Não compartilhe
         senhas de outros serviços aqui.
       </p>
       {/* allow-scripts + allow-same-origin: necessário pro site de vídeos manter sessão de

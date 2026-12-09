@@ -27,7 +27,7 @@ export function buildNewAcademyAlertHtml(alert: NewAcademyAlert): string {
   const detailUrl = `${getSiteUrl()}/super-admin/${alert.orgId}`
   const phoneLine = alert.ownerPhone ? ` — ${alert.ownerPhone}` : ''
   return `
-    <p>Uma academia nova acabou de se cadastrar no ArenaHub.</p>
+    <p>Uma academia nova acabou de se cadastrar no ArenaOrbi.</p>
     <ul>
       <li><strong>Nome:</strong> ${alert.name} (${alert.slug})</li>
       <li><strong>Local:</strong> ${location}</li>

@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .eq('id', params.id)
     .eq('is_active', true)
     .maybeSingle()
-  if (!slotRaw) return { title: 'Day Use | ArenaHub' }
+  if (!slotRaw) return { title: 'Day Use | ArenaOrbi' }
   const slot = slotRaw as Pick<
     DayUseSlot, 'date' | 'start_time' | 'end_time' | 'sport' | 'cover_image_url'
   > & { organization_id: string }

@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     data = {}
   }
-  const title = data.title || 'ArenaHub'
+  const title = data.title || 'ArenaOrbi'
   const options = {
     body: data.body || '',
     icon: '/icons/icon-192x192.png',

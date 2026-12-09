@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .eq('slug', params.slug)
     .eq('is_published', true)
     .maybeSingle()
-  if (!data) return { title: 'Day use | ArenaHub' }
+  if (!data) return { title: 'Day use | ArenaOrbi' }
 
   const page = data as { name: string; description: string | null; cover_image_url: string | null }
   const description = page.description?.trim() || 'Escolha a data e reserve sua vaga.'

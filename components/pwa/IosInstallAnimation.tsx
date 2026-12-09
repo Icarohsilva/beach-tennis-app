@@ -67,7 +67,7 @@ export function IosInstallAnimation({ scene: forcada }: { scene?: number }) {
               AH
             </div>
           </div>
-          <p className="mt-2 text-center text-[8px] text-white/70">ArenaHub</p>
+          <p className="mt-2 text-center text-[8px] text-white/70">ArenaOrbi</p>
         </div>
 
         {/* --- Safari --- */}
@@ -110,7 +110,7 @@ export function IosInstallAnimation({ scene: forcada }: { scene?: number }) {
           <div className="mb-2 flex items-center gap-2">
             <div className="h-6 w-6 rounded bg-gradient-to-br from-brand-500 to-brand-700" />
             <div>
-              <p className="text-[8px] font-semibold text-white">ArenaHub</p>
+              <p className="text-[8px] font-semibold text-white">ArenaOrbi</p>
               <p className="text-[7px] text-slate-400">arenahub.website</p>
             </div>
           </div>
@@ -155,7 +155,7 @@ export function IosInstallAnimation({ scene: forcada }: { scene?: number }) {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-[8px] font-bold text-white">
               AH
             </div>
-            <span className="text-[9px] text-white">ArenaHub</span>
+            <span className="text-[9px] text-white">ArenaOrbi</span>
           </div>
         </div>
 

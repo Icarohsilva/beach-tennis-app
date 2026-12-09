@@ -262,7 +262,7 @@ export default async function PerfilPage() {
           <CalendarSyncForm
             enabled={membership?.calendar_sync_enabled ?? false}
             url={membership?.calendar_feed_token ? calendarFeedUrl(membership.calendar_feed_token) : null}
-            calendarName={`Agenda ${org?.name ?? 'ArenaHub'}`}
+            calendarName={`Agenda ${org?.name ?? 'ArenaOrbi'}`}
           />
         </div>
       </section>

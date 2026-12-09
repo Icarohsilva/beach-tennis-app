@@ -8,9 +8,9 @@ import { PASSOS_TEXTO } from '@/lib/pwa/passosInstalacao'
 import { Logo } from '@/components/ui/Logo'
 
 export const metadata: Metadata = {
-  title: 'Como instalar o ArenaHub no seu celular',
+  title: 'Como instalar o ArenaOrbi no seu celular',
   description:
-    'Passo a passo para colocar o ArenaHub na tela de início do seu iPhone ou Android.',
+    'Passo a passo para colocar o ArenaOrbi na tela de início do seu iPhone ou Android.',
 }
 
 export default function InstalarPage({
@@ -26,7 +26,7 @@ export default function InstalarPage({
       <div className="mx-auto flex max-w-md flex-col items-center">
         <Logo variant="icon" size="sm" />
         <h1 className="mt-4 text-center text-xl font-bold">
-          Bota o ArenaHub na sua tela de início 🏐
+          Bota o ArenaOrbi na sua tela de início 🏐
         </h1>
         <p className="mb-6 mt-2 text-center text-sm text-slate-400">
           Leva 10 segundos e suas aulas ficam a um toque.
@@ -50,7 +50,7 @@ export default function InstalarPage({
         <section className="mt-4 w-full rounded-2xl border border-surface-border bg-surface-card p-5">
           <h2 className="mb-3 text-sm font-semibold text-brand-400">No Android (Chrome)</h2>
           <p className="text-sm text-slate-400">
-            Mais fácil ainda: abra o ArenaHub e toque em{' '}
+            Mais fácil ainda: abra o ArenaOrbi e toque em{' '}
             <strong className="text-slate-200">Instalar</strong> quando o aviso aparecer. Se ele
             não aparecer, toque nos três pontinhos no canto do Chrome e escolha{' '}
             <strong className="text-slate-200">
