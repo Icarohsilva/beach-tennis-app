@@ -1,9 +1,10 @@
 // features/retrospectiva/RetroStage.test.tsx
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
+import type { ReactNode } from 'react'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -67,13 +68,14 @@ describe('RetroStage: palco em tela cheia', () => {
     expect(raiz()).toContainElement(screen.getByTestId('deck'))
   })
 
-  it('no servidor não renderiza nada (não há document para o portal) e não quebra', () => {
+  it('no servidor só deixa o marcador escondido (não há document para o portal) e não quebra', () => {
     const html = renderToString(
       <RetroStage>
         <div>deck</div>
       </RetroStage>,
     )
-    expect(html).toBe('')
+    expect(html).toBe('<span hidden=""></span>')
+    expect(html).not.toContain('Retrospectiva 2026')
   })
 })
 
@@ -86,7 +88,7 @@ describe('RetroStage: hidratação', () => {
         <div data-testid="deck">deck</div>
       </RetroStage>,
     )
-    expect(container.innerHTML).toBe('')
+    expect(container.querySelector('section')).toBeNull()
 
     let root: Root | undefined
     await act(async () => {
@@ -241,6 +243,242 @@ describe('RetroStage: gesto de puxar para atualizar', () => {
     screen.getByTestId('deck').dispatchEvent(new Event('pointerdown', { bubbles: true }))
     document.removeEventListener('pointerdown', doDocument)
     expect(doDocument).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Foco e fundo: o palco é o último filho do <body>, então o resto da página tem de sair do
+// teclado e do leitor de tela, e o foco precisa entrar nele. O layout real tem o cabeçalho, a
+// BottomNav e o rodapé ANTES do portal, e o CookieBanner como outro filho do <body> (z-70, acima
+// do palco): a bancada abaixo imita essa forma, com a raiz do layout direto no <body>.
+// ---------------------------------------------------------------------------
+
+const extras: HTMLElement[] = []
+afterEach(() => {
+  while (extras.length) extras.pop()?.remove()
+})
+
+function bodyChild(html = ''): HTMLElement {
+  const el = document.createElement('div')
+  el.innerHTML = html
+  document.body.appendChild(el)
+  extras.push(el)
+  return el
+}
+
+interface PaginaProps {
+  stage?: boolean
+  deck?: ReactNode
+  brandColor?: string | null
+  gate?: ReactNode
+}
+
+function Pagina({ stage = true, deck, brandColor, gate }: PaginaProps) {
+  return (
+    <>
+      <header>
+        <button>menu</button>
+        <a href="/perfil">perfil</a>
+      </header>
+      <main>
+        <div data-testid="gate">{gate}</div>
+        <p>conteúdo da página</p>
+        {stage && (
+          <RetroStage brandColor={brandColor}>
+            {deck ?? (
+              <div data-testid="deck">
+                <button>anterior</button>
+                <button>proximo</button>
+              </div>
+            )}
+          </RetroStage>
+        )}
+      </main>
+      <nav>
+        <a href="/home">home</a>
+      </nav>
+    </>
+  )
+}
+
+function renderLayout(ui: ReactNode) {
+  const layout = bodyChild()
+  const utils = render(ui, { container: layout })
+  return { layout, ...utils }
+}
+
+const inertos = () => Array.from(document.querySelectorAll('[inert]'))
+
+describe('RetroStage: foco na entrada e na saída', () => {
+  it('leva o foco para o primeiro controle do deck (as setas já funcionam e um Tab alcança o resto), não para a saída', () => {
+    renderLayout(<Pagina />)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'anterior' }))
+    expect(document.activeElement).not.toBe(saida())
+    expect(raiz()).toContainElement(document.activeElement as HTMLElement)
+  })
+
+  it('deck sem nenhum controle: o foco vai para a própria raiz do palco', () => {
+    renderLayout(<Pagina deck={<p>só texto</p>} />)
+    expect(document.activeElement).toBe(raiz())
+    expect(raiz()).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('devolve o foco a quem o tinha antes, ao sair', () => {
+    const { rerender } = renderLayout(<Pagina stage={false} />)
+    const menu = screen.getByRole('button', { name: 'menu' })
+    menu.focus()
+    rerender(<Pagina stage />)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'anterior' }))
+    rerender(<Pagina stage={false} />)
+    expect(document.activeElement).toBe(menu)
+  })
+
+  it('não rouba o foco de novo em re-render (nem quando a cor da arena muda)', () => {
+    const { rerender } = renderLayout(<Pagina brandColor={null} />)
+    saida().focus()
+    rerender(<Pagina brandColor="#2563eb" />)
+    rerender(<Pagina brandColor="#dc2626" />)
+    expect(document.activeElement).toBe(saida())
+  })
+
+  it('ao sair, não tira o foco de quem já o levou a outro lugar (um CookieBanner, por exemplo)', () => {
+    const cookie = bodyChild('<button>Entendi</button>')
+    const { rerender } = renderLayout(<Pagina stage={false} />)
+    screen.getByRole('button', { name: 'menu' }).focus()
+    rerender(<Pagina stage />)
+    const entendi = cookie.querySelector('button') as HTMLElement
+    entendi.focus()
+    rerender(<Pagina stage={false} />)
+    expect(document.activeElement).toBe(entendi)
+  })
+
+  it('o foco anterior que já saiu do documento não quebra a saída', () => {
+    const { rerender } = renderLayout(<Pagina stage={false} gate={<button>do gate</button>} />)
+    screen.getByRole('button', { name: 'do gate' }).focus()
+    rerender(<Pagina stage gate={<button>do gate</button>} />)
+    expect(() => rerender(<Pagina stage={false} />)).not.toThrow()
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('RetroStage: o fundo sai do teclado e do leitor de tela', () => {
+  it('a raiz do layout vira inert; o palco, o CookieBanner e quem nasce depois no body NÃO', async () => {
+    const cookie = bodyChild('<button>Entendi</button>')
+    const { layout } = renderLayout(<Pagina />)
+    expect(layout).toHaveAttribute('inert')
+    expect(raiz().closest('[inert]')).toBeNull()
+    expect(cookie).not.toHaveAttribute('inert')
+    expect(cookie.closest('[inert]')).toBeNull()
+
+    // ConfirmDialog e modais sobem para o body DEPOIS: nada os marca, nem agora nem depois.
+    const dialogo = bodyChild('<div role="dialog" aria-modal="true"><button>Confirmar</button></div>')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(dialogo.closest('[inert]')).toBeNull()
+  })
+
+  it('todo controle do layout que era focável antes passa a ficar sob um ancestral inert', () => {
+    const { layout, rerender } = renderLayout(<Pagina stage={false} />)
+    const antes = Array.from(layout.querySelectorAll<HTMLElement>('a[href], button'))
+    expect(antes.length).toBeGreaterThanOrEqual(3)
+    for (const el of antes) expect(el.closest('[inert]')).toBeNull()
+
+    rerender(<Pagina stage />)
+    // o deck é do palco (portal): fica de fora da raiz do layout
+    const doLayout = Array.from(layout.querySelectorAll<HTMLElement>('a[href], button'))
+    expect(doLayout).toHaveLength(antes.length)
+    for (const el of doLayout) expect(el.closest('[inert]')).not.toBeNull()
+    // e os controles do palco seguem alcançáveis
+    for (const el of Array.from(raiz().querySelectorAll<HTMLElement>('a[href], button'))) {
+      expect(el.closest('[inert]')).toBeNull()
+    }
+  })
+
+  it('ao sair, nada fica inert; vale também montar, sair, montar e sair de novo', () => {
+    const { layout, rerender } = renderLayout(<Pagina stage={false} />)
+    expect(inertos()).toEqual([])
+    for (let vez = 0; vez < 2; vez++) {
+      rerender(<Pagina stage />)
+      expect(inertos()).toEqual([layout])
+      rerender(<Pagina stage={false} />)
+      expect(inertos()).toEqual([])
+    }
+  })
+
+  it('remontagem na mesma passada (o PullToRefresh em modo instalado remonta a página uma vez) isola uma vez só e desfaz tudo', () => {
+    const { layout, rerender, unmount } = renderLayout(
+      <div key="a">
+        <Pagina />
+      </div>,
+    )
+    expect(inertos()).toEqual([layout])
+    rerender(
+      <div key="b">
+        <Pagina />
+      </div>,
+    )
+    expect(inertos()).toEqual([layout])
+    expect(screen.getAllByRole('region', { name: 'Retrospectiva 2026' })).toHaveLength(1)
+    unmount()
+    expect(inertos()).toEqual([])
+  })
+
+  it('na remontagem o foco anterior original sobrevive: o palco velho devolve antes de o novo guardar', () => {
+    // O botão "persistente" fica fora do trecho que remonta, como o cabeçalho do layout.
+    const Remonta = ({ chave, stage }: { chave: string; stage: boolean }) => (
+      <>
+        <button>persistente</button>
+        <div key={chave}>
+          <Pagina stage={stage} />
+        </div>
+      </>
+    )
+    const { rerender } = renderLayout(<Remonta chave="a" stage={false} />)
+    const persistente = screen.getByRole('button', { name: 'persistente' })
+    persistente.focus()
+    rerender(<Remonta chave="a" stage />)
+    rerender(<Remonta chave="b" stage />)
+    rerender(<Remonta chave="b" stage={false} />)
+    expect(document.activeElement).toBe(persistente)
+  })
+
+  it('quem já era inert no layout continua inert depois de o palco sair', () => {
+    const { layout, rerender } = renderLayout(<Pagina stage={false} />)
+    const header = layout.querySelector('header') as HTMLElement
+    header.setAttribute('inert', '')
+    // com um modal presente a conta desce aos filhos, então o cabeçalho já inerte é visitado
+    rerender(<Pagina stage gate={<div role="dialog" aria-modal="true"><button>Instalar</button></div>} />)
+    expect(header).toHaveAttribute('inert')
+    rerender(<Pagina stage={false} />)
+    expect(header).toHaveAttribute('inert')
+    expect(layout).not.toHaveAttribute('inert')
+    header.removeAttribute('inert')
+  })
+
+  it('o InstallSheet (modal DENTRO do layout, z-75 acima do palco) continua alcançável: aberto antes ou depois do palco', async () => {
+    const sheet = (
+      <div role="dialog" aria-modal="true" aria-label="Instalar o aplicativo">
+        <button>Instalar</button>
+      </div>
+    )
+    // já aberto quando o palco monta
+    const { layout, rerender } = renderLayout(<Pagina stage gate={sheet} />)
+    const instalar = screen.getByRole('button', { name: 'Instalar' })
+    expect(instalar.closest('[inert]')).toBeNull()
+    expect(layout).not.toHaveAttribute('inert')
+    expect(layout.querySelector('header')).toHaveAttribute('inert')
+    expect(layout.querySelector('nav')).toHaveAttribute('inert')
+
+    // some: o fundo volta a ficar todo inert
+    rerender(<Pagina stage />)
+    await waitFor(() => expect(layout).toHaveAttribute('inert'))
+
+    // aparece depois do palco
+    rerender(<Pagina stage gate={sheet} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Instalar' }).closest('[inert]')).toBeNull())
+    expect(layout.querySelector('header')).toHaveAttribute('inert')
+
+    rerender(<Pagina stage={false} gate={sheet} />)
+    expect(inertos()).toEqual([])
   })
 })
 
