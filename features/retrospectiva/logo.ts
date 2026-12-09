@@ -5,12 +5,30 @@
 // A logo é ENFEITE: qualquer coisa que dê errado devolve `null` (e a imagem cai no
 // nome da arena em texto). Esta função nunca lança — uma logo fora do ar não pode
 // derrubar o cartão que o aluno quer compartilhar.
+//
+// O resultado fica lembrado por instância (`logoMemo`): sem isso, cada cartão pedido
+// (o deck aquece até seis de uma vez) refazia a ida ao Storage, de até 3 s e 512 KB,
+// pela mesma logo.
+import { createTtlMemo, type TtlMemo } from './ttlMemo'
 
 /** Mesmo teto do upload em `features/branding/actions.ts`. */
 export const MAX_LOGO_BYTES = 512 * 1024
 
 /** Quanto esperamos pela logo (conexão + corpo). Passou disso, segue sem ela. */
 export const LOGO_TIMEOUT_MS = 3000
+
+/** Quanto uma logo buscada com sucesso fica lembrada. A URL leva `?v=`, então trocar a logo muda a chave. */
+export const LOGO_MEMO_TTL_MS = 10 * 60_000
+
+/**
+ * Quanto uma falha fica lembrada. Menor de propósito: falha pode ser passageira (Storage
+ * fora do ar por um instante), e a logo não pode ficar sumida por 10 min por causa disso.
+ * Mesmo assim, uma URL quebrada deixa de ser buscada a cada pedido.
+ */
+export const LOGO_FAILURE_TTL_MS = 2 * 60_000
+
+/** Teto de entradas por instância: a memória não cresce com o número de arenas. */
+export const LOGO_MEMO_MAX_ENTRIES = 20
 
 type LogoType = 'image/png' | 'image/jpeg' | 'image/svg+xml'
 
@@ -73,12 +91,41 @@ function matchesType(bytes: Uint8Array, type: LogoType): boolean {
   return /^\s*<(svg|\?xml|!--|!doctype)/i.test(head)
 }
 
-export async function loadLogoDataUri(
-  url: string | null,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
-  if (!url || !isTrustedLogoUrl(url)) return null
+/** O data URI da logo, ou `null` quando a busca falhou (também lembrado, por menos tempo). */
+export type LogoMemo = TtlMemo<string | null>
 
+export function createLogoMemo(now?: () => number): LogoMemo {
+  return createTtlMemo<string | null>({ maxEntries: LOGO_MEMO_MAX_ENTRIES, now })
+}
+
+/** A memória da instância. Exportada para o teste limpar entre casos. */
+export const logoMemo: LogoMemo = createLogoMemo()
+
+/**
+ * Logos que o Satori recusou ao DESENHAR (SVG sem `viewBox`, PNG corrompido): a assinatura
+ * que `matchesType` confere não pega isso. Quem desenha é a rota, que descobre a recusa
+ * e só então marca a URL aqui; os pedidos seguintes pulam direto para o cartão sem logo,
+ * em vez de renderizar duas vezes a cada pedido.
+ */
+export const satoriRejectedLogos: TtlMemo<true> = createTtlMemo<true>({
+  maxEntries: LOGO_MEMO_MAX_ENTRIES,
+})
+
+export function logoBreaksSatori(url: string, memo: TtlMemo<true> = satoriRejectedLogos): boolean {
+  return memo.get(url) !== undefined
+}
+
+/**
+ * Marca a logo como "o Satori não desenha". O conteúdo de uma URL não muda (a chave leva
+ * o `?v=`), então o prazo é o mesmo do acerto: longo o bastante para valer a pena, curto
+ * o bastante para a logo voltar sozinha se a causa era outra.
+ */
+export function rememberLogoBreaksSatori(url: string, memo: TtlMemo<true> = satoriRejectedLogos): void {
+  memo.set(url, true, LOGO_MEMO_TTL_MS)
+}
+
+/** Busca e valida a logo. Devolve `null` em qualquer problema; nunca lança. */
+async function fetchLogoDataUri(url: string, fetchImpl: typeof fetch): Promise<string | null> {
   const controller = new AbortController()
   // O mesmo relógio cobre a conexão e a leitura do corpo: abortar o sinal derruba os dois.
   const timer = setTimeout(() => controller.abort(), LOGO_TIMEOUT_MS)
@@ -109,4 +156,20 @@ export async function loadLogoDataUri(
   } finally {
     clearTimeout(timer)
   }
+}
+
+export async function loadLogoDataUri(
+  url: string | null,
+  fetchImpl: typeof fetch = fetch,
+  memo: LogoMemo = logoMemo,
+): Promise<string | null> {
+  // As travas vêm ANTES da memória: URL que não é do Storage nunca é buscada nem lembrada.
+  if (!url || !isTrustedLogoUrl(url)) return null
+
+  const hit = memo.get(url)
+  if (hit) return hit.value
+
+  const uri = await fetchLogoDataUri(url, fetchImpl)
+  memo.set(url, uri, uri === null ? LOGO_FAILURE_TTL_MS : LOGO_MEMO_TTL_MS)
+  return uri
 }
