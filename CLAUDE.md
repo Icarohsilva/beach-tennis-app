@@ -509,7 +509,9 @@ ocupa (quadra, salão, quiosque); a agenda é uma só.
   `court_numbers int[]` (mais `end_time`), também por número. A migração cria um espaço por
   número em uso e **semeia 1 e 2 em toda academia** (`on conflict do nothing`: rodar de novo
   não desfaz nome nem tipo já mudados), porque os formulários antigos ofereciam
-  "Espaço 1/Espaço 2" fixos. O seletor (`SpaceSelect`) só oferece quadra ativa
+  "Espaço 1/Espaço 2" fixos. Academia criada depois ganha os mesmos dois pelo trigger
+  `organizations_seed_default_spaces`, no banco e não na action de cadastro, para valer em
+  qualquer caminho que crie academia. O seletor (`SpaceSelect`) só oferece quadra ativa
   (`isCourtOption`, [lib/espacos/spaceOptions.ts](lib/espacos/spaceOptions.ts)) e recebe o
   cadastro INTEIRO, ativos e inativos: sem quadra nenhuma, cai em números livres em vez de
   repetir um que já é de outro espaço. O rótulo padrão é `Espaço N`; tela

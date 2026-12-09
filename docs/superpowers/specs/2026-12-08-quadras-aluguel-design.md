@@ -143,7 +143,8 @@ foto 360 (equiretangular, opcional); posição/tamanho/rotação no mapa; ordem;
 4. **Toda academia nasce com os espaços 1 e 2**, além dos números já em uso: os formulários
    antigos ofereciam "Espaço 1/Espaço 2" fixos, e uma academia sem turma ainda ficaria com o
    seletor vazio. A semeadura é `on conflict do nothing`, então rodar a migração de novo não
-   desfaz nome nem tipo que a academia já mudou.
+   desfaz nome nem tipo que a academia já mudou. Academia criada depois da migração ganha os
+   mesmos dois por trigger em `organizations` (`seed_default_spaces`).
 5. **`space_occupancies` não tem `status`.** A constraint é
    `EXCLUDE USING gist (space_id WITH =, period WITH &&) WHERE (NOT forced)`: cancelar ou
    inativar na origem **apaga** a linha de ocupação, em vez de marcá-la. Basta para as origens

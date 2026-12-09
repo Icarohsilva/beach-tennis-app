@@ -223,6 +223,31 @@ from organizations o
 cross join (values (1), (2)) as n(number)
 on conflict (organization_id, number) do nothing;
 
+-- A semente acima só alcança quem já existe. Academia criada depois nasce com os mesmos 1 e 2
+-- por trigger, e não pela action de cadastro, para valer em todo caminho que cria academia.
+-- `security definer` porque o cadastro pode vir de sessão comum e `spaces` não aceita escrita
+-- de authenticated.
+create or replace function seed_default_spaces()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $$
+begin
+  insert into spaces (organization_id, number, name, sort_order)
+  select new.id, n.number, 'Espaço ' || n.number, n.number
+  from (values (1), (2)) as n(number)
+  on conflict (organization_id, number) do nothing;
+  return new;
+end;
+$$;
+
+revoke all on function seed_default_spaces() from public, anon, authenticated;
+
+drop trigger if exists organizations_seed_default_spaces on organizations;
+create trigger organizations_seed_default_spaces
+  after insert on organizations
+  for each row execute function seed_default_spaces();
+
 -- Fotos dos espaços: bucket público (o preview/vitrine é buscado sem autenticação),
 -- mesmo molde de `dayuse-images`.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -52,6 +52,25 @@ begin
   assert (select count(*) from spaces where organization_id = '00000000-0000-0000-0000-0000000000a3') = 3;
 end $$;
 
+-- academia criada DEPOIS da migração também nasce com os espaços 1 e 2 (a semente acima só
+-- alcança quem já existia; sem isto a arena nova veria só a quadra 1 depois da primeira grade)
+insert into organizations (id) values ('00000000-0000-0000-0000-0000000000a9');
+do $$
+declare a9 uuid := '00000000-0000-0000-0000-0000000000a9';
+begin
+  assert (select array_agg(number order by number) from spaces where organization_id = a9) = '{1,2}',
+    'academia nova deveria nascer com os espaços 1 e 2';
+  assert (select name from spaces where organization_id = a9 and number = 1) = 'Espaço 1';
+  assert (select name from spaces where organization_id = a9 and number = 2) = 'Espaço 2';
+  assert (select bool_and(kind = 'court' and is_active) from spaces where organization_id = a9);
+  assert (select sort_order from spaces where organization_id = a9 and number = 2) = 2;
+end $$;
+-- apagar a academia leva os espaços junto (rollback do cadastro e exclusão pela plataforma)
+delete from organizations where id = '00000000-0000-0000-0000-0000000000a9';
+do $$ begin
+  assert not exists (select 1 from spaces where organization_id = '00000000-0000-0000-0000-0000000000a9');
+end $$;
+
 -- RLS: o admin lê os espaços da academia, mas não escreve pelo PostgREST (professor também é
 -- admin; espaço se cadastra só pela action do dono, com service role)
 set test.uid = '00000000-0000-0000-0000-0000000000f1';
@@ -95,7 +114,9 @@ begin
   v1 := space_id_for_court(org, 3); v2 := space_id_for_court(org, 3);
   assert v1 = v2;
   assert (select name from spaces where id = v1) = 'Espaço 3';
-  assert (select count(*) from spaces where organization_id = org) = 1;
+  assert (select count(*) from spaces where organization_id = org and number = 3) = 1;
+  -- a academia nova já nasceu com 1 e 2 (trigger), mais o 3 criado aqui
+  assert (select count(*) from spaces where organization_id = org) = 3;
 
   -- encostar não é sobrepor ('[)')
   perform put_occupancy(org, v1, occupancy_period('2026-12-10','18:00','19:00'), 'block', gen_random_uuid());
@@ -124,7 +145,7 @@ begin
   assert space_id_for_court(org, null) is null;
   assert space_id_for_court(org, 0) is null;
   assert space_id_for_court(org, -1) is null;
-  assert (select count(*) from spaces where organization_id = org) = 1;
+  assert (select count(*) from spaces where organization_id = org) = 3;
   perform put_occupancy(org, null, occupancy_period('2026-12-10','10:00','11:00'), 'block', gen_random_uuid());
   assert (select count(*) from space_occupancies where space_id = v1) = 4;
 
