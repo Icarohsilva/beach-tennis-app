@@ -162,3 +162,51 @@ export async function conteudoCortado(
     { seletor, tolerancia },
   )
 }
+
+/**
+ * O texto de um cartão não desce para dentro da faixa reservada no rodapé.
+ *
+ * `conteudoCortado` já pega isso por tabela (o `scrollHeight` inclui o `padding-bottom`
+ * reservado), mas só diz "passou" ou "não passou". Esta mede o texto mais baixo de cada
+ * caixa casada por `seletor` (o fim da última linha, por `Range`, e não a caixa do bloco, que
+ * leva respiro) contra `fundo da caixa - reservaPx`. Assim a falha traz o número: quantos px
+ * o texto invade a faixa do botão de Compartilhar, que é o que o leitor veria encostado.
+ *
+ * Devolve `total` (caixas) e `medidos` (trechos de texto vistos), porque um seletor que não casa
+ * nada, ou uma caixa sem texto, passaria sem medir nada.
+ */
+export async function invasaoDaFaixaReservada(
+  page: Page,
+  seletor: string,
+  reservaPx: number,
+  tolerancia = 1,
+): Promise<{ total: number; medidos: number; invadidos: string[] }> {
+  return page.evaluate(
+    ({ seletor, reservaPx, tolerancia }) => {
+      const caixas = Array.from(document.querySelectorAll(seletor))
+      const invadidos: string[] = []
+      let medidos = 0
+      for (const caixa of caixas) {
+        const limite = caixa.getBoundingClientRect().bottom - reservaPx
+        let maisBaixo = -Infinity
+        const noTexto = document.createTreeWalker(caixa, NodeFilter.SHOW_TEXT)
+        for (let no = noTexto.nextNode(); no; no = noTexto.nextNode()) {
+          if (!no.textContent?.trim()) continue
+          const faixa = document.createRange()
+          faixa.selectNodeContents(no)
+          const fim = faixa.getBoundingClientRect().bottom
+          medidos += 1
+          if (fim > maisBaixo) maisBaixo = fim
+        }
+        const invasao = maisBaixo - limite
+        if (invasao <= tolerancia) continue
+        const rotulo = caixa.getAttribute('aria-label') ?? caixa.tagName.toLowerCase()
+        invadidos.push(
+          `<${caixa.tagName.toLowerCase()} "${rotulo}"> — o texto desce até y=${Math.round(maisBaixo)}px e a faixa reservada começa em y=${Math.round(limite)}px (invade ${Math.round(invasao)}px)`,
+        )
+      }
+      return { total: caixas.length, medidos, invadidos }
+    },
+    { seletor, reservaPx, tolerancia },
+  )
+}

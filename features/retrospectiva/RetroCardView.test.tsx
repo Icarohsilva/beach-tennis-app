@@ -37,6 +37,46 @@ describe('parseCountable', () => {
   })
 })
 
+describe('RetroCardView: degrau de celular baixo', () => {
+  it('o deck passa ao degrau compacto a 720 px de altura (nenhum 700 sobra)', () => {
+    // 701 a 717 px, com a arena de 50 letras, o resumo invadia a faixa do Compartilhar.
+    // Cada degrau de manchete (até 26, até 46 e mais letras) e de número (1, 2 e 3+
+    // estatísticas, curto e longo) escreve as próprias classes: rende todos.
+    const manchetes = ['Dias que você treinou', 'Meu 2026 na Arena Beach Tennis Sol', 'Meu 2026 na Arena Beach Tennis e Vôlei de Praia Costa Azul']
+    const valores = [['34'], ['34', 'quarta-feira'], ['34', '12', '5'], ['quarta-feira', 'setembro', '19h', '1']]
+    let html = ''
+    for (const headline of manchetes) {
+      for (const values of valores) {
+        const stats = values.map((value) => ({ value, label: 'treinos' }))
+        const { container, unmount } = render(
+          <RetroCardView animate={false} card={cardWith(stats, { headline, note: '22 jul a 8 dez' })} />,
+        )
+        html += container.innerHTML
+        unmount()
+      }
+    }
+
+    expect(html).toContain('[@media(max-height:720px)]')
+    expect(html).not.toContain('max-height:700px')
+    // Todo o degrau compacto mudou junto: nenhum limite de altura diferente de 720.
+    const limites = Array.from(html.matchAll(/max-height:(\d+)px/g), (m) => m[1])
+    expect(limites.length).toBeGreaterThan(50)
+    expect(new Set(limites)).toEqual(new Set(['720']))
+  })
+
+  it('a grade do dono não usa a altura da janela (mede pela largura da própria caixa)', () => {
+    const { container } = render(
+      <RetroCardView
+        animate={false}
+        layout="grid"
+        card={cardWith([{ value: '34', label: 'treinos' }], { note: '22 jul a 8 dez' })}
+      />,
+    )
+
+    expect(container.innerHTML).not.toContain('max-height')
+  })
+})
+
 describe('RetroCardView: conteúdo', () => {
   it('mostra eyebrow, manchete, estatísticas e nota', () => {
     render(

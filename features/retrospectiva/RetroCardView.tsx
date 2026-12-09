@@ -88,6 +88,12 @@ function StatValue({ value, animate }: { value: string; animate: boolean }) {
 //
 // Os tamanhos abaixo foram medidos renderizando o pior cartão (o resumo: manchete de duas
 // linhas, quatro estatísticas e nota) em 320x568, 360x640 e 375x812.
+//
+// O degrau compacto vale até 720 px de altura (`max-height:720px`), não 700: com o nome de
+// arena de 50 letras, o resumo em 400 a 448 px de largura invadia a faixa de 96 px reservada
+// ao Compartilhar nas alturas de 701 a 717 (+17/+13/+8/+3 px a 701/705/710/715) e só cabia de
+// 720 em diante. Mexer no número pede mexer junto na bancada (`tests/responsive.spec.ts`
+// mede o deck a 568, 701 e 720 px) e nos testes que fixam as classes.
 
 /**
  * Tamanho do número conforme a quantidade de estatísticas do cartão: quatro empilhadas
@@ -98,23 +104,23 @@ function valueSizeClass(count: number, value: string): string {
   const long = value.length > 9
   if (count <= 1) {
     return long
-      ? 'text-5xl xs:text-6xl [@media(max-height:700px)]:text-4xl'
-      : 'text-7xl xs:text-8xl [@media(max-height:700px)]:text-6xl'
+      ? 'text-5xl xs:text-6xl [@media(max-height:720px)]:text-4xl'
+      : 'text-7xl xs:text-8xl [@media(max-height:720px)]:text-6xl'
   }
   if (count === 2) {
     return long
-      ? 'text-4xl xs:text-5xl [@media(max-height:700px)]:text-3xl'
-      : 'text-5xl xs:text-6xl [@media(max-height:700px)]:text-4xl'
+      ? 'text-4xl xs:text-5xl [@media(max-height:720px)]:text-3xl'
+      : 'text-5xl xs:text-6xl [@media(max-height:720px)]:text-4xl'
   }
   return long
-    ? 'text-3xl xs:text-4xl [@media(max-height:700px)]:text-2xl'
-    : 'text-4xl xs:text-5xl [@media(max-height:700px)]:text-2xl'
+    ? 'text-3xl xs:text-4xl [@media(max-height:720px)]:text-2xl'
+    : 'text-4xl xs:text-5xl [@media(max-height:720px)]:text-2xl'
 }
 
 function headlineSizeClass(text: string): string {
-  if (text.length <= 26) return 'text-4xl xs:text-5xl [@media(max-height:700px)]:text-3xl'
-  if (text.length <= 46) return 'text-3xl xs:text-4xl [@media(max-height:700px)]:text-2xl'
-  return 'text-2xl xs:text-3xl [@media(max-height:700px)]:text-xl'
+  if (text.length <= 26) return 'text-4xl xs:text-5xl [@media(max-height:720px)]:text-3xl'
+  if (text.length <= 46) return 'text-3xl xs:text-4xl [@media(max-height:720px)]:text-2xl'
+  return 'text-2xl xs:text-3xl [@media(max-height:720px)]:text-xl'
 }
 
 function StatItem({
@@ -139,7 +145,7 @@ function StatItem({
     )
   }
   return (
-    <li className="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:700px)]:py-1.5">
+    <li className="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:720px)]:py-1.5">
       <div
         className={cn(
           'break-words font-extrabold leading-none tabular-nums text-brand-400',
@@ -148,7 +154,7 @@ function StatItem({
       >
         <StatValue value={stat.value} animate={animate} />
       </div>
-      <div className="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:text-sm">
+      <div className="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:720px)]:mt-1 [@media(max-height:720px)]:text-sm">
         {stat.label}
       </div>
     </li>
@@ -181,7 +187,7 @@ export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewP
       className={
         grid
           ? GRID_SECTION
-          : 'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]'
+          : 'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]'
       }
     >
       {/* Brilho da cor da arena no canto, como na imagem. Decorativo. */}
@@ -206,7 +212,7 @@ export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewP
           className={
             grid
               ? GRID_BAR
-              : 'mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:700px)]:mb-3 [@media(max-height:700px)]:mt-2'
+              : 'mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:720px)]:mb-3 [@media(max-height:720px)]:mt-2'
           }
         />
         <h2
@@ -220,7 +226,7 @@ export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewP
         </h2>
 
         {count > 0 ? (
-          <ul className={grid ? GRID_LIST : 'mt-8 flex flex-col [@media(max-height:700px)]:mt-3'}>
+          <ul className={grid ? GRID_LIST : 'mt-8 flex flex-col [@media(max-height:720px)]:mt-3'}>
             {card.stats.map((stat, i) => (
               <StatItem key={`${stat.label}-${i}`} stat={stat} count={count} animate={animate} layout={layout} />
             ))}
@@ -232,7 +238,7 @@ export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewP
             className={
               grid
                 ? GRID_NOTE
-                : 'mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-sm'
+                : 'mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-sm'
             }
           >
             {card.note}

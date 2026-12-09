@@ -48,22 +48,22 @@ describe('RetroCardView: o deck (padrão) não mudou', () => {
   // aparece aqui como diferença. O `leading-*` não está no HTML porque o tailwind-merge do
   // `cn` o descarta diante de `text-4xl`/`text-5xl`: é como o deck sempre foi.
   const DECK_HTML =
-    '<section aria-label="Os números" class="relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]">' +
+    '<section aria-label="Os números" class="relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]">' +
     '<div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgb(var(--brand-400)/0.2)_0%,transparent_60%)]"></div>' +
     '<div class="relative my-auto min-w-0">' +
     '<p class="break-words text-xs font-semibold uppercase tracking-[0.2em] text-brand-400 xs:text-sm">Os números</p>' +
-    '<div aria-hidden="true" class="mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:700px)]:mb-3 [@media(max-height:700px)]:mt-2"></div>' +
-    '<h2 class="break-words font-extrabold text-white text-4xl xs:text-5xl [@media(max-height:700px)]:text-3xl">O movimento da arena</h2>' +
-    '<ul class="mt-8 flex flex-col [@media(max-height:700px)]:mt-3">' +
-    '<li class="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:700px)]:py-1.5">' +
-    '<div class="break-words font-extrabold tabular-nums text-brand-400 text-5xl xs:text-6xl [@media(max-height:700px)]:text-4xl">1.234</div>' +
-    '<div class="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:text-sm">treinos</div>' +
+    '<div aria-hidden="true" class="mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:720px)]:mb-3 [@media(max-height:720px)]:mt-2"></div>' +
+    '<h2 class="break-words font-extrabold text-white text-4xl xs:text-5xl [@media(max-height:720px)]:text-3xl">O movimento da arena</h2>' +
+    '<ul class="mt-8 flex flex-col [@media(max-height:720px)]:mt-3">' +
+    '<li class="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:720px)]:py-1.5">' +
+    '<div class="break-words font-extrabold tabular-nums text-brand-400 text-5xl xs:text-6xl [@media(max-height:720px)]:text-4xl">1.234</div>' +
+    '<div class="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:720px)]:mt-1 [@media(max-height:720px)]:text-sm">treinos</div>' +
     '</li>' +
-    '<li class="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:700px)]:py-1.5">' +
-    '<div class="break-words font-extrabold tabular-nums text-brand-400 text-5xl xs:text-6xl [@media(max-height:700px)]:text-4xl">87</div>' +
-    '<div class="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:text-sm">alunos que treinaram</div>' +
+    '<li class="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:720px)]:py-1.5">' +
+    '<div class="break-words font-extrabold tabular-nums text-brand-400 text-5xl xs:text-6xl [@media(max-height:720px)]:text-4xl">87</div>' +
+    '<div class="mt-2 text-base font-semibold leading-snug text-white/80 xs:text-lg [@media(max-height:720px)]:mt-1 [@media(max-height:720px)]:text-sm">alunos que treinaram</div>' +
     '</li></ul>' +
-    '<p class="mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-sm">22 jul a 8 dez</p>' +
+    '<p class="mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:720px)]:mt-3 [@media(max-height:720px)]:text-sm">22 jul a 8 dez</p>' +
     '</div></section>'
 
   it('sem `layout`, o HTML é idêntico ao de antes da variante grid', () => {

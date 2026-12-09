@@ -2,7 +2,7 @@
 // Tamanhos do `RetroCardView` na variante `grid`: o cartão como miniatura numa caixa 9:16
 // da tela do dono, e não como tela cheia do deck.
 //
-// POR QUE EXISTE: o deck dimensiona o cartão pela JANELA (`[@media(max-height:700px)]`) e
+// POR QUE EXISTE: o deck dimensiona o cartão pela JANELA (`[@media(max-height:720px)]`) e
 // reserva ~144 px de folga para as barras de progresso e para o botão de compartilhar
 // sobrepostos. Numa caixa de 224 a 480 px de largura isso não cabe, e o `overflow-hidden`
 // da caixa cortava as estatísticas e a manchete dos cartões mais cheios.

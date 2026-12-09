@@ -11,6 +11,7 @@ import {
   emLargura,
   elementosQueEstouram,
   esperarSemRolagemHorizontal,
+  invasaoDaFaixaReservada,
   linhasDeTexto,
 } from './overflow'
 
@@ -36,6 +37,17 @@ const BLOCOS = [
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
 const ALTURA_CELULAR_BAIXO = 568
+
+/**
+ * Alturas em que o deck é medido. 568 é o iPhone SE. 701 é o primeiro px acima do corte antigo
+ * do degrau compacto (700), onde o resumo com arena de 50 letras invadia a faixa do botão de
+ * Compartilhar em 400-448 px de largura; 720 é o corte novo (`max-height:720px`, o degrau
+ * compacto vale ATÉ ele). Entre 721 e 900 vale o degrau de tela alta, que cabe com folga.
+ */
+const ALTURAS_DO_DECK = [ALTURA_CELULAR_BAIXO, 701, 720] as const
+
+/** Faixa reservada no pé do cartão para o botão de Compartilhar (`pb-[...+6rem]`). */
+const FAIXA_DO_COMPARTILHAR_PX = 96
 
 /**
  * Quantos cartões a bancada deve conter. Sem o número exato, um seletor que deixasse de
@@ -151,18 +163,29 @@ for (const width of LARGURAS) {
     })
 
     // O deck do aluno é a tela inteira do celular, e as regras de "celular baixo" do cartão
-    // (`max-height: 700px`) olham o viewport, não a moldura: por isso o viewport desce a 568px,
-    // a altura da moldura. Em 900px as regras de tela alta valeriam dentro de uma moldura
-    // baixa, uma combinação que nenhum aparelho produz.
-    test('cartões do deck cabem na altura de um celular baixo', async ({ page }) => {
-      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
-      const { total, cortados } = await conteudoCortado(
-        page,
-        '[data-rig="retro-card"] section[aria-label]',
-      )
-      expect(total, 'cartões do deck encontrados na bancada').toBe(MOLDURAS_DO_DECK)
-      expect(cortados, `cartão cortado @ ${width}x${ALTURA_CELULAR_BAIXO}:\n${cortados.join('\n')}`).toEqual([])
-    })
+    // (`max-height: 720px`) olham o viewport, que é também a altura da moldura (`100dvh`, como
+    // no deck de verdade). Por isso o viewport é posto na altura de um aparelho: 568 (iPhone
+    // SE), 701 (logo acima do corte antigo de 700) e 720 (o corte novo). Em 900px as regras de
+    // tela alta valeriam numa moldura de 900, o caso que nenhum celular baixo produz.
+    for (const altura of ALTURAS_DO_DECK) {
+      test(`cartões do deck cabem em ${altura}px de altura`, async ({ page }) => {
+        await page.setViewportSize({ width, height: altura })
+        const seletor = '[data-rig="retro-card"] section[aria-label]'
+
+        const { total, cortados } = await conteudoCortado(page, seletor)
+        expect(total, 'cartões do deck encontrados na bancada').toBe(MOLDURAS_DO_DECK)
+        expect(cortados, `cartão cortado @ ${width}x${altura}:\n${cortados.join('\n')}`).toEqual([])
+
+        // O mesmo critério em número: o texto mais baixo fica acima da faixa do Compartilhar.
+        const faixa = await invasaoDaFaixaReservada(page, seletor, FAIXA_DO_COMPARTILHAR_PX)
+        expect(faixa.total, 'cartões do deck medidos na faixa').toBe(MOLDURAS_DO_DECK)
+        expect(faixa.medidos, 'trechos de texto medidos').toBeGreaterThan(MOLDURAS_DO_DECK * 3)
+        expect(
+          faixa.invadidos,
+          `texto sobre a faixa do Compartilhar @ ${width}x${altura}:\n${faixa.invadidos.join('\n')}`,
+        ).toEqual([])
+      })
+    }
 
     test('screenshot da bancada', async ({ page }, testInfo) => {
       // Caminho fixo, não só `testInfo.attach`: com o reporter `list` (CI) os anexos

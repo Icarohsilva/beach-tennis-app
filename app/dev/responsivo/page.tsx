@@ -181,18 +181,20 @@ const RETRO_ARENA: OrgRetro = {
 /**
  * A moldura que o `RetroDeck` dá ao cartão: raiz `relative mx-auto w-full max-w-md
  * overflow-hidden` com o cartão em `h-full`, as barras de progresso por cima e o
- * "Compartilhar" no rodapé. A altura é a do celular mais baixo (iPhone SE, 568 px) em vez de
- * `100dvh`: a bancada roda num viewport de 900 px, e é a altura da moldura que decide se o
- * cartão cabe.
+ * "Compartilhar" no rodapé. A altura é `100dvh`, como no deck de verdade: o viewport e a
+ * moldura andam juntos, e é essa dupla (568, 701 e 720 px no spec) que decide se o cartão
+ * cabe e qual degrau de tamanho ele usa. Uma moldura fixa em 568 px num viewport de 900
+ * misturaria as regras de tela alta com uma moldura baixa, combinação que nenhum aparelho
+ * produz.
  *
  * A lista de molduras desfaz o respiro do bloco (`-mx-4`, no pai e não em cada moldura:
  * margem negativa no filho faz o pai medir como estourado) para a moldura ter a largura da
- * tela, como o deck tem. As regras de "celular baixo" do cartão (`max-height: 700px`) olham
- * o viewport, não a moldura: quem mede a moldura põe o viewport em 568 (ver o spec).
+ * tela, como o deck tem. As regras de "celular baixo" do cartão (`max-height: 720px`) olham
+ * o viewport: quem mede a moldura ajusta o viewport à altura do aparelho (ver o spec).
  */
 function MolduraDeck({ card }: { card: RetroCard }) {
   return (
-    <div className="relative mx-auto h-[568px] w-full max-w-md overflow-hidden bg-surface text-white">
+    <div className="relative mx-auto h-[100dvh] w-full max-w-md overflow-hidden bg-surface text-white">
       <RetroCardView card={card} animate={false} />
       <div
         aria-hidden="true"
@@ -342,7 +344,7 @@ export default function BancadaResponsiva() {
           </div>
         </Bloco>
 
-        {/* Cartões do deck do aluno no pior caso, um por moldura de 568 px. */}
+        {/* Cartões do deck do aluno no pior caso, um por moldura de 100dvh (a altura do viewport). */}
         <Bloco nome="retro-card">
           <div className="-mx-4 space-y-4">
             {CARTOES_DECK.map((card) => (
