@@ -1,13 +1,13 @@
 // Admin falso e encadeável para os testes da leitura da Retrospectiva.
 //
-// Não interpreta filtro nenhum: só REGISTRA cada chamada (tabela, select, eq/gte/lte/in,
+// Não interpreta filtro nenhum: só REGISTRA cada chamada (tabela, select, eq/neq/gte/lte/in,
 // order, range) e devolve as linhas configuradas para a tabela. O que o teste afirma é o
 // que a leitura PEDIU ao banco, e é por isso que o fake não finge ser o banco.
 //
 // O `range` fatia as linhas de verdade: assim o laço de `fetchAllPages` termina por
 // página incompleta, como no PostgREST, e dá para testar a leitura de mais de uma página.
 
-export type FilterOp = 'eq' | 'gte' | 'lte' | 'in'
+export type FilterOp = 'eq' | 'neq' | 'gte' | 'lte' | 'in'
 
 export interface RecordedFilter {
   op: FilterOp
@@ -65,6 +65,7 @@ export function makeFakeAdmin(tables: Record<string, unknown[]>): FakeAdmin {
         return builder
       },
       eq: filter('eq'),
+      neq: filter('neq'),
       gte: filter('gte'),
       lte: filter('lte'),
       in: filter('in'),

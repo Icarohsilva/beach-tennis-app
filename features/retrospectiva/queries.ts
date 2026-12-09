@@ -66,6 +66,10 @@ export interface FetchRetroRowsArgs {
  * - `attendance` só com `status = 'present'`: falta e presença cancelada não são treino.
  * - `self_checkins` só `validated`: pendente e recusada nunca entram, senão o aluno
  *   ganharia treino que o professor ainda não aprovou ou negou.
+ * - Sessão `cancelled` fica de fora das duas leituras que passam por `class_sessions`
+ *   (`.neq('class_sessions.status', 'cancelled')`, no embed de join interno): a aula não
+ *   aconteceu, e os relatórios já a excluem, então contá-la faria a Retrospectiva
+ *   contradizer um número que o app mostra. `status` é `not null`, o `neq` não perde linha.
  * - `self_checkins` não tem data própria: o dia é o da aula (`class_sessions.session_date`).
  * - `checkins` é o check-in de parceiro (Wellhub/TotalPass): uma linha, um check-in.
  *
@@ -86,6 +90,7 @@ export async function fetchRetroRows(
           )
           .eq('organization_id', orgId)
           .eq('status', 'present')
+          .neq('class_sessions.status', 'cancelled')
           .gte('class_sessions.session_date', window.from)
           .lte('class_sessions.session_date', window.to)
         if (studentId) q = q.eq('student_id', studentId)
@@ -100,6 +105,7 @@ export async function fetchRetroRows(
           .select('student_id, class_sessions!inner(session_date)')
           .eq('organization_id', orgId)
           .eq('status', 'validated')
+          .neq('class_sessions.status', 'cancelled')
           .gte('class_sessions.session_date', window.from)
           .lte('class_sessions.session_date', window.to)
         if (studentId) q = q.eq('student_id', studentId)

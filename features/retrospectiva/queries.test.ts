@@ -47,6 +47,37 @@ describe('fetchRetroRows: o que pede ao banco', () => {
     expect(fake.filterValue('checkins', 'lte', 'checkin_date')).toBe(WINDOW.to)
   })
 
+  it('presença e confirmação em sessão cancelada ficam fora (os relatórios também as excluem)', async () => {
+    // 2 das 1.296 presenças da janela, na base real, estão em sessão cancelada: contá-las faria
+    // a Retrospectiva contradizer um número que o app já mostra. O filtro vai no embed
+    // `class_sessions` (join interno), então a linha cuja sessão é cancelada some da leitura.
+    const { fake, result } = run({})
+    await result
+
+    for (const table of ['attendance', 'self_checkins']) {
+      expect(fake.filterValue(table, 'neq', 'class_sessions.status'), table).toBe('cancelled')
+    }
+  })
+
+  it('o filtro de sessão cancelada vale também na leitura de um aluno só', async () => {
+    const { fake, result } = run({}, { studentId: 'aluno-1' })
+    await result
+
+    for (const table of ['attendance', 'self_checkins']) {
+      expect(fake.filterValue(table, 'neq', 'class_sessions.status'), table).toBe('cancelled')
+    }
+  })
+
+  it('check-in de parceiro não tem sessão: nenhum filtro em class_sessions', async () => {
+    const { fake, result } = run({})
+    await result
+
+    expect(fake.hasFilter('checkins', 'neq', 'class_sessions.status')).toBe(false)
+    const filters = fake.of('checkins')[0].filters
+    expect(filters.filter((f) => f.column.startsWith('class_sessions'))).toEqual([])
+    expect(fake.of('checkins')[0].select).not.toContain('class_sessions')
+  })
+
   it('traz class_sessions por join interno, para o filtro de data valer de verdade', async () => {
     const { fake, result } = run({})
     await result
