@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test'
 import {
   LARGURAS,
+  conteudoCortado,
   emLargura,
   elementosQueEstouram,
   esperarSemRolagemHorizontal,
@@ -29,7 +30,21 @@ const BLOCOS = [
   'stat-cards-moeda',
   'update-banner',
   'linha-rotulo-chip',
+  'retro-card',
+  'retro-org',
 ] as const
+
+/** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
+const ALTURA_CELULAR_BAIXO = 568
+
+/**
+ * Quantos cartões a bancada deve conter. Sem o número exato, um seletor que deixasse de
+ * casar (ou uma fixture que perdesse um cartão) faria a asserção de corte passar sobre
+ * menos cartões do que pensa medir.
+ */
+const MOLDURAS_DO_DECK = 3
+// Os 5 cartões do dono, na grade e de novo na coluna de 224px.
+const CARTOES_DO_DONO = 5 * 2
 
 for (const width of LARGURAS) {
   test.describe(`${width}px`, () => {
@@ -119,11 +134,45 @@ for (const width of LARGURAS) {
       }
     })
 
+    // O ponto cego das asserções acima: a caixa do cartão é `overflow-hidden`, então conteúdo
+    // que não cabe é CORTADO, e nada estoura nem encosta na borda da página. É assim que a
+    // manchete e a última estatística dos cartões cheios sumiam da grade do dono.
+    //
+    // Grade do dono em largura de celular e, na coluna de 224px, na mais estreita que o
+    // admin produz (768px, duas colunas ao lado da barra lateral). Só os cartões: a lista
+    // "Mais assíduos" é `<section>` também, mas sem `aria-label`.
+    test('cartões do dono não cortam o próprio conteúdo', async ({ page }) => {
+      const { total, cortados } = await conteudoCortado(
+        page,
+        '[data-rig="retro-org"] section[aria-label]',
+      )
+      expect(total, 'cartões do dono encontrados na bancada').toBe(CARTOES_DO_DONO)
+      expect(cortados, `cartão cortado @ ${width}px:\n${cortados.join('\n')}`).toEqual([])
+    })
+
+    // O deck do aluno é a tela inteira do celular, e as regras de "celular baixo" do cartão
+    // (`max-height: 700px`) olham o viewport, não a moldura: por isso o viewport desce a 568px,
+    // a altura da moldura. Em 900px as regras de tela alta valeriam dentro de uma moldura
+    // baixa, uma combinação que nenhum aparelho produz.
+    test('cartões do deck cabem na altura de um celular baixo', async ({ page }) => {
+      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
+      const { total, cortados } = await conteudoCortado(
+        page,
+        '[data-rig="retro-card"] section[aria-label]',
+      )
+      expect(total, 'cartões do deck encontrados na bancada').toBe(MOLDURAS_DO_DECK)
+      expect(cortados, `cartão cortado @ ${width}x${ALTURA_CELULAR_BAIXO}:\n${cortados.join('\n')}`).toEqual([])
+    })
+
     test('screenshot da bancada', async ({ page }, testInfo) => {
       // Caminho fixo, não só `testInfo.attach`: com o reporter `list` (CI) os anexos
       // não chegam ao disco, e em tarefa de responsividade o screenshot É o
       // entregável — é olhando o 320px que se confere o resultado.
       const arquivo = `tests/.artifacts/bancada-${width}px.png`
+      // Na altura do celular mais baixo, e não nos 900px da suíte: os cartões do deck mudam de
+      // tamanho com a altura do viewport, e a 900px a foto mostraria o cartão de tela alta
+      // espremido numa moldura de 568px (cortado), combinação que nenhum aparelho produz.
+      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
       const png = await page.screenshot({ fullPage: true, path: arquivo })
       await testInfo.attach(`bancada-${width}px.png`, { body: png, contentType: 'image/png' })
     })

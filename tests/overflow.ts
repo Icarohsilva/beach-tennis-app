@@ -121,3 +121,44 @@ export async function elementosQueEstouram(
     { raiz, tolerancia },
   )
 }
+
+/**
+ * Elementos cujo conteúdo é MAIOR que a caixa e some dentro dela.
+ *
+ * É o ponto cego de `elementosQueEstouram`, que só olha quem tem `overflow-x: visible`:
+ * uma caixa com `overflow-hidden` (o cartão da Retrospectiva, a moldura 9:16 do dono)
+ * "resolve" o excesso cortando-o, e a medição de estouro passa em silêncio enquanto a
+ * manchete ou a última estatística desaparece. Aqui o critério é o oposto: para cada
+ * elemento casado por `seletor`, `scrollHeight`/`scrollWidth` não podem passar de
+ * `clientHeight`/`clientWidth`.
+ *
+ * `scrollHeight` inclui o respiro interno do fim da caixa, então num cartão com
+ * `padding-bottom` reservado (o deck guarda 6rem para o botão de compartilhar) a asserção
+ * também falha quando o conteúdo invade essa faixa, que é o que o leitor perderia.
+ *
+ * Devolve `total` além dos culpados: um seletor que não casa nada passaria no teste sem
+ * medir nada, então quem chama confere o total.
+ */
+export async function conteudoCortado(
+  page: Page,
+  seletor: string,
+  tolerancia = 1,
+): Promise<{ total: number; cortados: string[] }> {
+  return page.evaluate(
+    ({ seletor, tolerancia }) => {
+      const elementos = Array.from(document.querySelectorAll(seletor))
+      const cortados: string[] = []
+      for (const el of elementos) {
+        const sobraAltura = el.scrollHeight - el.clientHeight
+        const sobraLargura = el.scrollWidth - el.clientWidth
+        if (sobraAltura <= tolerancia && sobraLargura <= tolerancia) continue
+        const rotulo = el.getAttribute('aria-label') ?? el.tagName.toLowerCase()
+        cortados.push(
+          `<${el.tagName.toLowerCase()} "${rotulo}"> — conteúdo ${el.scrollWidth}x${el.scrollHeight}px em caixa de ${el.clientWidth}x${el.clientHeight}px`,
+        )
+      }
+      return { total: elementos.length, cortados }
+    },
+    { seletor, tolerancia },
+  )
+}

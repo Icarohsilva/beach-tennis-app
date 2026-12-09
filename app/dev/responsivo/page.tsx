@@ -28,6 +28,13 @@ import { UpdateBanner } from '@/components/pwa/UpdateBanner'
 import { MatchScoreCard, type ScoreMatch } from '@/features/torneios/MatchScoreCard'
 import { ExportMatchesButton } from '@/features/torneios/ExportMatchesButton'
 import { matchesToSheet } from '@/lib/torneios/matchExport'
+import { RetroCardView } from '@/features/retrospectiva/RetroCardView'
+import { OrgRetroView } from '@/features/retrospectiva/OrgRetroView'
+import { ShareCardButton } from '@/features/retrospectiva/ShareCardButton'
+// Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
+import type { OrgRetro } from '@/features/retrospectiva/loaders'
+import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
+import type { OrgStats, StudentStats } from '@/lib/retrospectiva/stats'
 import type { Class, StandingRow } from '@/types'
 
 export const dynamic = 'force-static'
@@ -102,6 +109,107 @@ const PLANILHA_CONFRONTOS = matchesToSheet(
   })),
   { roundLabel: (r) => `Rodada ${r}`, unit: 'atleta' },
 )
+
+// ---------------------------------------------------------------------------
+// Retrospectiva: o pior caso, montado pelos construtores REAIS de cartão
+// ---------------------------------------------------------------------------
+// Os cartões saem de `buildStudentCards`/`buildOrgCards` e são desenhados pelos componentes
+// de produção (`RetroCardView`, `OrgRetroView`): nada aqui replica layout, então a bancada
+// não tem como divergir do que o aluno e o dono veem. O que é fixture é só o DADO: nome de
+// arena de 50 caracteres, número de 5 dígitos e o dia da semana mais comprido.
+
+/** 50 caracteres. O nome da arena entra na manchete do resumo e da abertura. */
+const ARENA_LONGA = 'Arena Beach Tennis e Vôlei de Praia Costa Azul S/A'
+const JANELA = '22 jul a 8 dez'
+
+const ALUNO_PIOR_CASO: StudentStats = {
+  presencas: 12345,
+  checkins: 12345,
+  treinos: 12345,
+  firstTrainingDate: '2026-01-05',
+  // 3 = quarta-feira: nome por extenso de 12 letras no lugar de um número (só "segunda-feira",
+  // com 13, é mais comprido); com a hora favorita são as duas estatísticas do cartão `ritmo`.
+  favoriteWeekday: { weekday: 3, days: 40 },
+  favoriteHour: { hour: 19, count: 30 },
+  strongestMonth: { month: '2026-09', treinos: 20 },
+  longestStreakWeeks: 12,
+}
+
+/**
+ * Os cartões do aluno que mais apertam, cada um por um motivo: `resumo` empilha três
+ * estatísticas de 5 dígitos sob manchete e nota; `ritmo` põe texto ("quarta-feira") onde
+ * costuma ir número; `treinos` é o número isolado, no maior corpo do deck.
+ */
+const CARTOES_DECK: RetroCard[] = buildStudentCards(ALUNO_PIOR_CASO, {
+  firstName: 'Maria',
+  arenaName: ARENA_LONGA,
+  windowLabel: JANELA,
+}).filter((c) => c.kind === 'resumo' || c.kind === 'ritmo' || c.kind === 'treinos')
+
+/** Nome de turma comprido de verdade: vira o valor do cartão "O ritmo" do dono. */
+const TURMA_LONGA = 'Beach Tennis Intermediário — Quadra Coberta, turma das 7h'
+
+const ALUNOS_ASSIDUOS = [
+  { name: NOME_LONGO, treinos: 214 },
+  { name: 'João Pedro Gonçalves de Oliveira', treinos: 198 },
+  { name: 'Lorrayne Parreiras Fonseca', treinos: 187 },
+  { name: 'Ana', treinos: 150 },
+  { name: 'Wagner Eustaquio Franco Neto', treinos: 1 },
+]
+
+const ARENA_PIOR_CASO: OrgStats = {
+  presencas: 12345,
+  checkins: 12345,
+  treinos: 12345,
+  activeStudents: 12345,
+  sessionsHeld: 12345,
+  strongestMonth: { month: '2026-09', treinos: 1 },
+  busiestWeekday: { weekday: 3, treinos: 1 },
+  busiestHour: { hour: 19, presencas: 1 },
+  topClass: { name: TURMA_LONGA, presencas: 1 },
+  topStudents: ALUNOS_ASSIDUOS.map((a, i) => ({ studentId: `a${i}`, treinos: a.treinos })),
+}
+
+const RETRO_ARENA: OrgRetro = {
+  stats: ARENA_PIOR_CASO,
+  cards: buildOrgCards(ARENA_PIOR_CASO, { arenaName: ARENA_LONGA, windowLabel: JANELA }),
+  topStudents: ALUNOS_ASSIDUOS,
+  arena: { name: ARENA_LONGA, logoUrl: null, brandColor: null },
+  windowLabel: JANELA,
+}
+
+/**
+ * A moldura que o `RetroDeck` dá ao cartão: raiz `relative mx-auto w-full max-w-md
+ * overflow-hidden` com o cartão em `h-full`, as barras de progresso por cima e o
+ * "Compartilhar" no rodapé. A altura é a do celular mais baixo (iPhone SE, 568 px) em vez de
+ * `100dvh`: a bancada roda num viewport de 900 px, e é a altura da moldura que decide se o
+ * cartão cabe.
+ *
+ * A lista de molduras desfaz o respiro do bloco (`-mx-4`, no pai e não em cada moldura:
+ * margem negativa no filho faz o pai medir como estourado) para a moldura ter a largura da
+ * tela, como o deck tem. As regras de "celular baixo" do cartão (`max-height: 700px`) olham
+ * o viewport, não a moldura: quem mede a moldura põe o viewport em 568 (ver o spec).
+ */
+function MolduraDeck({ card }: { card: RetroCard }) {
+  return (
+    <div className="relative mx-auto h-[568px] w-full max-w-md overflow-hidden bg-surface text-white">
+      <RetroCardView card={card} animate={false} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-1 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+      >
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="h-1 min-w-0 flex-1 rounded-full bg-white/25" />
+        ))}
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-4 pb-safe">
+        <div className="pointer-events-none flex justify-center pb-4 pt-2">
+          <ShareCardButton kind={card.kind} scope="aluno" />
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /** Um bloco medido. O `data-rig` é o que o Playwright itera. */
 function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) {
@@ -231,6 +339,32 @@ export default function BancadaResponsiva() {
         <Bloco nome="update-banner">
           <div className="relative h-24">
             <UpdateBanner />
+          </div>
+        </Bloco>
+
+        {/* Cartões do deck do aluno no pior caso, um por moldura de 568 px. */}
+        <Bloco nome="retro-card">
+          <div className="-mx-4 space-y-4">
+            {CARTOES_DECK.map((card) => (
+              <MolduraDeck key={card.kind} card={card} />
+            ))}
+          </div>
+        </Bloco>
+
+        {/* A tela do dono: a grade de produção e, abaixo, o mesmo componente numa coluna de
+            224 px, que é a largura de cada cartão no admin a 768 px (duas colunas ao lado da
+            barra lateral) e a mais estreita que a grade produz. Sem os alunos assíduos na
+            segunda, que só repetiriam a lista (e o id dela). */}
+        <Bloco nome="retro-org">
+          <OrgRetroView data={RETRO_ARENA} />
+          <p
+            data-rig-label
+            className="mb-2 mt-6 text-[10px] font-bold uppercase tracking-wider text-slate-500"
+          >
+            cartões a 224px
+          </p>
+          <div className="w-[224px] max-w-full">
+            <OrgRetroView data={{ ...RETRO_ARENA, topStudents: [] }} />
           </div>
         </Bloco>
 
