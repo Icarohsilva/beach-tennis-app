@@ -26,10 +26,14 @@ const nextConfig = {
       // Retrospectiva: o PNG do cartão usa a fonte Sora lida do disco
       // (features/retrospectiva/fonts.ts). O nome do arquivo é montado com um
       // template literal, então o rastreador da Vercel não o enxerga: sem isto a
-      // rota funciona no `next dev` e quebra no deploy. Os COLCHETES têm de ir
-      // escapados: sem a barra o glob lê `[kind]` como classe de caracteres (um
-      // único `k`, `i`, `n` ou `d`), a chave nunca casa com a rota e a fonte não
-      // entra na função.
+      // rota funciona no `next dev` e quebra no deploy. A chave é um glob (picomatch)
+      // e os colchetes vão escapados para valerem como texto: sem a barra, `[kind]`
+      // é uma classe de caracteres. No Next 14.2.35 as duas formas casam com a rota
+      // `/api/retrospectiva/card/[kind]` (medido com o picomatch do próprio Next, que
+      // para a forma sem barra emite `(?:\[kind\]|[kind])`), mas a sem barra também
+      // casaria `/card/k` e `/card/kind`. A escapada é a literal, e é a que não
+      // depende dessa tolerância. Quem prova que a fonte entrou na função é o
+      // `.nft.json` do build (ver "Retrospectiva 2026" em CLAUDE.md), não esta chave.
       '/api/retrospectiva/card/\\[kind\\]': ['./lib/retrospectiva/fonts/**'],
     },
   },

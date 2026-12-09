@@ -1,7 +1,7 @@
 # Retrospectiva 2026 (estilo "Wrapped")
 
 **Data:** 2026-12-08
-**Status:** rascunho, aguardando aprovação
+**Status:** fase 1 implementada
 
 Legenda: **[pedido]** foi dito ou aprovado por quem pediu; **[call]** é decisão minha,
 com o motivo, para ser corrigida na leitura.
@@ -209,3 +209,22 @@ e 4 com day use, então o ganho no lançamento seria pequeno.
 Layout e animação de cada cartão (dentro do tema do app e das zonas seguras do Stories),
 textos finos em pt-BR, nome dos arquivos além dos citados, como resolver `brand_color`
 para hex, estrutura dos testes da rota de imagem, e a função da maior sequência de semanas.
+
+## 13. Notas da implementação (fase 1)
+
+Desvios e decisões que o texto acima não prevê; o corpo da spec ficou como foi aprovado.
+
+- A rota da imagem é `app/api/retrospectiva/card/[kind]/route.tsx` (o parâmetro é `kind`, não
+  `[card]` como na seção 5). Responde 401 sem sessão, 403 para `?escopo=arena` sem dono e 404 abaixo
+  do piso ou para `kind` fora do deck do escopo. O cache é `private, max-age=60`: o `ImageResponse`
+  sairia `public, immutable` por um ano. Se o Satori recusar a logo, a rota tenta de novo sem ela.
+- O painel do dono (seção 6) é uma grade de 5 cartões parados, cada um com o seu Compartilhar, e não
+  um deck como o do aluno (`RetroCardView layout="grid"`, medidas em `cqw`).
+- O deck do aluno sobe por portal e isola o fundo (`RetroStage`: `inert`, foco e toque), por causa do
+  `PullToRefresh` do app instalado. Nada disso estava no desenho.
+- As constantes (`RETRO_WINDOW_START`, `RETRO_YEAR_END`, `ENTRY_UNTIL`, `MIN_TREINOS`,
+  `MIN_STREAK_WEEKS`) estão em `lib/retrospectiva/period.ts`; a primeira reexporta
+  `ATTENDANCE_TRACKING_START`.
+- O spike da seção 11 foi feito localmente (`next/og` com Sora em runtime Node, e o `.nft.json` do
+  build lista as duas fontes). **Pendente, manual:** ver o PNG num preview da Vercel e o
+  compartilhamento num iPhone real, que o ambiente de desenvolvimento não tem.
