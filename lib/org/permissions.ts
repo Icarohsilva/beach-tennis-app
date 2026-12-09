@@ -11,8 +11,11 @@ export type AdminArea =
   // Liga também não é owner-only: quem reconhece o destaque da aula e lança o bônus
   // é o professor. Os pesos da pontuação ficam em Configurações, essa sim owner-only.
   | 'liga'
+  // A Retrospectiva da arena é owner-only: o pedido foi "para o dono", e o professor não
+  // precisa publicar o resultado da arena (nem ver os nomes dos alunos mais assíduos).
+  | 'retrospectiva'
 
-const OWNER_ONLY: AdminArea[] = ['financeiro', 'configuracoes', 'equipe']
+const OWNER_ONLY: AdminArea[] = ['financeiro', 'configuracoes', 'equipe', 'retrospectiva']
 
 export function canAccessArea(area: AdminArea, isOwner: boolean): boolean {
   return isOwner || !OWNER_ONLY.includes(area)

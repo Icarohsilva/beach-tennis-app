@@ -35,4 +35,12 @@ describe('canAccessArea', () => {
   it('dono vê Controle Wellhub', () => {
     expect(canAccessArea('wellhub', true)).toBe(true)
   })
+
+  it('professor não vê a Retrospectiva da arena — é o dono quem publica o resultado', () => {
+    expect(canAccessArea('retrospectiva', false)).toBe(false)
+  })
+
+  it('dono vê a Retrospectiva da arena', () => {
+    expect(canAccessArea('retrospectiva', true)).toBe(true)
+  })
 })
