@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   toMinutes, toHHMM, snapMinutes, isTap, clampStart, columnIndexAtEdges, dropTarget, sameSpot,
+  movedNoticeLine, moveConfirmMessage,
 } from './agendaDrag'
 
 describe('minutos <-> HH:MM', () => {
@@ -87,5 +88,39 @@ describe('dropTarget', () => {
   it('sem deslocamento no mesmo espaço é o mesmo lugar', () => {
     expect(sameSpot(from, dropTarget(from, 1, 10, range))).toBe(true)
     expect(sameSpot(from, dropTarget(from, 2, 0, range))).toBe(false)
+  })
+  it('arrasto só para o lado mantém o horário fora da grade (18:15 continua 18:15)', () => {
+    const offGrid = { spaceNumber: 1, start: '18:15', end: '19:15' }
+    expect(dropTarget(offGrid, 2, 0, range)).toEqual({ spaceNumber: 2, start: '18:15', end: '19:15' })
+    // tremida da mão abaixo de meio passo não mexe no horário
+    expect(dropTarget(offGrid, 2, 12, range)).toEqual({ spaceNumber: 2, start: '18:15', end: '19:15' })
+    expect(dropTarget(offGrid, 3, -14, range)).toEqual({ spaceNumber: 3, start: '18:15', end: '19:15' })
+  })
+  it('arrasto vertical anda de 30 em 30 a partir do horário original', () => {
+    const offGrid = { spaceNumber: 1, start: '18:15', end: '19:15' }
+    expect(dropTarget(offGrid, 1, 30, range).start).toBe('18:45')
+    expect(dropTarget(offGrid, 1, 50, range).start).toBe('19:15')
+    expect(dropTarget(offGrid, 1, -40, range).start).toBe('17:45')
+    expect(dropTarget(offGrid, 1, 85, range)).toEqual({ spaceNumber: 1, start: '19:45', end: '20:45' })
+  })
+  it('o limite da faixa e o teto de 23:30 continuam valendo para horário fora da grade', () => {
+    const offGrid = { spaceNumber: 1, start: '18:15', end: '19:15' }
+    expect(dropTarget(offGrid, 1, -9999, range).start).toBe('08:00')
+    expect(dropTarget(offGrid, 1, 9999, ['08:00', '24:00'])).toEqual({ spaceNumber: 1, start: '22:30', end: '23:30' })
+  })
+})
+
+describe('confirmação de mover', () => {
+  it('conta quem será avisado', () => {
+    expect(movedNoticeLine(0)).toBe('Nenhum aluno será avisado.')
+    expect(movedNoticeLine(1)).toBe('1 aluno será avisado.')
+    expect(movedNoticeLine(6)).toBe('6 alunos serão avisados.')
+    expect(movedNoticeLine(undefined)).toBe('Os alunos esperados serão avisados.')
+  })
+  it('título · espaço · horário, e a contagem na segunda linha', () => {
+    expect(moveConfirmMessage({ title: 'Kids', spaceName: 'Quadra 2', start: '20:00', end: '21:00', expected: 7 }))
+      .toBe('Kids · Quadra 2 · 20:00–21:00\n7 alunos serão avisados.')
+    expect(moveConfirmMessage({ title: 'Kids', spaceName: 'Quadra 2', start: '20:00', end: '21:00', expected: 0 }))
+      .toBe('Kids · Quadra 2 · 20:00–21:00\nNenhum aluno será avisado.')
   })
 })

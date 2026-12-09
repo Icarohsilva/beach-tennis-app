@@ -1,7 +1,8 @@
 'use client'
 // Bancada da agenda de quadras: LivePlan + AgendaGrid com fixtures fixas e um `onMove`
-// FALSO (a bancada não toca no Supabase). O fake devolve conflito no primeiro arrasto e
-// sucesso depois, para exercitar o pedido de confirmação e o aviso de sucesso.
+// FALSO (a bancada não toca no Supabase). Todo soltar passa primeiro pelo "Mover aula?"
+// (da própria grade, antes de chamar `onMove`); o fake devolve conflito no primeiro mover
+// confirmado e sucesso depois, para exercitar as duas confirmações e o aviso de sucesso.
 import { useRef } from 'react'
 import { AgendaGrid, type MoveFn } from '@/features/espacos/AgendaGrid'
 import { LivePlan } from '@/features/espacos/LivePlan'
@@ -27,14 +28,15 @@ function blk(id: string, spaceNumber: number, start: string, end: string, over: 
 const BLOCKS: AgendaBlock[] = [
   blk('a1', 1, '18:00', '19:00', {
     title: 'Beach Tennis Intermediário — Quadra Coberta', detail: 'Prof. Maria Fernanda Albuquerque · 6/8', draggable: true,
-    href: '/dev/responsivo?aberto=1',
+    href: '/dev/responsivo?aberto=1', expectedCount: 6,
   }),
   blk('f1', 1, '18:30', '19:30', {
     kind: 'torneio', source: 'tournament', title: 'Torneio Aberto de Verão da Arena', detail: 'Torneio',
     forced: true, forcedReason: 'admin',
   }),
   blk('d1', 2, '17:30', '19:00', { kind: 'dayuse', source: 'dayuse_slot', title: 'Day use', detail: '11/16' }),
-  blk('a2', 3, '20:00', '21:00', { title: 'Kids', detail: 'Prof. Ana · 7/8', draggable: true }),
+  // Fora da grade de 30 min de propósito: arrastar só para o lado tem de manter 20:15.
+  blk('a2', 3, '20:15', '21:15', { title: 'Kids', detail: 'Prof. Ana · 7/8', draggable: true, expectedCount: 7 }),
   blk('a3', 4, '19:00', '20:30', { title: 'Vôlei Adulto Avançado', detail: 'Prof. Léo · 10/12' }),
 ]
 

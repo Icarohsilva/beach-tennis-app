@@ -4,16 +4,22 @@
 // horizontal (contêiner próprio), nunca a página. O dono arrasta uma aula para outra
 // quadra/horário; toque abre o bloco; todo bloco é um botão alcançável por teclado.
 //
-// Arrastar: pointer events com setPointerCapture; `touch-action: none` SÓ nos blocos
-// arrastáveis, para o resto da grade continuar rolando com o dedo. A aritmética (encaixe,
-// limite da faixa, 24:00) está em lib/espacos/agendaDrag.ts, pura e testada.
+// Arrastar: pointer events com setPointerCapture. O MOUSE arrasta o bloco inteiro; dedo e
+// caneta só pela ALÇA (`data-drag-handle`), e só ela tem `touch-action: none`. No bloco
+// inteiro, todo deslize do dedo para rolar a página virava arrasto e remarcava a aula sem
+// querer. Soltar não grava direto: "Mover aula?" mostra para onde vai e quantos alunos
+// serão avisados, e cancelar devolve o bloco. A aritmética (encaixe do deslocamento, limite
+// da faixa, 23:30) está em lib/espacos/agendaDrag.ts, pura e testada.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { GripVertical } from 'lucide-react'
 import { startNavigation } from '@/components/ui/NavigationProgress'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { cn } from '@/lib/utils/cn'
 import { layoutLanes, type AgendaBlock } from '@/lib/espacos/agendaLayout'
 import {
-  columnIndexAtEdges, dropTarget, isTap, sameSpot, toMinutes, SNAP_MINUTES, type DragTo,
+  columnIndexAtEdges, dropTarget, isTap, moveConfirmMessage, sameSpot, toMinutes, SNAP_MINUTES,
+  type DragTo,
 } from '@/lib/espacos/agendaDrag'
 import type { ConflictLine } from '@/lib/espacos/conflictText'
 import { moveSessionOnAgenda } from './agendaActions'
@@ -49,6 +55,7 @@ type Notice = { tone: 'ok' | 'error'; text: string }
 export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessionOnAgenda as MoveFn }: Props) {
   const router = useRouter()
   const { confirmConflicts, dialog } = useConfirmConflicts()
+  const { confirm, dialog: moveDialog } = useConfirm()
   const colEls = useRef<Array<HTMLDivElement | null>>([])
   const press = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null)
   // Arrasto de verdade: o `click` que o navegador dispara depois do pointerup não abre o bloco.
@@ -105,8 +112,11 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
   }
 
   function onDown(e: React.PointerEvent<HTMLButtonElement>, b: AgendaBlock) {
-    if (busy || e.button !== 0) return
     suppressClick.current = false
+    if (busy || e.button !== 0) return
+    // Dedo/caneta fora da alça: não é arrasto. O navegador segue com o gesto (rolar, ou o
+    // toque que vira `click` e abre o bloco).
+    if (e.pointerType !== 'mouse' && !(e.target as Element).closest('[data-drag-handle]')) return
     e.currentTarget.setPointerCapture(e.pointerId)
     press.current = { id: b.id, x: e.clientX, y: e.clientY, moved: false }
   }
@@ -126,7 +136,11 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
     const p = press.current
     press.current = null
     if (!p || p.id !== b.id) return
-    if (!p.moved) { setDrag(null); open(b); return }
+    // Toque parado: o `click` que vem em seguida abre o bloco.
+    if (!p.moved) { setDrag(null); return }
+    // Arrasto: o `click` (se o navegador mandar um) é engolido; depois dele a trava sai,
+    // senão o próximo Enter do teclado também seria engolido. Toque arrastado não gera click.
+    setTimeout(() => { suppressClick.current = false }, 0)
     const target = targetFor(b, { id: b.id, dx: e.clientX - p.x, dy: e.clientY - p.y, x: e.clientX })
     setDrag(null)
     if (!sameSpot(b, target)) void commit(b, target)
@@ -145,6 +159,16 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
     setBusy(true)
     setPending((cur) => ({ ...cur, [b.id]: target }))
     try {
+      // Antes de gravar e avisar: o dono confere o destino e quantos alunos recebem o aviso.
+      const { ok } = await confirm({
+        title: 'Mover aula?',
+        message: moveConfirmMessage({
+          title: b.title, spaceName: nameOf(target.spaceNumber), start: target.start, end: target.end,
+          expected: b.expectedCount,
+        }),
+        confirmLabel: 'Mover',
+      })
+      if (!ok) { revert(); return }
       let res = await onMove(b.sourceId, target)
       if (res.conflicts && res.conflicts.length > 0) {
         if (!(await confirmConflicts(res.conflicts))) { revert(); return }
@@ -241,9 +265,9 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                         data-block={b.id}
                         aria-label={`${b.start} às ${b.end}, ${nameOf(b.spaceNumber)}, ${b.title}${b.forced ? ', encaixe' : ''}`}
                         title={draggable ? 'Arraste para mudar de quadra ou horário' : undefined}
-                        onClick={(e) => {
-                          // Bloco arrastável: o toque abre no pointerup; aqui só o teclado (detail 0).
-                          if (canMove && (e.detail !== 0 || suppressClick.current)) return
+                        onClick={() => {
+                          // Toque, clique ou teclado abrem; o clique que fecha um arrasto, não.
+                          if (canMove && suppressClick.current) return
                           open(b)
                         }}
                         onPointerDown={canMove ? (e) => onDown(e, b) : undefined}
@@ -255,7 +279,7 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                           'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400',
                           KIND_STYLE[b.kind].box,
                           b.forced && FORCED_BOX,
-                          draggable && 'cursor-grab touch-none',
+                          draggable && 'cursor-grab',
                           isDragging && 'z-30 cursor-grabbing opacity-80 shadow-xl',
                         )}
                         style={{
@@ -267,7 +291,23 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                         }}
                       >
                         <span className="flex min-w-0 items-start justify-between gap-1">
-                          <span className="min-w-0 truncate text-xs font-bold">{b.title}</span>
+                          {canMove && (
+                            // Alça: único ponto onde o dedo arrasta. Ocupa o próprio espaço na
+                            // linha (o título encolhe ao lado dela, nunca fica por baixo).
+                            <span
+                              data-drag-handle
+                              role="img"
+                              aria-label={`Arrastar ${b.title}`}
+                              title={`Arrastar ${b.title}`}
+                              className={cn(
+                                '-my-0.5 -ml-1 flex h-6 w-5 shrink-0 items-center justify-center rounded bg-black/20',
+                                draggable && 'cursor-grab touch-none',
+                              )}
+                            >
+                              <GripVertical aria-hidden className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-xs font-bold">{b.title}</span>
                           {b.forced && b.lanes === 1 && <span className={cn('shrink-0', FORCED_SEAL)}>encaixe</span>}
                         </span>
                         {b.forced && b.lanes > 1 && (
@@ -284,6 +324,7 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
           </div>
         </div>
       </div>
+      {moveDialog}
       {dialog}
     </div>
   )
@@ -302,7 +343,11 @@ function Legend({ canDrag }: { canDrag: boolean }) {
         <span className="h-2.5 w-2.5 rounded-sm border-2 border-red-500" />
         Encaixe (sobreposto)
       </span>
-      {canDrag && <span className="text-slate-400">Arraste uma aula para mudar de quadra ou horário.</span>}
+      {canDrag && (
+        <span className="text-slate-400">
+          Arraste uma aula para mudar de quadra ou horário (no celular, pela alça).
+        </span>
+      )}
     </div>
   )
 }

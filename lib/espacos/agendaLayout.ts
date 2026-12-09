@@ -20,6 +20,12 @@ export interface AgendaBlock {
   forced: boolean
   forcedReason: 'admin' | 'conflict' | null
   draggable: boolean
+  /**
+   * Aula: quantos alunos são esperados (a mesma conta do `n/lotação` do detalhe, que segue
+   * `expectedStudentIds`) — é quem recebe o aviso se a aula for movida. A confirmação do
+   * arrasto mostra este número; ler do `detail` quebraria na primeira mudança de texto.
+   */
+  expectedCount?: number
 }
 
 export type LaidOutBlock = AgendaBlock & { lane: number; lanes: number }

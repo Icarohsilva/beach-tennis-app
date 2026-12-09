@@ -61,15 +61,19 @@ export interface DragFrom { spaceNumber: number; start: string; end: string }
 export interface DragTo { spaceNumber: number; start: string; end: string }
 
 /**
- * Destino de um arrasto: desloca o início por `dyMinutes`, encaixa em 30 min, mantém a duração
- * e prende o bloco dentro de `range` e de 23:30 (o fim nunca passa disso). `spaceNumber` já é o da coluna sob o ponteiro.
+ * Destino de um arrasto: desloca o início pelo DESLOCAMENTO encaixado em 30 min (não encaixa o
+ * horário absoluto), mantém a duração e prende o bloco dentro de `range` e de 23:30 (o fim
+ * nunca passa disso). Encaixar o absoluto mudava a aula das 18:15 para 18:30 num arrasto só
+ * para o lado: trocar de quadra mexia no horário sem ninguém pedir. Assim o arrasto de lado
+ * mantém 18:15, e o vertical anda de 30 em 30 a partir do horário original (18:45, 19:15).
+ * `spaceNumber` já é o da coluna sob o ponteiro.
  */
 export function dropTarget(
   from: DragFrom, spaceNumber: number, dyMinutes: number, range: [string, string], step = SNAP_MINUTES,
 ): DragTo {
   const duration = toMinutes(from.end) - toMinutes(from.start)
   const start = clampStart(
-    snapMinutes(toMinutes(from.start) + dyMinutes, step), duration, toMinutes(range[0]),
+    toMinutes(from.start) + snapMinutes(dyMinutes, step), duration, toMinutes(range[0]),
     Math.min(toMinutes(range[1]), MAX_DROP_END_MIN),
   )
   return { spaceNumber, start: toHHMM(start), end: toHHMM(start + duration) }
@@ -77,4 +81,24 @@ export function dropTarget(
 
 export function sameSpot(a: DragFrom, b: DragTo): boolean {
   return a.spaceNumber === b.spaceNumber && a.start === b.start && a.end === b.end
+}
+
+/** Segunda linha da confirmação de mover: quantos alunos esperados recebem o aviso. */
+export function movedNoticeLine(expected: number | undefined): string {
+  // Sem a contagem (bloco montado sem ela), não inventa número.
+  if (expected === undefined) return 'Os alunos esperados serão avisados.'
+  if (expected <= 0) return 'Nenhum aluno será avisado.'
+  return expected === 1 ? '1 aluno será avisado.' : `${expected} alunos serão avisados.`
+}
+
+/**
+ * Corpo do "Mover aula?": o que vai para onde, e quem fica sabendo. Mostra a CONTAGEM, não os
+ * nomes: com 8 a 12 alunos a lista empurraria os botões para fora de um celular de 320px, e o
+ * que o dono decide ali é "aviso essa turma agora?", não quem é cada um (a ficha da aula,
+ * a um toque, tem a lista).
+ */
+export function moveConfirmMessage(
+  input: { title: string; spaceName: string; start: string; end: string; expected?: number },
+): string {
+  return `${input.title} · ${input.spaceName} · ${input.start}–${input.end}\n${movedNoticeLine(input.expected)}`
 }

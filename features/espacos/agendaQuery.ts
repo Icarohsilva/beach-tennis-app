@@ -221,6 +221,7 @@ export async function getAgendaDay(
     let detail = ''
     let href = ''
     let draggable = false
+    let expectedCount: number | undefined
 
     if (kind === 'aula') {
       const s = sessionById.get(sourceId)
@@ -230,7 +231,8 @@ export async function getAgendaDay(
       if (s && c) {
         const r = resolveSession(s, c)
         const teacher = c.teacher_id ? teacherById.get(c.teacher_id) : null
-        const count = `${confirmed.get(s.id) ?? 0}/${r.maxStudents}`
+        expectedCount = confirmed.get(s.id) ?? 0
+        const count = `${expectedCount}/${r.maxStudents}`
         detail = teacher ? `${teacher} · ${count}` : count
         draggable = s.status === 'scheduled'
           && new Date(`${date}T${d.start}:00-03:00`).getTime() > nowMs
@@ -250,6 +252,7 @@ export async function getAgendaDay(
       id: d.row.id, spaceNumber: d.number, start: d.start, end: d.end, kind,
       source: d.row.source_type, sourceId, title, detail, href,
       forced: d.row.forced, forcedReason: d.row.forced_reason, draggable,
+      ...(expectedCount !== undefined ? { expectedCount } : {}),
     })
   }
 
