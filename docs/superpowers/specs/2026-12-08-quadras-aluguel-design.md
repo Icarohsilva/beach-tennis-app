@@ -135,19 +135,46 @@ foto 360 (equiretangular, opcional); posição/tamanho/rotação no mapa; ordem;
    **não** ganham `space_id`: trocar a coluna exigiria mexer em todo escritor legado de uma vez.
    Vale o que o texto de Migração acima diz, menos o `space_id` nessas tabelas.
 2. **Editor do mapa e maquete 3D vão para a fase 2.** A fase 1 entrega cadastro, agenda e
-   conflitos; posição/rotação continuam nas colunas, sem editor.
-3. **Day use não arrasta na agenda.** `updateDayUseSlot` proíbe mover a data com reserva; só aula
-   agendada e futura arrasta, e só o dono.
+   conflitos. `spaces` **não** tem colunas de posição, tamanho ou rotação no mapa: elas nascem
+   com o editor, na fase 2 (a planta ao vivo da fase 1 é um cartão por espaço, sem geometria).
+3. **Day use não arrasta na agenda.** `updateDayUseSlot` nunca muda data, horário nem quadra,
+   com ou sem reserva (mover = cancelar e criar, para os alunos serem avisados e estornados).
+   Só aula agendada e futura arrasta, e só o dono.
+4. **Toda academia nasce com os espaços 1 e 2**, além dos números já em uso: os formulários
+   antigos ofereciam "Espaço 1/Espaço 2" fixos, e uma academia sem turma ainda ficaria com o
+   seletor vazio. A semeadura é `on conflict do nothing`, então rodar a migração de novo não
+   desfaz nome nem tipo que a academia já mudou.
+5. **`space_occupancies` não tem `status`.** A constraint é
+   `EXCLUDE USING gist (space_id WITH =, period WITH &&) WHERE (NOT forced)`: cancelar ou
+   inativar na origem **apaga** a linha de ocupação, em vez de marcá-la. Basta para as origens
+   da fase 1, que guardam o próprio histórico. A fase 2, se quiser manter o aluguel cancelado
+   na tabela, precisa acrescentar `status` e **recriar** a EXCLUDE com `status = 'active'` no
+   `WHERE`; sem isso a linha cancelada continuaria bloqueando o horário.
+6. **"Indicadores do dia" (ocupação, horário ocioso que mais se repete) não foram feitos** na
+   fase 1: a agenda entrega a grade e a planta ao vivo, sem esses números. Ficam pendentes.
+7. **A confirmação de mover mostra a CONTAGEM de alunos avisados, não os nomes**
+   ("Mover aula?" → `Kids · Quadra 2 · 20:15–21:15` / `7 alunos serão avisados.`). Com 8 a 12
+   alunos a lista empurraria os botões para fora de um celular de 320px, e o que o dono decide
+   ali é "aviso essa turma agora?"; a lista está a um toque, na ficha da aula. No celular o
+   arrasto só começa pela alça do bloco: no bloco inteiro, rolar a página remarcava aula.
+8. **As três migrações vão ANTES do código** (`20261208120000_spaces.sql`,
+   `…120100_space_occupancy_mirror.sql` e o backfill `…120200_space_occupancy_backfill.sql`,
+   separado para não segurar por uma transação só o `ALTER TABLE tournaments` e os locks dos
+   triggers). O código lê `spaces`, `tournaments.court_numbers` e `end_time` sem plano B; só os
+   rótulos degradam (`getSpaceNames` cai em "Espaço N" se a leitura falhar).
 
 **Pendências para fases seguintes**
 - Escritor não forçado (aluguel) deve tomar o `pg_advisory_xact_lock` por espaço de
   `put_occupancy` e conferir linhas `forced`: a constraint `WHERE NOT forced` não as vê.
-- Ordenar os números de quadra antes de tomar vários locks (torneio já grava ordenado), senão há
-  risco de deadlock.
+- Ordem dos locks: `sync_source_occupancies` já toma os locks de UMA chamada em ordem crescente
+  de quadra (torneio com `{3,1,2}` trava 1, 2, 3). O que resta: um lote da grade (vários
+  `class_sessions` num statement) trava na ordem das linhas, e dois lotes concorrentes em
+  ordens opostas ainda podem dar deadlock (o Postgres aborta um dos dois com erro).
 - A marca `forced` posta pelo admin se perde em cancelar → reabrir a aula.
 - Origens desconhecidas (`rental`, `event`, `block`) são ignoradas em silêncio pela agenda: a
   fase 2 precisa renderizá-las.
-- Arrastar por toque não foi testado em navegador (só mouse).
+- Arrastar por toque foi testado só em emulação (Chromium do Playwright, eventos de toque via
+  CDP, 320px, na bancada): deslizar o corpo rola a página, a alça arrasta. Falta um aparelho real.
 - A rota real `/admin/agenda` só foi verificada em preview/build, sem `.env.local`.
 - Antes de aplicar as migrações: contar espaços criados por academia e `forced_reason = 'conflict'`.
 

@@ -145,7 +145,7 @@ Crons varrem a base inteira: usam `fetchAllPages`, `mapWithConcurrency` ([lib/ut
 | [lib/liga/](lib/liga/) | `divisions.ts` (promoção/rebaixamento), `streak.ts` (semanas seguidas), `points.ts` (pesos), `sportForPoints.ts` (qual esporte a presença credita) e `medals.ts` (catálogo de medalhas) — regras puras da Liga |
 | [lib/aulas/classRules.ts](lib/aulas/classRules.ts) | `buildClassRules()` — **única fonte** das regras que o aluno lê no modal de `/home` (`features/home/RulesCard.tsx` + `RulesModal.tsx`, montado por `features/aulas/classRulesQuery.ts`). Derivado da configuração real da academia, nunca texto fixo — o mesmo motivo do `RulesCard` da Liga. **Regra nova ou alterada no sistema de aulas (cota, teto diário, cancelamento, crédito, férias, acúmulo, check-in, kids) tem de atualizar este arquivo**, senão o modal passa a prometer o que o app não faz mais |
 | [lib/aulas/icsFeed.ts](lib/aulas/icsFeed.ts) | `buildIcsCalendar()` — gera o `.ics` da agenda externa do aluno (RFC 5545), consumido por `app/api/calendar/[token]/route.ts`. Ver "Agenda externa (.ics)" abaixo |
-| [lib/espacos/](lib/espacos/) | Regras puras da agenda única: `spaceLabel`, `projectTemplates` (projeção dos moldes), `canDeactivateSpace`, `layoutLanes`/`statusAt`/`nextBusy` (agenda), `conflictText` e `agendaDrag` (drop). Ver "Espaços e agenda única" |
+| [lib/espacos/](lib/espacos/) | Regras puras da agenda única: `spaceLabel`, `projectTemplates` (projeção dos moldes), `canDeactivateSpace` (ocupação futura, turma ativa e recorrência de day use seguram o espaço), `isCourtOption`/`fallbackNumbers` (seletor), `layoutLanes`/`statusAt`/`nextBusy` (agenda), `conflictText` e `agendaDrag` (drop e texto do "Mover aula?"). Ver "Espaços e agenda única" |
 | [lib/utils/xlsx.ts](lib/utils/xlsx.ts) | `buildXlsx()` — planilha `.xlsx` de uma aba, sem dependência (ZIP STORE + OOXML mínimo), com cabeçalho travado, filtro e data de verdade. Prefira a CSV em exportação nova: o CSV com `;` só abre certo no Excel pt-BR de computador, e no celular cai tudo numa coluna. Usado pelos confrontos (`lib/torneios/matchExport.ts`) e pela planilha de camisas (`shirtRowsToSheet`); o download no navegador é `downloadXlsx` ([lib/utils/downloadXlsx.ts](lib/utils/downloadXlsx.ts)) |
 
 These have Vitest unit tests co-located (`.test.ts` files).
@@ -489,13 +489,30 @@ dependente (`is_dependent: true`) não tem login, então não ativa isto sozinho
 ### Espaços e agenda única
 
 Fase 1 de quadras/aluguel ([spec](docs/superpowers/specs/2026-12-08-quadras-aluguel-design.md),
-migrações `20261208120000_spaces.sql` e `20261208120100_space_occupancy_mirror.sql`, testes em
-`tests/sql/`). Espaço é o lugar que se ocupa (quadra, salão, quiosque); a agenda é uma só.
+migrações `20261208120000_spaces.sql`, `20261208120100_space_occupancy_mirror.sql` e
+`20261208120200_space_occupancy_backfill.sql`, testes em `tests/sql/`). Espaço é o lugar que se
+ocupa (quadra, salão, quiosque); a agenda é uma só.
+
+- **As três migrações vão para o banco ANTES do deploy do código.** O código lê `spaces`,
+  `space_occupancies` e `tournaments.court_numbers`/`end_time` sem plano B; a única leitura que
+  degrada é o rótulo (`getSpaceNames` registra no Sentry e devolve mapa vazio, e tudo cai em
+  "Espaço N": ele é lido na página pública do day use, no feed `.ics` e dentro de
+  `cancelDayUseSlotBookings`, depois de os estornos abrirem). O backfill
+  é arquivo próprio porque `db push` roda cada arquivo numa transação: junto da DDL, o
+  `ALTER TABLE tournaments` (ACCESS EXCLUSIVE) e os locks dos triggers durariam a varredura
+  inteira.
 
 - **`spaces.number` é a chave.** As tabelas antigas (`classes`, override de sessão,
-  `dayuse_slots`, `dayuse_recurrences`, `tournaments`) continuam guardando o inteiro `court` e
-  **não** ganharam `space_id`: trocar a coluna reescreveria todo escritor legado de uma vez e
-  qualquer um que ficasse para trás gravaria sem espaço. O rótulo padrão é `Espaço N`; tela
+  `dayuse_slots`, `dayuse_recurrences`) continuam guardando o inteiro `court` e **não**
+  ganharam `space_id`: trocar a coluna reescreveria todo escritor legado de uma vez e
+  qualquer um que ficasse para trás gravaria sem espaço. Torneio não tinha quadra: ganhou
+  `court_numbers int[]` (mais `end_time`), também por número. A migração cria um espaço por
+  número em uso e **semeia 1 e 2 em toda academia** (`on conflict do nothing`: rodar de novo
+  não desfaz nome nem tipo já mudados), porque os formulários antigos ofereciam
+  "Espaço 1/Espaço 2" fixos. O seletor (`SpaceSelect`) só oferece quadra ativa
+  (`isCourtOption`, [lib/espacos/spaceOptions.ts](lib/espacos/spaceOptions.ts)) e recebe o
+  cadastro INTEIRO, ativos e inativos: sem quadra nenhuma, cai em números livres em vez de
+  repetir um que já é de outro espaço. O rótulo padrão é `Espaço N`; tela
   nenhuma imprime o número cru, usa `spaceLabel`/`getSpaceNames` ([lib/espacos/](lib/espacos/),
   [features/espacos/](features/espacos/)). Efeito visível: arena sem nomes cadastrados passa a
   ver "Espaço N" onde o feed `.ics` dizia "Quadra N".
@@ -517,21 +534,36 @@ migrações `20261208120000_spaces.sql` e `20261208120100_space_occupancy_mirror
   frente; instância gerada vale mais que a projeção do molde (a mesma data não conta duas
   vezes). `allowConflicts` só é aceito de `isOwner`: professor recebe "Peça ao dono". A checagem
   roda em `createClass`, `updateClass` (só se quadra ou horário mudou), `createDayUseSlot`,
-  `createDayUseRecurrence` e `updateTournamentCourts`, e a tela confirma com
-  `useConfirmConflicts` (o mesmo desenho de `useGenerateWithHoliday`).
+  `createDayUseRecurrence`, `updateTournamentCourts` e **`updateSessionOverride`** (remarcar
+  UMA data da aula, só se a quadra ou o horário efetivo mudou; compara pelo `resolveSession`,
+  então limpar o override que só repete a turma não conta como mudança), e a tela confirma com
+  `useConfirmConflicts` (o mesmo desenho de `useGenerateWithHoliday`). Escritor novo de
+  quadra/horário entra nesta lista: o que ficar de fora grava `forced` sem ninguém ver.
+  `moveSessionOnAgenda` faz a própria checagem e chama `updateSessionOverride` com
+  `allowConflicts: true` para não consultar duas vezes.
 - **Torneio só ocupa a agenda quando declara quadras E início e fim** (card "Quadras e
   horário"): a data sozinha não diz que quadra nem por quanto tempo, e ocupar o dia inteiro
   de todas travaria a arena. Com quadras marcadas, esse card **é dono** de `start_time`: o
   formulário de conteúdo o mostra só leitura e `updateTournamentContent` recusa valor
   diferente (duas telas gravando o mesmo campo moveriam a ocupação por cima da trava de dono).
-  Os números ficam **ordenados** no banco: o trigger toma um lock por espaço, e ordem estável
-  evita deadlock entre dois torneios.
+  Os números ficam **ordenados** no banco, e `sync_source_occupancies` também ordena (e tira
+  repetidos) antes de travar: o trigger toma um lock por espaço, e ordem estável evita
+  deadlock entre duas escritas da MESMA origem multi-quadra. O que isso não resolve: um lote
+  da grade (várias `class_sessions` num statement) trava na ordem das linhas, então dois lotes
+  concorrentes em ordens opostas ainda podem dar deadlock.
 - **Agenda `/admin/agenda`** (`getAgendaDay`, [features/espacos/agendaQuery.ts](features/espacos/agendaQuery.ts)).
   `confirmedBySession` espelha as regras de `expectedStudentIds`: mexeu numa, mexa na outra.
   Ocupação de day use conta por `hold_until`, como toda leitura de day use. Coluna `legacy-N`
   é sintética (número sem espaço cadastrado) e **não é id**: nunca vai para link nem mutação.
-  Só aula agendada e futura arrasta, e só o dono; day use não arrasta porque `updateDayUseSlot`
-  proíbe mover. O fim do drop é limitado a 23:30 (`'24:00'` quebraria outros parsers), a
+  Só aula agendada e que ainda não começou arrasta, e só o dono (a action recusa aula
+  começada, espaço desativado e espaço que não é quadra; a quadra atual vale mesmo inativa,
+  para mudar só o horário); day use não arrasta porque `updateDayUseSlot` nunca muda data,
+  horário nem quadra. Soltar abre **"Mover aula?"** com destino e a CONTAGEM de alunos
+  avisados (`AgendaBlock.expectedCount`, não os nomes: a lista não cabe em 320px), e cancelar
+  devolve o bloco. O mouse arrasta o bloco inteiro; **dedo só pela alça**
+  (`data-drag-handle`, único elemento com `touch-none`), senão rolar a página remarcava aula.
+  O encaixe de 30 min vale para o DESLOCAMENTO, não para o horário: arrastar só para o lado
+  mantém 18:15. O fim do drop é limitado a 23:30 (`'24:00'` quebraria outros parsers), a
   coluna alarga com o número de faixas e o drop mapeia pelas bordas medidas, não por fatias
   iguais. `moveSessionOnAgenda` grava por `updateSessionOverride` e avisa quem está em
   `expectedStudentIds` (tipo `session_moved`). A lista de conflitos carrega sob demanda com
