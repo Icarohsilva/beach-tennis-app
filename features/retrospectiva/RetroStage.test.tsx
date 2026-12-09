@@ -16,6 +16,8 @@ vi.mock('@/components/ui/NavigationProgress', () => ({
 
 import { startNavigation } from '@/components/ui/NavigationProgress'
 import { RetroStage } from './RetroStage'
+import { RetroDeck } from './RetroDeck'
+import type { RetroCard } from '@/lib/retrospectiva/cards'
 
 const start = vi.mocked(startNavigation)
 
@@ -358,6 +360,67 @@ describe('RetroStage: foco na entrada e na saída', () => {
     rerender(<Pagina stage gate={<button>do gate</button>} />)
     expect(() => rerender(<Pagina stage={false} />)).not.toThrow()
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('RetroStage + RetroDeck: carga direta (foco de script num documento novo)', () => {
+  // No Chromium, um `focus()` de script num documento novo, sem toque antes, casa com
+  // `:focus-visible`. O stub reproduz isso (o jsdom não calcula `:focus-visible` direito).
+  // O que o Chromium de verdade faz é coberto pela sonda do relatório; aqui se prova que o
+  // PALCO e o DECK, juntos, não tratam esse foco como teclado.
+  const CARTOES: RetroCard[] = [
+    { kind: 'abertura', eyebrow: 'Olá', headline: 'Seu 2026', stats: [] },
+    { kind: 'treinos', eyebrow: 'Treinos', headline: 'Seus dias', stats: [{ value: '10', label: 'treinos' }] },
+    { kind: 'resumo', eyebrow: 'Resumo', headline: 'Meu 2026', stats: [{ value: '10', label: 'treinos' }] },
+  ]
+  const original = Element.prototype.matches
+  const posicao = () => screen.getByText(/^Cartão \d de 3$/).textContent
+  const temAnel = (el: HTMLElement) => /focus-visible:ring/.test(el.className)
+  const avancar = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, seletor: string) {
+      return seletor === ':focus-visible' ? true : original.call(this, seletor)
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('o foco de entrada cai na primeira zona, o cartão 1 avança sozinho e nenhuma zona ganha anel', () => {
+    renderLayout(<Pagina deck={<RetroDeck cards={CARTOES} scope="aluno" />} />)
+    const anterior = screen.getByRole('button', { name: 'Cartão anterior' })
+    const proximo = screen.getByRole('button', { name: 'Próximo cartão' })
+    expect(document.activeElement).toBe(anterior)
+    expect(temAnel(anterior)).toBe(false)
+    expect(temAnel(proximo)).toBe(false)
+    avancar(6000)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('as setas funcionam de imediato, com o foco já dentro do deck', () => {
+    renderLayout(<Pagina deck={<RetroDeck cards={CARTOES} scope="aluno" />} />)
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' })
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('um Tab de verdade depois da entrada pausa e acende o anel (a pausa de teclado segue valendo)', () => {
+    renderLayout(<Pagina deck={<RetroDeck cards={CARTOES} scope="aluno" />} />)
+    const proximo = screen.getByRole('button', { name: 'Próximo cartão' })
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Tab' })
+    act(() => {
+      proximo.focus()
+    })
+    expect(temAnel(proximo)).toBe(true)
+    avancar(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
   })
 })
 

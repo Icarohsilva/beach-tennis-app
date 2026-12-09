@@ -10,6 +10,7 @@ vi.mock('@/lib/retrospectiva/share', async (importOriginal) => ({
 
 import { shareCardImage } from '@/lib/retrospectiva/share'
 import { RetroDeck } from './RetroDeck'
+import { focusSilently } from './programmaticFocus'
 
 const shareMock = vi.mocked(shareCardImage)
 const fetchMock = vi.fn()
@@ -614,6 +615,93 @@ describe('RetroDeck: pausa por foco de teclado', () => {
       compartilhar().blur()
     })
     expect(fill.style.animationPlayState).toBe('running')
+  })
+})
+
+describe('RetroDeck: foco que o próprio palco põe ao abrir', () => {
+  // Aqui `:focus-visible` responde SIM (o padrão do arquivo), que é o que o Chromium faz com um
+  // `focus()` de script num documento novo, sem toque antes: o caso da carga direta. A marca do
+  // `focusSilently` é o que impede o deck de ler aquilo como teclado.
+  const posicao = () => screen.getByText(/^Cartão \d de 3$/).textContent
+  const temAnel = (el: HTMLElement) => /focus-visible:ring/.test(el.className)
+  const foco = (el: HTMLElement) =>
+    act(() => {
+      focusSilently(el)
+    })
+
+  it('não pausa: com o navegador dizendo :focus-visible, o cartão 1 avança no tempo normal', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    const fill = screen.getByTestId('retro-progress').children[0].firstElementChild as HTMLElement
+    foco(anterior())
+    expect(document.activeElement).toBe(anterior())
+    expect(fill.style.animationPlayState).toBe('running')
+    advance(5999)
+    expect(posicao()).toBe('Cartão 1 de 3')
+    advance(1)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('não desenha o anel: as zonas ficam sem as classes de anel (só o outline some), antes e depois do foco', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    expect(temAnel(anterior())).toBe(false)
+    foco(anterior())
+    expect(temAnel(anterior())).toBe(false)
+    expect(temAnel(proximo())).toBe(false)
+    expect(anterior().className).toContain('focus-visible:outline-none')
+  })
+
+  it('as setas já funcionam logo depois do foco silencioso', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    foco(anterior())
+    fireEvent.keyDown(anterior(), { key: 'ArrowRight' })
+    expect(posicao()).toBe('Cartão 2 de 3')
+    fireEvent.keyDown(anterior(), { key: 'ArrowLeft' })
+    expect(posicao()).toBe('Cartão 1 de 3')
+  })
+
+  it('um Tab de verdade depois do silencioso pausa e acende o anel, e sair do deck apaga e retoma', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    foco(anterior())
+    // O Tab: keydown no controle que tem o foco, e o foco seguindo para o próximo (foco de teclado).
+    fireEvent.keyDown(anterior(), { key: 'Tab' })
+    focarPorTeclado(proximo())
+    expect(temAnel(proximo())).toBe(true)
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+
+    act(() => {
+      proximo().blur()
+    })
+    expect(temAnel(proximo())).toBe(false)
+    advance(6000)
+    expect(posicao()).toBe('Cartão 2 de 3')
+  })
+
+  it('foco de teclado sem passar pelo silencioso (entrar no deck com Shift+Tab, por exemplo) pausa e acende o anel', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    focarPorTeclado(anterior())
+    expect(temAnel(anterior())).toBe(true)
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
+  })
+
+  it('foco que veio de clique ou toque também não acende o anel (o navegador não o marca como :focus-visible)', () => {
+    focoPorPonteiro()
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    focarPorTeclado(proximo())
+    expect(temAnel(proximo())).toBe(false)
+  })
+
+  it('o silencioso não deixa marca para trás: o foco comum que vem depois (o mesmo botão, até) volta a contar', () => {
+    render(<RetroDeck cards={CARDS} scope="aluno" />)
+    foco(anterior())
+    act(() => {
+      anterior().blur()
+    })
+    focarPorTeclado(anterior())
+    expect(temAnel(anterior())).toBe(true)
+    advance(120_000)
+    expect(posicao()).toBe('Cartão 1 de 3')
   })
 })
 

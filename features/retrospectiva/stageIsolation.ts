@@ -7,6 +7,8 @@
 // BottomNav e o rodapé do layout, que vêm antes na ordem do documento, ficam focáveis e lidos
 // por baixo do overlay opaco, e o Tab gasta uma dezena de paradas neles antes de chegar ao deck.
 
+import { focusSilently } from './programmaticFocus'
+
 const INERT = 'inert'
 
 /** Todo modal do app (InstallSheet, ConfirmDialog, SessionModal…) se declara assim. */
@@ -104,7 +106,9 @@ function firstTabbable(container: HTMLElement): HTMLElement | null {
  */
 export function moveFocusInto(content: HTMLElement | null, stage: HTMLElement): void {
   const target = (content && firstTabbable(content)) ?? stage
-  target.focus({ preventScroll: true })
+  // Silencioso: esse foco é do app, não do teclado (num documento novo o Chromium o trataria
+  // como `:focus-visible`, e o deck pausaria e emolduraria a tela). Ver programmaticFocus.ts.
+  focusSilently(target, { preventScroll: true })
 }
 
 /**

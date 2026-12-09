@@ -18,6 +18,7 @@ import {
 } from 'react'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 import { cardImageUrl, type RetroScope } from '@/lib/retrospectiva/share'
+import { isSilentFocus } from './programmaticFocus'
 import { RetroCardView } from './RetroCardView'
 import { ShareCardButton } from './ShareCardButton'
 
@@ -227,8 +228,17 @@ export function RetroDeck({ cards, scope }: RetroDeckProps) {
     onPointerLeave: handlePointerAbort,
     // Segurar no Android abre o menu de contexto e cancela o gesto.
     onContextMenu: (event: MouseEvent) => event.preventDefault(),
-    className:
-      'h-full w-1/2 cursor-default touch-manipulation select-none bg-transparent [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400',
+    // O anel só entra com foco de teclado confirmado pelo deck (`keyboardFocus`), além do
+    // `:focus-visible`. O foco que o palco põe ao abrir não conta (ver `onFocus`): sem este
+    // segundo critério, o navegador que o marca como `:focus-visible` emolduraria a metade
+    // esquerda da tela antes de qualquer tecla. Num Tab de verdade o `onFocus` liga o estado
+    // no mesmo evento, antes de o quadro ser pintado.
+    className: [
+      'h-full w-1/2 cursor-default touch-manipulation select-none bg-transparent [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:outline-none',
+      keyboardFocus && 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400',
+    ]
+      .filter(Boolean)
+      .join(' '),
   }
 
   return (
@@ -247,7 +257,13 @@ export function RetroDeck({ cards, scope }: RetroDeckProps) {
         if (event.key === 'ArrowRight') step(1)
         else if (event.key === 'ArrowLeft') step(-1)
       }}
-      onFocus={(event: FocusEvent) => setKeyboardFocus(isKeyboardFocus(event.target))}
+      onFocus={(event: FocusEvent) => {
+        // Foco que o próprio palco pôs ao abrir (`focusSilently`) não é de teclado: num documento
+        // novo o Chromium o marcaria como `:focus-visible` e o deck ficaria parado no cartão 1.
+        // A marca é síncrona (o evento sai de dentro do `focus()`), sem temporizador.
+        if (isSilentFocus()) return
+        setKeyboardFocus(isKeyboardFocus(event.target))
+      }}
       onBlur={(event: FocusEvent) => {
         // Só conta como sair quando o foco vai para FORA do deck: passar de uma zona
         // para o botão de compartilhar não é sair.

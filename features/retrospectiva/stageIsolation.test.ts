@@ -1,5 +1,5 @@
 // features/retrospectiva/stageIsolation.test.ts
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { waitFor } from '@testing-library/react'
 import {
   backgroundScopeOf,
@@ -7,6 +7,7 @@ import {
   moveFocusInto,
   restoreFocus,
 } from './stageIsolation'
+import { isSilentFocus } from './programmaticFocus'
 
 // Monta HTML solto no <body> e arruma tudo no fim: nada aqui passa por React, é só DOM.
 const montados: HTMLElement[] = []
@@ -187,6 +188,26 @@ describe('moveFocusInto', () => {
     const raiz = palco.querySelector('#s') as HTMLElement
     moveFocusInto(null, raiz)
     expect(document.activeElement).toBe(raiz)
+  })
+
+  it('o foco de entrada é silencioso: pede focusVisible false e quem escuta o foco enxerga a marca', () => {
+    const palco = mount('<section id="s" tabindex="-1"><div id="c"><button id="ok">certo</button></div></section>')
+    const botao = palco.querySelector('#ok') as HTMLElement
+    const vistos: boolean[] = []
+    botao.addEventListener('focusin', () => vistos.push(isSilentFocus()))
+    const focus = vi.spyOn(botao, 'focus')
+    moveFocusInto(palco.querySelector('#c') as HTMLElement, palco.querySelector('#s') as HTMLElement)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false })
+    expect(vistos).toEqual([true])
+  })
+
+  it('o foco que cai na própria raiz (deck sem controle) também é silencioso', () => {
+    const palco = mount('<section id="s" tabindex="-1"><div id="c"><p>só texto</p></div></section>')
+    const raiz = palco.querySelector('#s') as HTMLElement
+    const vistos: boolean[] = []
+    raiz.addEventListener('focusin', () => vistos.push(isSilentFocus()))
+    moveFocusInto(palco.querySelector('#c') as HTMLElement, raiz)
+    expect(vistos).toEqual([true])
   })
 })
 
