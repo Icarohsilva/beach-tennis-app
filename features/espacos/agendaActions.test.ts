@@ -37,7 +37,7 @@ function session(over: Record<string, unknown> = {}) {
 
 function setup(opts: { session?: unknown; space?: unknown } = {}) {
   const sessionRow = 'session' in opts ? opts.session : session()
-  const spaceRow = 'space' in opts ? opts.space : { number: 2 }
+  const spaceRow = 'space' in opts ? opts.space : { number: 2, kind: 'court', is_active: true }
   const from = vi.fn((table: string) => {
     const b: Record<string, unknown> = {
       select: () => b, eq: () => b,
@@ -85,11 +85,48 @@ describe('moveSessionOnAgenda', () => {
     expect(updateSessionOverride).not.toHaveBeenCalled()
   })
 
-  it('recusa espaço inativo ou desconhecido', async () => {
+  it('recusa espaço desconhecido', async () => {
     setup({ space: null })
     expect((await moveSessionOnAgenda('s1', to)).error).toBe('Espaço não encontrado.')
     expect(findDateConflicts).not.toHaveBeenCalled()
     expect(updateSessionOverride).not.toHaveBeenCalled()
+  })
+
+  it('recusa o que o seletor da turma não oferece: espaço desativado ou que não é quadra', async () => {
+    setup({ space: { number: 2, kind: 'court', is_active: false } })
+    expect((await moveSessionOnAgenda('s1', to)).error).toBe('Este espaço está desativado.')
+    setup({ space: { number: 2, kind: 'other', is_active: true } })
+    expect((await moveSessionOnAgenda('s1', to)).error).toBe('Este espaço não é quadra: aula só vai para uma quadra.')
+    expect(findDateConflicts).not.toHaveBeenCalled()
+    expect(updateSessionOverride).not.toHaveBeenCalled()
+  })
+
+  it('a quadra atual da aula, mesmo desativada, aceita mudar só o horário (como o seletor)', async () => {
+    setup({ space: { number: 1, kind: 'court', is_active: false } })
+    const r = await moveSessionOnAgenda('s1', { spaceNumber: 1, start: '20:00', end: '21:00' })
+    expect(r.error).toBeUndefined()
+    expect(updateSessionOverride).toHaveBeenCalled()
+  })
+
+  it('recusa aula que já começou, sem consultar nem gravar', async () => {
+    // relógio: 2026-12-08 12:00 BRT
+    setup({ session: session({ session_date: '2026-12-01' }) })
+    expect((await moveSessionOnAgenda('s1', to)).error).toBe('Esta aula já começou.')
+    setup({ session: session({ session_date: '2026-12-08', start_time: '11:30:00', end_time: '13:00:00' }) })
+    expect((await moveSessionOnAgenda('s1', to)).error).toBe('Esta aula já começou.')
+    setup({ session: session({ session_date: '2026-12-08', start_time: '12:00:00', end_time: '13:00:00' }) })
+    expect((await moveSessionOnAgenda('s1', to)).error).toBe('Esta aula já começou.')
+    expect(findDateConflicts).not.toHaveBeenCalled()
+    expect(updateSessionOverride).not.toHaveBeenCalled()
+    expect(notifyUsers).not.toHaveBeenCalled()
+  })
+
+  it('aula de hoje que ainda não começou move e avisa', async () => {
+    // a turma é às 18:00 BRT; agora são 12:00 BRT
+    setup({ session: session({ session_date: '2026-12-08' }) })
+    const r = await moveSessionOnAgenda('s1', to)
+    expect(r.error).toBeUndefined()
+    expect(notifyUsers).toHaveBeenCalled()
   })
 
   it('recusa horário inválido', async () => {
@@ -126,7 +163,7 @@ describe('moveSessionOnAgenda', () => {
     await moveSessionOnAgenda('s1', { spaceNumber: 1, start: '18:00', end: '19:00' })
     expect(updateSessionOverride).toHaveBeenCalledWith('s1', {
       start_time: null, end_time: null, court: null, max_students: null,
-    })
+    }, { allowConflicts: true })
   })
 
   it('herda só a quadra quando o horário muda e a quadra volta à da turma', async () => {
@@ -134,15 +171,16 @@ describe('moveSessionOnAgenda', () => {
     await moveSessionOnAgenda('s1', { spaceNumber: 1, start: '20:00', end: '21:00' })
     expect(updateSessionOverride).toHaveBeenCalledWith('s1', {
       start_time: '20:00', end_time: '21:00', court: null, max_students: null,
-    })
+    }, { allowConflicts: true })
   })
 
   it('preserva o max_students do override da sessão', async () => {
     setup({ session: session({ max_students: 5 }) })
     await moveSessionOnAgenda('s1', to)
+    // `allowConflicts`: a checagem já rodou aqui; updateSessionOverride não consulta de novo.
     expect(updateSessionOverride).toHaveBeenCalledWith('s1', {
       start_time: '20:00', end_time: '21:00', court: 2, max_students: 5,
-    })
+    }, { allowConflicts: true })
   })
 
   it('avisa os esperados e devolve a contagem', async () => {
@@ -154,18 +192,10 @@ describe('moveSessionOnAgenda', () => {
       recipients: [{ userId: 'u1' }, { userId: 'u2' }],
       type: 'session_moved',
       title: 'Aula remarcada',
-      body: 'Turma A de 15/12 agora é 20:00–21:00 na Quadra 2.',
+      body: 'Turma A de 15/12 agora é 20:00–21:00 em Quadra 2.',
       channels: ['inapp', 'push'],
     }))
     expect(revalidatePath).toHaveBeenCalledWith('/admin/agenda')
-  })
-
-  it('data passada grava mas não avisa', async () => {
-    setup({ session: session({ session_date: '2026-12-01' }) })
-    const r = await moveSessionOnAgenda('s1', to)
-    expect(updateSessionOverride).toHaveBeenCalled()
-    expect(notifyUsers).not.toHaveBeenCalled()
-    expect(r.affected).toBe(0)
   })
 
   it('erro do updateSessionOverride não avisa; warning passa adiante', async () => {

@@ -32,7 +32,10 @@ function normTime(raw: string | null | undefined): string | null | 'invalid' {
 export function validateTournamentCourts(
   input: TournamentCourtsInput,
 ): { error: string } | { value: TournamentCourtsValue } {
-  if (!input.courtNumbers.every((n) => Number.isInteger(n) && n > 0)) {
+  // Vem de server action, que é endpoint público: o tipo não garante nada em tempo de
+  // execução, e `.every` num não-array derrubaria a action em vez de recusar a entrada.
+  if (!input || !Array.isArray(input.courtNumbers)
+    || !input.courtNumbers.every((n) => Number.isInteger(n) && n > 0)) {
     return { error: 'Quadra inválida.' }
   }
   const courtNumbers = Array.from(new Set(input.courtNumbers)).sort((a, b) => a - b)

@@ -73,6 +73,13 @@ describe('updateTournamentCourts', () => {
     expect(findDateConflicts).not.toHaveBeenCalled()
   })
 
+  it('courtNumbers que não é lista devolve erro de validação em vez de lançar', async () => {
+    const r = await updateTournamentCourts('t1', { courtNumbers: '1,2', startTime: '09:00', endTime: '12:00' } as never)
+    expect(r).toEqual({ error: 'Quadra inválida.' })
+    expect(findDateConflicts).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
   it('sem quadras não consulta e zera o término', async () => {
     const r = await updateTournamentCourts('t1', { courtNumbers: [], startTime: null, endTime: null })
     expect(r).toEqual({})

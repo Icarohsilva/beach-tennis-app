@@ -34,6 +34,10 @@ describe('findConflicts', () => {
 })
 
 describe('canDeactivateSpace', () => {
-  it('libera sem uso futuro', () => expect(canDeactivateSpace(0)).toEqual({ ok: true }))
-  it('barra com uso futuro', () => expect(canDeactivateSpace(3)).toEqual({ ok: false, error: 'Este espaço tem 3 uso(s) marcado(s) daqui para frente. Mude-os de espaço antes de desativar.' }))
+  const none = { occupancies: 0, classes: 0, recurrences: 0 }
+  it('libera sem uso futuro nem molde ativo', () => expect(canDeactivateSpace(none)).toEqual({ ok: true }))
+  it('barra com uso futuro', () => expect(canDeactivateSpace({ ...none, occupancies: 3 })).toEqual({ ok: false, error: 'Este espaço tem 3 uso(s) marcado(s) daqui para frente. Mude-os de espaço antes de desativar.' }))
+  it('barra com turma ativa, mesmo sem data gerada', () => expect(canDeactivateSpace({ ...none, classes: 2 })).toEqual({ ok: false, error: 'Este espaço tem 2 turma(s) ativa(s). Mude-as de espaço antes de desativar.' }))
+  it('barra com recorrência de day use ativa', () => expect(canDeactivateSpace({ ...none, recurrences: 1 })).toEqual({ ok: false, error: 'Este espaço tem 1 recorrência(s) de day use. Mude-as de espaço antes de desativar.' }))
+  it('lista tudo o que prende o espaço', () => expect(canDeactivateSpace({ occupancies: 4, classes: 1, recurrences: 2 })).toEqual({ ok: false, error: 'Este espaço tem 4 uso(s) marcado(s) daqui para frente, 1 turma(s) ativa(s) e 2 recorrência(s) de day use. Mude-os de espaço antes de desativar.' }))
 })

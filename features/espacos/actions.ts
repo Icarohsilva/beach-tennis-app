@@ -119,15 +119,41 @@ export async function setSpaceActive(id: string, active: boolean): Promise<{ err
   const admin = createAdminClient()
 
   if (!active) {
-    const { count, error: countErr } = await admin
-      .from('space_occupancies')
-      .select('id', { count: 'exact', head: true })
-      .eq('space_id', id)
+    const { data: space } = await admin
+      .from('spaces')
+      .select('number')
+      .eq('id', id)
       .eq('organization_id', orgId)
-      // upper(period) > now() <=> o período NÃO está inteiro à esquerda (<<) de [agora, ∞).
-      .not('period', 'sl', `["${new Date().toISOString()}",)`)
-    if (countErr) return { error: 'Erro ao verificar o uso do espaço.' }
-    const check = canDeactivateSpace(count ?? 0)
+      .maybeSingle()
+    if (!space) return { error: 'Espaço não encontrado.' }
+
+    // Ocupação futura E molde ativo: a turma ou a recorrência que aponta para o número
+    // geraria data nova no espaço desativado na próxima passada da grade.
+    const [occ, cls, rec] = await Promise.all([
+      admin
+        .from('space_occupancies')
+        .select('id', { count: 'exact', head: true })
+        .eq('space_id', id)
+        .eq('organization_id', orgId)
+        // upper(period) > now() <=> o período NÃO está inteiro à esquerda (<<) de [agora, ∞).
+        .not('period', 'sl', `["${new Date().toISOString()}",)`),
+      admin
+        .from('classes')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .eq('court', space.number)
+        .eq('is_active', true),
+      admin
+        .from('dayuse_recurrences')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .eq('court', space.number)
+        .eq('is_active', true),
+    ])
+    if (occ.error || cls.error || rec.error) return { error: 'Erro ao verificar o uso do espaço.' }
+    const check = canDeactivateSpace({
+      occupancies: occ.count ?? 0, classes: cls.count ?? 0, recurrences: rec.count ?? 0,
+    })
     if (!check.ok) return { error: check.error }
   }
 

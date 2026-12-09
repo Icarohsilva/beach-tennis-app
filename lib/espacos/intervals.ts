@@ -77,11 +77,29 @@ export function findConflicts(
   return out
 }
 
-/** Desativar com uso futuro deixaria reserva órfã: o admin move antes. */
-export function canDeactivateSpace(futureOccupancies: number): { ok: true } | { ok: false; error: string } {
-  if (futureOccupancies <= 0) return { ok: true }
-  return {
-    ok: false,
-    error: `Este espaço tem ${futureOccupancies} uso(s) marcado(s) daqui para frente. Mude-os de espaço antes de desativar.`,
-  }
+/** O que ainda prende um espaço: ocupações futuras e moldes ativos que apontam para ele. */
+export interface SpaceUsage {
+  /** Ocupações que ainda não terminaram (aula, day use, torneio já gerados). */
+  occupancies: number
+  /** Turmas ativas com `court` = este número. */
+  classes: number
+  /** Recorrências de day use ativas com `court` = este número. */
+  recurrences: number
+}
+
+/**
+ * Desativar com uso futuro deixaria reserva órfã: o admin move antes. Molde ativo conta
+ * mesmo sem data gerada — a próxima geração da grade (ou do day use) gravaria de novo
+ * no espaço desativado, e o seletor dos formulários já não o oferece para corrigir.
+ */
+export function canDeactivateSpace(u: SpaceUsage): { ok: true } | { ok: false; error: string } {
+  const parts: string[] = []
+  if (u.occupancies > 0) parts.push(`${u.occupancies} uso(s) marcado(s) daqui para frente`)
+  if (u.classes > 0) parts.push(`${u.classes} turma(s) ativa(s)`)
+  if (u.recurrences > 0) parts.push(`${u.recurrences} recorrência(s) de day use`)
+  if (parts.length === 0) return { ok: true }
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`
+  // "uso" é masculino; turma e recorrência, femininos: o pronome concorda com a lista.
+  const them = u.occupancies > 0 ? 'Mude-os' : 'Mude-as'
+  return { ok: false, error: `Este espaço tem ${list}. ${them} de espaço antes de desativar.` }
 }

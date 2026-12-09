@@ -14,7 +14,8 @@ export default async function NovaTurmaPage() {
     getOrgSports(orgId),
     getStaffContext(),
     getCurrentOrg(),
-    listSpaces(adminClient, orgId!),
+    // Inativos inclusive: o seletor filtra, e sem quadra ativa oferece só número livre.
+    listSpaces(adminClient, orgId!, { includeInactive: true }),
   ])
   const teachers = staff?.isOwner
     ? await getTeacherOptions(adminClient, { orgId: orgId!, ownerId: org?.owner_id ?? null })

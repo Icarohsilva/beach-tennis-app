@@ -1,6 +1,7 @@
 // features/espacos/queries.ts
 // Leitura do cadastro de espaços. Sem 'use server': são funções chamadas por
 // Server Components e actions, não endpoints.
+import * as Sentry from '@sentry/nextjs'
 import type { createAdminClient } from '@/lib/supabase/server'
 import { fetchAllPages } from '@/lib/supabase/paginate'
 import type { Space } from '@/types'
@@ -23,17 +24,34 @@ export async function listSpaces(
   )
 }
 
-/** número -> nome, incluindo inativos: histórico de uso continua com rótulo. */
+/**
+ * número -> nome, incluindo inativos: histórico de uso continua com rótulo.
+ *
+ * NUNCA lança: qualquer erro vira mapa vazio, e `spaceLabel` cai em "Espaço N". É só
+ * rótulo, e é lido no meio de caminhos que não podem parar por ele — página pública do
+ * day use, feed .ics, e `cancelDayUseSlotBookings`, que lê os nomes DEPOIS de cancelar as
+ * reservas e abrir os estornos: um erro ali deixaria os alunos sem aviso, o horário ativo
+ * e a nova tentativa sem reserva nenhuma para avisar. `listSpaces` continua lançando,
+ * porque formulário precisa do cadastro de verdade.
+ */
 export async function getSpaceNames(client: AdminClient, orgId: string): Promise<Map<number, string>> {
-  const rows = await fetchAllPages<{ number: number; name: string }>(
-    (from, to) =>
-      client
-        .from('spaces')
-        .select('number, name')
-        .eq('organization_id', orgId)
-        .order('number')
-        .range(from, to),
-    { label: 'espacos/getSpaceNames' },
-  )
-  return new Map(rows.map((r) => [r.number, r.name]))
+  try {
+    const rows = await fetchAllPages<{ number: number; name: string }>(
+      (from, to) =>
+        client
+          .from('spaces')
+          .select('number, name')
+          .eq('organization_id', orgId)
+          .order('number')
+          .range(from, to),
+      { label: 'espacos/getSpaceNames' },
+    )
+    return new Map(rows.map((r) => [r.number, r.name]))
+  } catch (err) {
+    console.error('[espacos/getSpaceNames] leitura falhou; rótulos caem em "Espaço N"', {
+      orgId, error: err instanceof Error ? err.message : String(err),
+    })
+    Sentry.captureException(err, { tags: { feature: 'espacos' }, extra: { orgId } })
+    return new Map()
+  }
 }

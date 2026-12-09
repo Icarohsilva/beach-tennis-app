@@ -33,4 +33,11 @@ describe('validateTournamentCourts', () => {
     expect('error' in ok([1.5], '09:00', '10:00')).toBe(true)
     expect('error' in ok([1], '9h', '10:00')).toBe(true)
   })
+  it('entrada que não é lista (endpoint público) vira erro de validação, sem lançar', () => {
+    const bad = (input: unknown) => validateTournamentCourts(input as never)
+    expect(bad({ courtNumbers: '1,2', startTime: '09:00', endTime: '10:00' })).toEqual({ error: 'Quadra inválida.' })
+    expect(bad({ courtNumbers: null, startTime: null, endTime: null })).toEqual({ error: 'Quadra inválida.' })
+    expect(bad({ startTime: '09:00', endTime: '10:00' })).toEqual({ error: 'Quadra inválida.' })
+    expect(bad(null)).toEqual({ error: 'Quadra inválida.' })
+  })
 })
