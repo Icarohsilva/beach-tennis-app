@@ -1,6 +1,6 @@
 // lib/branding/theme.test.ts
 import { describe, it, expect } from 'vitest'
-import { accentVars } from './theme'
+import { accentVars, brandHex } from './theme'
 
 describe('accentVars', () => {
   it('cor conhecida (violeta) → escala esperada com 500 = a cor escolhida', () => {
@@ -35,5 +35,37 @@ describe('accentVars', () => {
 
   it('case-insensitive', () => {
     expect(accentVars('#7C3AED')['--brand-500']).toBe('124 58 237')
+  })
+})
+
+describe('brandHex', () => {
+  it('sem tom → o 500, que é a própria cor da allowlist', () => {
+    expect(brandHex('#2563eb')).toBe('#2563eb')
+    expect(brandHex('#7c3aed')).toBe('#7c3aed')
+  })
+
+  it('com tom → o hex daquele tom da escala', () => {
+    expect(brandHex('#2563eb', 400)).toBe('#3b82f6')
+    expect(brandHex('#2563eb', 600)).toBe('#1d4ed8')
+    expect(brandHex('#2563eb', 700)).toBe('#1e40af')
+    expect(brandHex('#2563eb', 800)).toBe('#1e3a8a')
+  })
+
+  it('cor fora da allowlist cai no default (areia), no tom pedido', () => {
+    expect(brandHex('#123456')).toBe('#a8834f')
+    expect(brandHex('#123456', 400)).toBe('#d9b98c')
+    expect(brandHex(null)).toBe('#a8834f')
+    expect(brandHex(undefined, 700)).toBe('#74572f')
+  })
+
+  it('case-insensitive, como o accentVars', () => {
+    expect(brandHex('#2563EB', 700)).toBe('#1e40af')
+  })
+
+  it('concorda com o accentVars: mesmo tom, mesma cor', () => {
+    const vars = accentVars('#059669')
+    const [r, g, b] = vars['--brand-400'].split(' ').map(Number)
+    const hex = '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')
+    expect(brandHex('#059669', 400)).toBe(hex)
   })
 })

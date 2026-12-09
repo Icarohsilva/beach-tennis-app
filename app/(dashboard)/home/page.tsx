@@ -46,6 +46,9 @@ import { getOrgHolidayRows } from '@/features/aulas/holidayQueries'
 import { holidaysBetween } from '@/lib/aulas/holidays'
 import { AppCheckinCard } from '@/features/checkin/AppCheckinCard'
 import { getAppCheckinState } from '@/features/checkin/appCheckinQueries'
+import { RetroEntryCard } from '@/features/retrospectiva/RetroEntryCard'
+import { getRetroEntryTreinos } from '@/features/retrospectiva/loaders'
+import { shouldShowEntry } from '@/lib/retrospectiva/period'
 import type { Profile, Periodicity, MissedCheckinStatus } from '@/types'
 
 // O check-in pelo app (server action desta página) lê o print com OCR. A leitura
@@ -73,6 +76,17 @@ export default async function HomePage() {
 
   // Campos por-academia vêm da membership da academia ativa; identidade (full_name) de profiles.
   const orgId = await getActiveOrgId()
+
+  // Porta da Retrospectiva 2026: a leitura começa aqui, em paralelo com o resto da página, e
+  // só é aguardada na hora de renderizar. É enfeite (nunca o que o aluno veio fazer): se a
+  // leitura falhar, a home sai sem o card, e o erro vai para o log em vez de sumir.
+  const retroEntry = orgId
+    ? getRetroEntryTreinos(adminClient, { orgId, studentId: user.id, today }).catch((error: unknown) => {
+        console.error('[retrospectiva] entrada da home falhou', error)
+        return null
+      })
+    : null
+
   const membership = await getActiveMembership()
 
   // Cota do plano — mesmo retrato exibido em /agendar. Só busca quando a
@@ -296,6 +310,9 @@ export default async function HomePage() {
       view: s.selfCheckin!,
     }))
 
+  // null = sem academia, entrada já encerrada (depois de ENTRY_UNTIL nem toca o banco) ou falha.
+  const retroTreinos = retroEntry ? await retroEntry : null
+
   return (
     <div className="space-y-5 p-4 pb-24">
       {recRaw && (
@@ -432,6 +449,14 @@ export default async function HomePage() {
           <StudentFrequencyCard totals={frequency} periodLabel={formatDate(today, 'MMMM')} />
         </SpotlightRow>
       </Reveal>
+
+      {/* Retrospectiva 2026: do deploy até ENTRY_UNTIL e só para quem passa do piso de treinos
+          (shouldShowEntry). Mesmo passo da cascata do CTA de plano logo abaixo. */}
+      {retroTreinos !== null && shouldShowEntry(retroTreinos, today) && (
+        <Reveal step={2}>
+          <RetroEntryCard treinos={retroTreinos} />
+        </Reveal>
+      )}
 
       {showPlanCTA && (
         <Reveal step={2}>

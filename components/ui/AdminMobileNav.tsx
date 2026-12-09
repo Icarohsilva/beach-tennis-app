@@ -45,9 +45,11 @@ export function AdminMobileNav({
           </button>
         </div>
       </div>
-      {/* Dropdown */}
+      {/* Dropdown. O teto é a tela menos a barra de cima (3rem = h-12 = top-12): o menu do dono
+          tem 13 itens + Sair + links legais, mais de 750 px, e em celular baixo o fim da lista
+          caía fora da tela sem como alcançar. `dvh` acompanha a barra de endereço do navegador. */}
       {open && (
-        <div className="fixed top-12 left-0 right-0 z-40 bg-surface-card border-b border-surface-border shadow-lg md:hidden">
+        <div className="fixed top-12 left-0 right-0 z-40 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain bg-surface-card border-b border-surface-border shadow-lg md:hidden">
           <nav className="flex flex-col py-2">
             {links.map(link => (
               <Link key={link.href} href={link.href} data-tour={tourTargets?.[link.href]} onClick={() => setOpen(false)}

@@ -7,9 +7,11 @@
 import { test, expect } from '@playwright/test'
 import {
   LARGURAS,
+  conteudoCortado,
   emLargura,
   elementosQueEstouram,
   esperarSemRolagemHorizontal,
+  invasaoDaFaixaReservada,
   linhasDeTexto,
 } from './overflow'
 
@@ -30,7 +32,32 @@ const BLOCOS = [
   'update-banner',
   'linha-rotulo-chip',
   'agenda-quadras',
+  'retro-card',
+  'retro-org',
 ] as const
+
+/** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
+const ALTURA_CELULAR_BAIXO = 568
+
+/**
+ * Alturas em que o deck é medido. 568 é o iPhone SE. 701 é o primeiro px acima do corte antigo
+ * do degrau compacto (700), onde o resumo com arena de 50 letras invadia a faixa do botão de
+ * Compartilhar em 400-448 px de largura; 720 é o corte novo (`max-height:720px`, o degrau
+ * compacto vale ATÉ ele). Entre 721 e 900 vale o degrau de tela alta, que cabe com folga.
+ */
+const ALTURAS_DO_DECK = [ALTURA_CELULAR_BAIXO, 701, 720] as const
+
+/** Faixa reservada no pé do cartão para o botão de Compartilhar (`pb-[...+6rem]`). */
+const FAIXA_DO_COMPARTILHAR_PX = 96
+
+/**
+ * Quantos cartões a bancada deve conter. Sem o número exato, um seletor que deixasse de
+ * casar (ou uma fixture que perdesse um cartão) faria a asserção de corte passar sobre
+ * menos cartões do que pensa medir.
+ */
+const MOLDURAS_DO_DECK = 3
+// Os 5 cartões do dono, na grade e de novo na coluna de 224px.
+const CARTOES_DO_DONO = 5 * 2
 
 for (const width of LARGURAS) {
   test.describe(`${width}px`, () => {
@@ -120,11 +147,56 @@ for (const width of LARGURAS) {
       }
     })
 
+    // O ponto cego das asserções acima: a caixa do cartão é `overflow-hidden`, então conteúdo
+    // que não cabe é CORTADO, e nada estoura nem encosta na borda da página. É assim que a
+    // manchete e a última estatística dos cartões cheios sumiam da grade do dono.
+    //
+    // Grade do dono em largura de celular e, na coluna de 224px, na mais estreita que o
+    // admin produz (768px, duas colunas ao lado da barra lateral). Só os cartões: a lista
+    // "Mais assíduos" é `<section>` também, mas sem `aria-label`.
+    test('cartões do dono não cortam o próprio conteúdo', async ({ page }) => {
+      const { total, cortados } = await conteudoCortado(
+        page,
+        '[data-rig="retro-org"] section[aria-label]',
+      )
+      expect(total, 'cartões do dono encontrados na bancada').toBe(CARTOES_DO_DONO)
+      expect(cortados, `cartão cortado @ ${width}px:\n${cortados.join('\n')}`).toEqual([])
+    })
+
+    // O deck do aluno é a tela inteira do celular, e as regras de "celular baixo" do cartão
+    // (`max-height: 720px`) olham o viewport, que é também a altura da moldura (`100dvh`, como
+    // no deck de verdade). Por isso o viewport é posto na altura de um aparelho: 568 (iPhone
+    // SE), 701 (logo acima do corte antigo de 700) e 720 (o corte novo). Em 900px as regras de
+    // tela alta valeriam numa moldura de 900, o caso que nenhum celular baixo produz.
+    for (const altura of ALTURAS_DO_DECK) {
+      test(`cartões do deck cabem em ${altura}px de altura`, async ({ page }) => {
+        await page.setViewportSize({ width, height: altura })
+        const seletor = '[data-rig="retro-card"] section[aria-label]'
+
+        const { total, cortados } = await conteudoCortado(page, seletor)
+        expect(total, 'cartões do deck encontrados na bancada').toBe(MOLDURAS_DO_DECK)
+        expect(cortados, `cartão cortado @ ${width}x${altura}:\n${cortados.join('\n')}`).toEqual([])
+
+        // O mesmo critério em número: o texto mais baixo fica acima da faixa do Compartilhar.
+        const faixa = await invasaoDaFaixaReservada(page, seletor, FAIXA_DO_COMPARTILHAR_PX)
+        expect(faixa.total, 'cartões do deck medidos na faixa').toBe(MOLDURAS_DO_DECK)
+        expect(faixa.medidos, 'trechos de texto medidos').toBeGreaterThan(MOLDURAS_DO_DECK * 3)
+        expect(
+          faixa.invadidos,
+          `texto sobre a faixa do Compartilhar @ ${width}x${altura}:\n${faixa.invadidos.join('\n')}`,
+        ).toEqual([])
+      })
+    }
+
     test('screenshot da bancada', async ({ page }, testInfo) => {
       // Caminho fixo, não só `testInfo.attach`: com o reporter `list` (CI) os anexos
       // não chegam ao disco, e em tarefa de responsividade o screenshot É o
       // entregável — é olhando o 320px que se confere o resultado.
       const arquivo = `tests/.artifacts/bancada-${width}px.png`
+      // Na altura do celular mais baixo, e não nos 900px da suíte: os cartões do deck mudam de
+      // tamanho com a altura do viewport, e a 900px a foto mostraria o cartão de tela alta
+      // espremido numa moldura de 568px (cortado), combinação que nenhum aparelho produz.
+      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
       const png = await page.screenshot({ fullPage: true, path: arquivo })
       await testInfo.attach(`bancada-${width}px.png`, { body: png, contentType: 'image/png' })
     })

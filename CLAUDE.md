@@ -467,6 +467,115 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
 
 Migrations live in `supabase/migrations/` and must be applied via `supabase db push`.
 
+### Retrospectiva 2026
+
+Cartões verticais estilo "Wrapped" com a frequência do aluno (`/retrospectiva`) e o equivalente para
+o dono (`/admin/retrospectiva`); cada cartão vira um PNG 1080x1920 para o Stories. Sem tabela e sem
+retrato congelado: tudo é calculado ao abrir, de `attendance`, `self_checkins` e `checkins`
+([features/retrospectiva/queries.ts](features/retrospectiva/queries.ts)), por funções puras de
+[lib/retrospectiva/](lib/retrospectiva/). Só a fase 1 (frequência) existe; Liga, torneio e day use
+são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-design.md](docs/superpowers/specs/2026-12-08-retrospectiva-2026-design.md).
+
+- **Janela e título** ([lib/retrospectiva/period.ts](lib/retrospectiva/period.ts)): de
+  `ATTENDANCE_TRACKING_START` (22/07/2026, a MESMA constante dos relatórios: `RETRO_WINDOW_START` a
+  reexporta) até o menor entre hoje (BRT) e `RETRO_YEAR_END` (31/12). Antes do corte a frequência não
+  era rastreada (ninguém conferiu aquelas aulas), então contar para trás seria chute. Por isso o
+  título é **"Seu 2026 na {arena}"** e a legenda diz o período ("22 jul a 8 dez"), nunca "seu ano":
+  a base começa em julho. A regra vale para todo texto que o aluno lê, inclusive o convite do card
+  da `/home` (`RetroEntryCard.test.tsx` barra a palavra "ano" no card).
+- **Três números, três definições.** *Presenças* = `attendance.status = 'present'`, de qualquer
+  origem. *Check-ins* = `self_checkins` `validated` + `checkins` de parceiro (Wellhub/TotalPass), um
+  por linha, **com ou sem aula ligada** (em produção, 555 de 802 check-ins de parceiro não têm aula e
+  nunca viram presença). *Treinos* = **dias distintos** com ao menos um dos três: duas linhas no
+  mesmo dia são UM treino (check-in e presença da mesma aula somariam duas vezes), a mesma régua de
+  `countDistinctCheckinDays` na home. `self_checkins` não tem data e usa a da aula. Na arena,
+  `treinos` soma os de cada aluno (aluno-dia) e "alunos que treinaram" inclui quem foi arquivado depois.
+  Presença e confirmação em sessão `cancelled` ficam fora (`.neq('class_sessions.status', 'cancelled')`
+  nas duas leituras com join de sessão, como nos relatórios; eram 2 das 1.296 presenças da janela). O
+  enum `attendance_status` tem `late`, mas nenhuma linha o usa (só `present` e `absent`, conferido
+  na base real): `status = 'present'` é a definição inteira.
+- **Piso só para o aluno:** `MIN_TREINOS = 3`. Abaixo dele a `/home` não mostra a porta, a página diz
+  "Faltam N treinos" e a imagem dá 404. O painel do dono NÃO tem piso. A sequência de semanas só
+  vira destaque com `MIN_STREAK_WEEKS = 2`.
+- **Porta na `/home`** (`RetroEntryCard`): até `ENTRY_UNTIL` (31/01/2027) e acima do piso
+  (`shouldShowEntry`). Passada a data, `getRetroEntryTreinos` nem toca o banco e a rota segue
+  respondendo. É enfeite: se a leitura falhar, a home sai sem o card e o erro vai para o log.
+- **A imagem se autentica sozinha** (`app/api/retrospectiva/card/[kind]/route.tsx`): o matcher de
+  [middleware.ts](middleware.ts) exclui `/api`, então o 401 é a primeira coisa, antes de qualquer
+  leitura. A URL não leva id de aluno (só o `kind`): a identidade vem da sessão, e mexer na URL não
+  troca de quem é a imagem. `?escopo=arena` (valor exato) exige dono (403); sem ele é o do próprio
+  aluno (404 abaixo do piso), e o `kind` tem de existir no deck do escopo. O `ImageResponse` sai com
+  `public, immutable` por um ano, o oposto do que serve a uma imagem pessoal: a rota lê o corpo
+  dentro do `try` e reembala com `Cache-Control: private, max-age=60` e **`Vary: Cookie`**: a URL é a
+  mesma para toda conta e toda academia, e a sessão e a academia ativa moram em cookie, então sem o
+  Vary um celular compartilhado servia o cartão da conta anterior (ou da arena anterior) por até 60 s.
+  **Esse cache é só do navegador; o custo é do servidor:** cada cartão pedido é uma renderização de
+  PNG (Satori) mais uma leitura completa no banco, sem nada compartilhado entre cartões, e o deck
+  aquece o atual e o próximo (uma passada são até seis pares). A imagem do dono é a mais cara, varre
+  a arena inteira. Aceito na v1: os números mudam até 31/12. O que reduz o custo, por instância e sem
+  estado compartilhado: a logo buscada fica lembrada por 10 min (falha, 2 min; até 20 URLs, em
+  `logo.ts`), a logo que o Satori recusa é lembrada depois que a segunda tentativa sem ela dá certo
+  (os pedidos seguintes renderizam uma vez só) e a rota tem `maxDuration = 20`. **Não existe limite de
+  requisições por usuário no código:** quem está logado ainda pode repetir a rota em laço, e a proteção
+  recomendada antes de divulgar é uma regra de rate limit do Vercel Firewall em `/api/retrospectiva/*`.
+- **Fonte Sora.** O Satori só aceita fonte ESTÁTICA (TTF/OTF/WOFF), então os dois pesos estão em
+  `lib/retrospectiva/fonts/` e `loadSoraFonts()` ([features/retrospectiva/fonts.ts](features/retrospectiva/fonts.ts))
+  os lê com `fs`. O nome do arquivo sai de um template literal que o rastreador da Vercel não vê: sem
+  a chave `'/api/retrospectiva/card/\\[kind\\]'` em `outputFileTracingIncludes`
+  ([next.config.js](next.config.js)) a rota funciona no `next dev` e quebra no deploy. Os colchetes
+  vão escapados porque é um glob (no Next 14.2.35 a forma sem barra também casa, e casaria até
+  `/card/k`). **Como conferir**, depois de um `npm run build`:
+  `grep -o "sora-latin-[0-9]*-normal.woff" ".next/server/app/api/retrospectiva/card/[kind]/route.js.nft.json" | sort -u | wc -l`
+  tem de dar `2` (o `.nft.json` é uma linha só, então `grep -c` não serve). O nome da arena no
+  cabeçalho é cortado por [features/retrospectiva/ellipsize.ts](features/retrospectiva/ellipsize.ts)
+  com a tabela REAL de avanços da Sora 600, porque o `textOverflow` do Satori perde as reticências. A
+  logo ([features/retrospectiva/logo.ts](features/retrospectiva/logo.ts)) é enfeite: falha vira "sem
+  logo", e se o Satori a recusar ao desenhar (SVG sem `viewBox`) a rota tenta de novo sem ela.
+- **Nome de aluno só na tela do dono, nunca em imagem:** `buildOrgCards` recebe só números, e os
+  nomes existem apenas em `OrgRetro.topStudents` (a lista "Mais assíduos").
+- **Palco do deck** ([features/retrospectiva/RetroStage.tsx](features/retrospectiva/RetroStage.tsx))
+  sobe por portal para o `<body>`: no app instalado o `PullToRefresh` embrulha a página num `div`
+  com `transform`, que vira o bloco de contenção do `position: fixed` (o palco media 375x40) e prende
+  o z-index abaixo da `BottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
+  `accentVars(brandColor)` é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
+  `aria-modal`, como o InstallSheet, ficam de fora), o foco vai para o primeiro controle do deck e
+  volta a quem o tinha na saída ([features/retrospectiva/stageIsolation.ts](features/retrospectiva/stageIsolation.ts)).
+  O foco de entrada usa `focusSilently` ([features/retrospectiva/programmaticFocus.ts](features/retrospectiva/programmaticFocus.ts)):
+  num documento novo o Chromium trata `focus()` de script como `:focus-visible`, e o deck leria isso
+  como teclado, pausaria no cartão 1 e emolduraria a tela. **No app instalado o `PullToRefresh`
+  remonta a página uma vez** (lido no código dele, não medido): o palco monta duas vezes e o
+  aquecimento do cache das imagens pode rodar duas vezes. É inofensivo, o isolamento e o foco soltam
+  e retomam limpos.
+- **A visão do dono é grade, não deck:** `OrgRetroView` mostra os 5 cartões parados, cada um com o
+  seu Compartilhar (`scope="arena"`), porque o dono escolhe o que postar. O deck dimensiona o cartão
+  pela altura da janela e reserva ~144 px para os controles sobrepostos; numa caixa 9:16 de 224 a
+  480 px isso cortava manchete e estatística em silêncio. `RetroCardView layout="grid"`
+  ([features/retrospectiva/gridStyle.ts](features/retrospectiva/gridStyle.ts)) dimensiona pela
+  largura da própria caixa (`cqw`, com `--u` fixo de fallback), escalando como imagem.
+- **Bancada:** os blocos `retro-card` (3 molduras do deck, de `100dvh` como o deck de verdade) e
+  `retro-org` (grade e coluna de 224 px) montam os componentes de produção no pior caso. A asserção
+  permanente `conteudoCortado` ([tests/overflow.ts](tests/overflow.ts)) exige `scrollHeight`/`scrollWidth`
+  ≤ caixa: é o ponto cego da medição de estouro, que passa em silêncio quando a caixa é
+  `overflow-hidden` e some com a manchete. Ela também confere quantos cartões mediu. O deck é medido a
+  **568, 701 e 720 px de altura**, e `invasaoDaFaixaReservada` confere que o texto mais baixo fica
+  acima da faixa de 96 px do Compartilhar. O degrau compacto do deck é `[@media(max-height:720px)]`
+  (em 700, o resumo com arena de 50 letras invadia a faixa a 701-717 px em 400-448 px de largura):
+  mexer no número pede mexer nas alturas do spec e nos testes que fixam as classes.
+- **Para 2027**, em `lib/retrospectiva/period.ts`: `RETRO_YEAR_END` e `ENTRY_UNTIL` passam para o
+  ano novo, e `RETRO_WINDOW_START` deixa de reexportar o corte do rastreio (o motivo era 2026 ter
+  dado ruim antes de 22/07): vira `'2027-01-01'`, e aí revise se "seu ano" já é verdade. Não mexa em
+  `ATTENDANCE_TRACKING_START`, os relatórios dependem dele. O "2026" escrito à mão nos textos
+  (`grep -rn "2026" features/retrospectiva lib/retrospectiva app/api/retrospectiva "app/(dashboard)/retrospectiva" "app/(admin)/admin/retrospectiva"`)
+  está em: as quatro manchetes de [lib/retrospectiva/cards.ts](lib/retrospectiva/cards.ts) ("Seu 2026
+  na…", "Meu 2026 na…", "O 2026 da…", "Nosso 2026 na…"); `cardImageFilename` em
+  [lib/retrospectiva/share.ts](lib/retrospectiva/share.ts); "Sua retrospectiva 2026" e "Veja o seu 2026 na arena…"
+  em `RetroEntryCard.tsx`; o `aria-label` de `RetroDeck.tsx` e `RetroStage.tsx`; "para montar o seu
+  2026" em `app/(dashboard)/retrospectiva/page.tsx`; e o `<h1>` de `app/(admin)/admin/retrospectiva/page.tsx`.
+  O rótulo do menu do admin ("Retrospectiva", em `app/(admin)/layout.tsx`) não leva ano **e não
+  expira**: o item continua depois de `ENTRY_UNTIL`. `RetroEntryCard.test.tsx` barra a palavra "ano" no
+  card, e `period.test.ts`, `cards.test.ts`, o teste da rota e as fixtures da bancada também carregam o
+  ano; o resto do grep são comentários e fixtures de teste.
+
 ### Agenda externa (.ics)
 
 O aluno pode assinar a própria agenda de aulas no Google/Outlook/Apple/Android
