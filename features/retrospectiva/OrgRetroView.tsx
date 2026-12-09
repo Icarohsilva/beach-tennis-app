@@ -21,10 +21,11 @@ export function OrgRetroView({ data }: { data: OrgRetro }) {
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {data.cards.map((card) => (
           <li key={card.kind} className="min-w-0 space-y-3">
-            {/* O cartão é pensado para tela cheia (`h-full`): fora do deck ele precisa de
-                uma caixa com altura definida, senão colapsa. 9:16 é a proporção da imagem. */}
+            {/* O cartão preenche a altura da caixa (`h-full`), então ela precisa de altura
+                definida: 9:16 é a proporção da imagem. `layout="grid"` dimensiona o conteúdo
+                pela largura do cartão, de modo que nada passe da caixa e seja cortado. */}
             <div className="relative aspect-[9/16] min-w-0 overflow-hidden rounded-2xl border border-surface-border">
-              <RetroCardView card={card} animate={false} />
+              <RetroCardView card={card} animate={false} layout="grid" />
             </div>
             <ShareCardButton kind={card.kind} scope="arena" />
           </li>

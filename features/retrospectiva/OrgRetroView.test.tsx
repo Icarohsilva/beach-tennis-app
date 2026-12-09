@@ -97,6 +97,16 @@ describe('OrgRetroView: cartões', () => {
     }
   })
 
+  it('os cartões usam a variante grid: dimensionados pela largura da caixa, sem a folga do deck', () => {
+    render(<OrgRetroView data={DATA} />)
+    for (const card of CARDS) {
+      const region = cardRegion(card)
+      expect(region).toHaveClass('[container-type:inline-size]')
+      expect(region.className).not.toContain('env(safe-area')
+      expect(region.innerHTML).not.toContain('max-height')
+    }
+  })
+
   it('a grade tem a coluna do celular, duas no sm e filhos que podem encolher', () => {
     const { container } = render(<OrgRetroView data={DATA} />)
     const grade = container.querySelector('ul.grid')

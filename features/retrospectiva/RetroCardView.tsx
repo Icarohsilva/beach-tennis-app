@@ -10,6 +10,18 @@ import { useEffect, useState } from 'react'
 import type { RetroCard, RetroStat } from '@/lib/retrospectiva/cards'
 import { formatInt } from '@/lib/retrospectiva/format'
 import { cn } from '@/lib/utils/cn'
+import {
+  GRID_BAR,
+  GRID_EYEBROW,
+  GRID_INNER,
+  GRID_LIST,
+  GRID_NOTE,
+  GRID_SECTION,
+  gridHeadlineClass,
+  gridItemClass,
+  gridLabelClass,
+  gridValueClass,
+} from './gridStyle'
 
 /** Duração da contagem dos números, em ms. */
 export const COUNT_UP_MS = 900
@@ -105,7 +117,27 @@ function headlineSizeClass(text: string): string {
   return 'text-2xl xs:text-3xl [@media(max-height:700px)]:text-xl'
 }
 
-function StatItem({ stat, count, animate }: { stat: RetroStat; count: number; animate: boolean }) {
+function StatItem({
+  stat,
+  count,
+  animate,
+  layout,
+}: {
+  stat: RetroStat
+  count: number
+  animate: boolean
+  layout: RetroCardLayout
+}) {
+  if (layout === 'grid') {
+    return (
+      <li className={gridItemClass(count)}>
+        <div className={cn('break-words font-extrabold tabular-nums text-brand-400', gridValueClass(count, stat.value))}>
+          <StatValue value={stat.value} animate={animate} />
+        </div>
+        <div className={gridLabelClass(count)}>{stat.label}</div>
+      </li>
+    )
+  }
   return (
     <li className="min-w-0 border-t border-white/15 py-4 first:border-t-0 first:pt-0 last:pb-0 [@media(max-height:700px)]:py-1.5">
       <div
@@ -123,20 +155,34 @@ function StatItem({ stat, count, animate }: { stat: RetroStat; count: number; an
   )
 }
 
+/**
+ * Onde o cartão é montado. `deck` (padrão) é a tela cheia do aluno, com folga para as
+ * barras de progresso e o botão sobrepostos; `grid` é a miniatura 9:16 da tela do dono,
+ * que se dimensiona pela largura do PRÓPRIO cartão (ver `gridStyle.ts`).
+ */
+export type RetroCardLayout = 'deck' | 'grid'
+
 interface RetroCardViewProps {
   card: RetroCard
   /** Conta os números de 0 até o valor. Desligado, o valor final aparece de uma vez. */
   animate: boolean
+  /** Padrão `deck`. `grid` exige uma caixa de altura definida (o cartão preenche 100%). */
+  layout?: RetroCardLayout
 }
 
-export function RetroCardView({ card, animate }: RetroCardViewProps) {
+export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewProps) {
   const count = card.stats.length
+  const grid = layout === 'grid'
   return (
     <section
       aria-label={card.eyebrow}
-      // Folga em cima para as barras de progresso e embaixo para o botão de compartilhar
+      // Deck: folga em cima para as barras de progresso e embaixo para o botão de compartilhar
       // (o deck os põe por cima do cartão), ambas somadas à área segura do aparelho.
-      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]"
+      className={
+        grid
+          ? GRID_SECTION
+          : 'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:700px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]'
+      }
     >
       {/* Brilho da cor da arena no canto, como na imagem. Decorativo. */}
       <div
@@ -145,28 +191,50 @@ export function RetroCardView({ card, animate }: RetroCardViewProps) {
       />
       {/* `my-auto` e não `justify-center` no pai: quando o conteúdo passa da altura, o
           excesso vai só para baixo, e a manchete nunca some por trás das barras. */}
-      <div className="relative my-auto min-w-0">
-        <p className="break-words text-xs font-semibold uppercase tracking-[0.2em] text-brand-400 xs:text-sm">
+      <div className={grid ? GRID_INNER : 'relative my-auto min-w-0'}>
+        <p
+          className={
+            grid
+              ? GRID_EYEBROW
+              : 'break-words text-xs font-semibold uppercase tracking-[0.2em] text-brand-400 xs:text-sm'
+          }
+        >
           {card.eyebrow}
         </p>
         <div
           aria-hidden="true"
-          className="mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:700px)]:mb-3 [@media(max-height:700px)]:mt-2"
+          className={
+            grid
+              ? GRID_BAR
+              : 'mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:700px)]:mb-3 [@media(max-height:700px)]:mt-2'
+          }
         />
-        <h2 className={cn('break-words font-extrabold leading-tight text-white', headlineSizeClass(card.headline))}>
+        <h2
+          className={
+            grid
+              ? cn('break-words font-extrabold text-white', gridHeadlineClass(card.headline, count))
+              : cn('break-words font-extrabold leading-tight text-white', headlineSizeClass(card.headline))
+          }
+        >
           {card.headline}
         </h2>
 
         {count > 0 ? (
-          <ul className="mt-8 flex flex-col [@media(max-height:700px)]:mt-3">
+          <ul className={grid ? GRID_LIST : 'mt-8 flex flex-col [@media(max-height:700px)]:mt-3'}>
             {card.stats.map((stat, i) => (
-              <StatItem key={`${stat.label}-${i}`} stat={stat} count={count} animate={animate} />
+              <StatItem key={`${stat.label}-${i}`} stat={stat} count={count} animate={animate} layout={layout} />
             ))}
           </ul>
         ) : null}
 
         {card.note ? (
-          <p className="mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-sm">
+          <p
+            className={
+              grid
+                ? GRID_NOTE
+                : 'mt-8 break-words text-base font-semibold leading-snug text-white/70 xs:text-lg [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:text-sm'
+            }
+          >
             {card.note}
           </p>
         ) : null}
