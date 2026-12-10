@@ -815,7 +815,9 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
   (`src/config.js` + `npm run build`): mudar só o nome deixaria a peça com ArenaOrbi e QR para
   arenahub.
 - Os ícones do PWA e `arenahub-symbol*.png` são só a cúpula, sem nome, e não precisam mudar (o
-  nome do arquivo é caminho, não texto visível). `public/brand/arenaorbi-logo.png` (cúpula +
+  nome do arquivo é caminho, não texto visível). Os do **manifest** (`public/icons/icon-192x192.png`
+  e `icon-512x512.png`) têm fundo LISO `#0b1b33`, o próprio `background_color`, gerados por
+  `scripts/generate-pwa-icons.mjs` (ver "Abertura animada do app"). `public/brand/arenaorbi-logo.png` (cúpula +
   "ArenaOrbi", fundo transparente, 1400x622) substitui o antigo `arenahub-logo.png` e **não é
   usado pelo app**, só por material de marketing.
 - **`public/og.png`** (prévia do link no WhatsApp e nas redes) já é a ArenaOrbi: cúpula do
@@ -880,8 +882,19 @@ largura, geradas da cúpula do logotipo.
   (`NEXT_PUBLIC_SUPABASE_URL` apontando para ele, cookie `sb-127-auth-token` com a sessão em
   `base64-`), o `next dev` e o Playwright com `matchMedia` standalone, cronometrando até
   `[data-brand-splash]` ficar visível e conferindo que o mesmo nó sobrevive à troca de página. Para
-  suavizar a tela do sistema em si só o ícone ajuda (fundo liso igual ao `background_color`), e isso
-  muda o ícone da tela inicial.
+  suavizar a tela do sistema em si só o ícone ajuda, e isso foi feito: `icon-192x192.png` e
+  `icon-512x512.png` têm fundo liso igual ao `background_color` (antes eram um degradê radial,
+  `#0c1c36` nas bordas e `#152e55` no centro, que o sistema mostrava como um quadrado mais claro
+  sobre o azul). Para regerar, `node scripts/generate-pwa-icons.mjs`: ele reaproveita a cúpula da
+  abertura (`arenaorbi-dome.png`, pintada de `#F3EDE2`) na mesma posição de antes, dentro da zona
+  segura de ícone maskable, então o mesmo arquivo serve a `any` e `maskable`. O
+  `scripts/generate-icons.mjs` está DESATUALIZADO para estes dois (usa `arenahub-symbol.png`) e
+  não os reproduz; rodá-lo traria o degradê de volta. Ficaram como estavam, com degradê:
+  `app/icon.png`, `app/apple-icon.png` (ícone do iPhone) e `public/favicon-48.png`, que a tela de
+  abertura do Android não usa. **Quando o Chrome troca o ícone de um PWA JÁ instalado não foi
+  verificado** (a doc do Chrome sobre atualização do manifesto não pôde ser lida): quem já
+  instalou pode continuar vendo o ícone antigo na abertura até o app ser atualizado ou
+  reinstalado. Só o ícone da tela inicial muda de aparência para quem instala depois.
 - **Nunca prende o app**: sai sozinha no fim (`animationend`), um toque a encerra, e o CSS a
   esconde ao fim mesmo que o JavaScript não rode (`splashOut`, com `visibility: hidden`). Quem
   pede **menos movimento** (`prefers-reduced-motion`) vê a cúpula pronta e o nome em fade, 1,4 s,
