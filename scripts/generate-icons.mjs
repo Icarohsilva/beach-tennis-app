@@ -1,4 +1,11 @@
 // scripts/generate-icons.mjs
+//
+// ATENÇÃO: os ícones do MANIFEST (public/icons/icon-192x192.png e icon-512x512.png) agora
+// vêm de scripts/generate-pwa-icons.mjs (fundo liso #0b1b33, cúpula da ArenaOrbi). Este
+// script NÃO os reproduz mais: rodá-lo desfaz o fundo liso e traz o degradê de volta, que
+// aparece como um quadrado mais claro na abertura do sistema do Android. Use-o só para os
+// outros ícones (favicon, app/icon.png, apple-icon) e rode o gerador novo depois.
+//
 // Gera os ícones do app (favicon, PWA 192/512, Apple touch) a partir da arte de marca
 // em public/brand/arenahub-symbol.png (o nome do arquivo é só caminho: é a cúpula, sem
 // texto). Rode com:
