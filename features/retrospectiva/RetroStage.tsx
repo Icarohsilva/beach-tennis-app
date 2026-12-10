@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { startNavigation } from '@/components/ui/NavigationProgress'
+import { DEFAULT_BRAND_COLOR } from '@/lib/branding/palette'
 import { accentVars } from '@/lib/branding/theme'
 import { backgroundScopeOf, isolateBackground, moveFocusInto, restoreFocus } from './stageIsolation'
 
@@ -37,11 +38,14 @@ const isServer = () => false
 
 interface RetroStageProps {
   children: ReactNode
-  /** `organizations.brand_color`: o portal sai do layout, então a cor da arena é reposta aqui. */
-  brandColor?: string | null
 }
 
-export function RetroStage({ children, brandColor }: RetroStageProps) {
+// O portal sai do `div` do layout, que é quem põe as variáveis `brand-*` com a cor da academia.
+// O palco as repõe com a escala PADRÃO (areia da logo), e não com a da arena: a Retrospectiva é
+// azul-marinho e areia, a identidade da plataforma, igual à imagem compartilhada.
+const PLATFORM_VARS = accentVars(DEFAULT_BRAND_COLOR)
+
+export function RetroStage({ children }: RetroStageProps) {
   const router = useRouter()
   const mounted = useSyncExternalStore(subscribeNever, isClient, isServer)
   const rootRef = useRef<HTMLElement | null>(null)
@@ -119,7 +123,7 @@ export function RetroStage({ children, brandColor }: RetroStageProps) {
               ref={rootRef}
               aria-label="Retrospectiva 2026"
               tabIndex={-1}
-              style={accentVars(brandColor)}
+              style={PLATFORM_VARS}
               className="fixed inset-0 z-[60] overflow-hidden overscroll-contain bg-surface text-white focus:outline-none"
             >
               {/* A saída fica ANTES do deck na ordem do documento (o Shift+Tab a partir do primeiro

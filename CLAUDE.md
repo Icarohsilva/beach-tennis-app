@@ -531,6 +531,17 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   com a tabela REAL de avanços da Sora 600, porque o `textOverflow` do Satori perde as reticências. A
   logo ([features/retrospectiva/logo.ts](features/retrospectiva/logo.ts)) é enfeite: falha vira "sem
   logo", e se o Satori a recusar ao desenhar (SVG sem `viewBox`) a rota tenta de novo sem ela.
+- **Cores: azul-marinho e areia da plataforma, NUNCA a cor da arena cliente.** O cartão é da
+  ArenaOrbi: fundo `#0b1b33` descendo para `#16305a`, brilho azul no canto, destaque em areia
+  `#D9B98C` e texto em `#F3EDE2`. De `organizations.brand_color` não sai nada: `ArenaBrand` só leva
+  nome e logo, e o PNG (`cardImage.tsx`) e a tela (`RetroCardView`, `gridStyle.ts`, `RetroStage`) usam os
+  mesmos tons. Na tela os tokens `brand-*` seguem as variáveis do ancestral (o layout do aluno e o do
+  admin as põem com a cor da academia), então `RetroCardView` e `RetroStage` repõem a escala padrão
+  na própria raiz; sem isso o deck e a grade do dono herdavam o azul/verde/laranja da academia.
+  Brilho de areia sobre o marinho sai cinza, por isso o canto é azul. O fim do degradê aparece em
+  três lugares (`NAVY_DEEP` no PNG, `to-[#16305a]` no deck e na grade): mexer num pede mexer nos
+  outros. Fora do cartão a cor da academia segue valendo (a porta `RetroEntryCard` na `/home`, os botões
+  e a lista "Mais assíduos" do admin são do tema dela).
 - **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): se a arena tem logo
   (`organizations.logo_url`), ela abre o cartão, alinhada à esquerda, com 120 px de altura; sem logo,
   entra o **nome da arena em texto** (o cartão `treinos` e os demais não repetem o nome na manchete,
@@ -555,7 +566,7 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   sobe por portal para o `<body>`: no app instalado o `PullToRefresh` embrulha a página num `div`
   com `transform`, que vira o bloco de contenção do `position: fixed` (o palco media 375x40) e prende
   o z-index abaixo da `BottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
-  `accentVars(brandColor)` é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
+  `accentVars(DEFAULT_BRAND_COLOR)` (a escala padrão, areia da logo, e NÃO a da academia) é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
   `aria-modal`, como o InstallSheet, ficam de fora), o foco vai para o primeiro controle do deck e
   volta a quem o tinha na saída ([features/retrospectiva/stageIsolation.ts](features/retrospectiva/stageIsolation.ts)).
   O foco de entrada usa `focusSilently` ([features/retrospectiva/programmaticFocus.ts](features/retrospectiva/programmaticFocus.ts)):

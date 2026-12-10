@@ -17,7 +17,7 @@ import type { RetroCard } from '@/lib/retrospectiva/cards'
 import { LOGO_MEMO_TTL_MS, satoriRejectedLogos } from '@/features/retrospectiva/logo'
 import { dynamic, GET, maxDuration, runtime } from './route'
 
-const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null, brandColor: '#a8834f' }
+const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null }
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 
 const STUDENT_CARDS: RetroCard[] = [

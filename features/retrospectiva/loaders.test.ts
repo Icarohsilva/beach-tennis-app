@@ -136,7 +136,7 @@ describe('loadMyRetro', () => {
     expect(retro).not.toBeNull()
     expect(retro?.stats.treinos).toBe(3)
     expect(retro?.eligible).toBe(true)
-    expect(retro?.arena).toEqual({ name: 'Arena Sol', logoUrl: 'https://x/logo.png', brandColor: '#a8834f' })
+    expect(retro?.arena).toEqual({ name: 'Arena Sol', logoUrl: 'https://x/logo.png' })
     expect(retro?.windowLabel).toBe('22 jul a 8 dez')
     expect(retro?.cards[0].eyebrow).toBe('Olá, Maria')
     expect(retro?.cards[0].headline).toContain('Arena Sol')
@@ -248,7 +248,7 @@ describe('loadOrgRetro', () => {
       { name: 'Aluno sem nome', treinos: 1 },
     ])
     expect(retro?.stats.activeStudents).toBe(3)
-    expect(retro?.arena).toEqual({ name: 'Arena Sol', logoUrl: 'https://x/logo.png', brandColor: '#a8834f' })
+    expect(retro?.arena).toEqual({ name: 'Arena Sol', logoUrl: 'https://x/logo.png' })
     expect(retro?.windowLabel).toBe('22 jul a 8 dez')
     // A imagem compartilhável não leva nome de aluno.
     expect(JSON.stringify(retro?.cards)).not.toContain('Beatriz')

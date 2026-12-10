@@ -44,7 +44,7 @@ export default async function RetrospectivaPage() {
   }
 
   return (
-    <RetroStage brandColor={retro.arena.brandColor}>
+    <RetroStage>
       <RetroDeck cards={retro.cards} scope="aluno" />
     </RetroStage>
   )

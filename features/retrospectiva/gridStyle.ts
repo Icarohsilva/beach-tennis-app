@@ -22,7 +22,7 @@
 
 /** O cartão é o container: quem usa `cqw` são os descendentes dele. */
 export const GRID_SECTION =
-  'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 [container-type:inline-size]'
+  'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-[#16305a] [container-type:inline-size]'
 
 /** Margem interna e a unidade `--u`. Fica num descendente do container, nunca nele. */
 export const GRID_INNER =

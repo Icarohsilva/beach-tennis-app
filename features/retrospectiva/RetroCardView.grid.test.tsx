@@ -6,7 +6,10 @@
 // conteúdo cabe na caixa em 224/288/343/382 px foi medido num Chromium de verdade (ver o
 // relatório da Task 10); a bancada permanente entra na Task 11.
 import { describe, it, expect, afterEach } from 'vitest'
+import type { CSSProperties } from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
+import { DEFAULT_BRAND_COLOR } from '@/lib/branding/palette'
+import { accentVars } from '@/lib/branding/theme'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 import { RetroCardView } from './RetroCardView'
 
@@ -41,6 +44,12 @@ function unitsOf(el: Element): number {
   return Number(match[1])
 }
 
+// O cartão repõe a escala padrão (areia da logo) na própria raiz: é isso que o impede de herdar a
+// cor da academia do layout em volta. O jsdom serializa o `style` como "--brand-50: 250 246 239; ...;".
+const PLATFORM_STYLE = Object.entries(accentVars(DEFAULT_BRAND_COLOR))
+  .map(([name, value]) => `${name}: ${value};`)
+  .join(' ')
+
 describe('RetroCardView: o deck (padrão) não mudou', () => {
   // O HTML que o cartão tinha ANTES da variante `grid` (conferido rodando este teste no
   // `RetroCardView` do commit anterior). Escrito por extenso de propósito: qualquer classe que
@@ -48,8 +57,8 @@ describe('RetroCardView: o deck (padrão) não mudou', () => {
   // aparece aqui como diferença. O `leading-*` não está no HTML porque o tailwind-merge do
   // `cn` o descarta diante de `text-4xl`/`text-5xl`: é como o deck sempre foi.
   const DECK_HTML =
-    '<section aria-label="Os números" class="relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]">' +
-    '<div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgb(var(--brand-400)/0.2)_0%,transparent_60%)]"></div>' +
+    `<section aria-label="Os números" style="${PLATFORM_STYLE}" class="relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-[#16305a] px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]">` +
+    '<div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgb(52_102_170/0.4)_0%,transparent_60%)]"></div>' +
     '<div class="relative my-auto min-w-0">' +
     '<p class="break-words text-xs font-semibold uppercase tracking-[0.2em] text-brand-400 xs:text-sm">Os números</p>' +
     '<div aria-hidden="true" class="mb-5 mt-3 h-1 w-14 rounded-full bg-brand-400 [@media(max-height:720px)]:mb-3 [@media(max-height:720px)]:mt-2"></div>' +
@@ -78,6 +87,29 @@ describe('RetroCardView: o deck (padrão) não mudou', () => {
       <RetroCardView animate={false} layout="deck" card={cardWith(STATS, { note: '22 jul a 8 dez' })} />,
     )
     expect(container.innerHTML).toBe(DECK_HTML)
+  })
+
+  it('a cor da academia que o layout põe em volta não chega ao cartão (deck e grade)', () => {
+    for (const layout of ['deck', 'grid'] as const) {
+      const { container, unmount } = render(
+        <div style={{ '--brand-400': '59 130 246' } as CSSProperties}>
+          <RetroCardView animate={false} layout={layout} card={cardWith(STATS)} />
+        </div>,
+      )
+      const section = container.querySelector('section') as HTMLElement
+      expect(section.style.getPropertyValue('--brand-400')).toBe('217 185 140')
+      unmount()
+    }
+  })
+
+  it('o fundo termina no azul da plataforma, não numa escala de cor da arena', () => {
+    for (const layout of ['deck', 'grid'] as const) {
+      const { container, unmount } = render(<RetroCardView animate={false} layout={layout} card={cardWith(STATS)} />)
+      const section = container.querySelector('section') as HTMLElement
+      expect(section).toHaveClass('to-[#16305a]')
+      expect(section.className).not.toMatch(/to-brand-/)
+      unmount()
+    }
   })
 
   it('o deck não vira container nem usa a unidade da grade', () => {

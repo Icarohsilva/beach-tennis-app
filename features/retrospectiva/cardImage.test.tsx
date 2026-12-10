@@ -15,7 +15,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
 // Logo no formato que o Storage devolve; o fetch é sempre falso nestes testes.
 const LOGO_URL = 'https://abc.supabase.co/storage/v1/object/public/org-logos/x/logo.png?v=1'
 
-const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null, brandColor: '#a8834f' }
+const ARENA: ArenaBrand = { name: 'Arena Sol', logoUrl: null }
 
 const SHORT_CARD: RetroCard = {
   kind: 'treinos',
@@ -207,9 +207,45 @@ describe('renderCardImage', () => {
     await expect(response.arrayBuffer()).rejects.toThrow()
   })
 
-  it('cor de marca fora da allowlist cai no default e ainda renderiza', async () => {
-    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, brandColor: '#123456' }))
-    expectStoryPng(await pngOf(SHORT_CARD, { ...ARENA, brandColor: null }))
+  describe('cores da plataforma (azul-marinho e areia), nunca as da arena cliente', () => {
+    /** [r, g, b] do pixel (x, y) do PNG. */
+    async function pixelsOf(buf: ArrayBuffer, points: [number, number][]): Promise<number[][]> {
+      const { data, info } = await sharp(Buffer.from(buf)).raw().toBuffer({ resolveWithObject: true })
+      return points.map(([x, y]) => {
+        const i = (y * info.width + x) * info.channels
+        return [data[i], data[i + 1], data[i + 2]]
+      })
+    }
+
+    it('o fundo é azul de ponta a ponta (canto de cima, meio e pé), sem tom dourado', async () => {
+      const buf = await pngOf(SHORT_CARD, ARENA)
+      const pixels = await pixelsOf(buf, [
+        [1000, 30],
+        [60, 960],
+        [540, 1890],
+      ])
+      for (const [r, , b] of pixels) {
+        expect(b).toBeGreaterThan(r + 20) // azul domina; dourado/laranja teria r > b
+      }
+    })
+
+    it('o destaque é a areia da logo (#D9B98C) e o cartão tem esse tom em algum lugar', async () => {
+      const buf = await pngOf(SHORT_CARD, ARENA)
+      const { data, info } = await sharp(Buffer.from(buf)).raw().toBuffer({ resolveWithObject: true })
+      let sand = 0
+      for (let i = 0; i < data.length; i += info.channels) {
+        if (Math.abs(data[i] - 0xd9) < 6 && Math.abs(data[i + 1] - 0xb9) < 6 && Math.abs(data[i + 2] - 0x8c) < 6) sand++
+      }
+      expect(sand).toBeGreaterThan(500)
+    })
+
+    it('uma cor de marca vinda da arena (mesmo que alguém a passe) não muda um pixel', async () => {
+      const base = new Uint8Array(await pngOf(SHORT_CARD, ARENA))
+      for (const color of ['#2563eb', '#dc2626', '#123456', null]) {
+        const arena = { ...ARENA, brandColor: color } as unknown as ArenaBrand
+        expect(new Uint8Array(await pngOf(SHORT_CARD, arena))).toEqual(base)
+      }
+    })
   })
 
   it('usa a Sora de verdade: sem a fonte o PNG sai diferente (não é fallback silencioso)', async () => {

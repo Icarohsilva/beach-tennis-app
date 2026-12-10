@@ -10,7 +10,6 @@
 // flexbox, e todo elemento com mais de um filho precisa de `display: 'flex'`. Daí os
 // estilos repetidos abaixo — não há Tailwind nem classe aqui dentro.
 import { ImageResponse } from 'next/og'
-import { brandHex } from '@/lib/branding/theme'
 import { BRAND } from '@/lib/brand'
 import type { RetroCard, RetroStat } from '@/lib/retrospectiva/cards'
 import { SYMBOL_DATA_URI, SYMBOL_HEIGHT, SYMBOL_WIDTH } from './brandMark'
@@ -30,8 +29,13 @@ const PAD_X = 90
 /** Largura útil do cartão (entre as margens). Exportada para o teste do corte. */
 export const CONTENT_WIDTH = WIDTH - PAD_X * 2
 
-// Paleta fixa da identidade da plataforma (a escala `brand` varia por arena; estas não).
+// Paleta fixa da identidade da PLATAFORMA (azul-marinho e areia da logo). O cartão é da
+// ArenaOrbi: a cor de marca da arena cliente (`organizations.brand_color`) NÃO entra aqui,
+// só o nome e a logo dela. Trocar a cor da arena nas configurações não muda a imagem.
 const NAVY = '#0b1b33'
+/** Fim do degradê e brilho do canto: o fundo fica no azul, nunca dourado nem cinza. */
+const NAVY_DEEP = '#16305a'
+const NAVY_GLOW = '#3466aa'
 const SAND_LIGHT = '#F3EDE2'
 const SAND_GOLD = '#D9B98C'
 
@@ -231,8 +235,7 @@ function BrandFooter() {
 }
 
 function cardTree(card: RetroCard, arena: ArenaBrand, logo: string | null) {
-  const accent = brandHex(arena.brandColor, 400)
-  const deep = brandHex(arena.brandColor, 700)
+  const accent = SAND_GOLD
   const count = card.stats.length
 
   return (
@@ -249,9 +252,9 @@ function cardTree(card: RetroCard, arena: ArenaBrand, logo: string | null) {
         paddingRight: PAD_X,
         overflow: 'hidden',
         backgroundColor: NAVY,
-        // Duas camadas: um brilho da cor da arena no canto de cima e o degradê para o
-        // tom 700 da escala embaixo.
-        backgroundImage: `radial-gradient(circle at 100% 0%, ${withAlpha(accent, 0.2)} 0%, ${withAlpha(accent, 0)} 60%), linear-gradient(170deg, ${NAVY} 0%, ${NAVY} 42%, ${deep} 100%)`,
+        // Duas camadas: um brilho azul no canto de cima e o degradê do azul-marinho
+        // para um azul mais claro embaixo. (Brilho de areia sobre o marinho sai cinza.)
+        backgroundImage: `radial-gradient(circle at 100% 0%, ${withAlpha(NAVY_GLOW, 0.4)} 0%, ${withAlpha(NAVY_GLOW, 0)} 60%), linear-gradient(170deg, ${NAVY} 0%, ${NAVY} 42%, ${NAVY_DEEP} 100%)`,
         fontFamily: 'Sora',
       }}
     >
