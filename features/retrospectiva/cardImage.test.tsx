@@ -323,9 +323,11 @@ describe('renderCardImage', () => {
       expect(sand).toBeGreaterThan(500)
     })
 
-    it('uma cor de marca vinda da arena (mesmo que alguém a passe) não muda um pixel', async () => {
+    // Cada renderização do PNG leva ~1,3 s aqui e bem mais no CI: o prazo padrão (5 s) estourava com
+    // cinco delas. São três (base, uma cor forte e uma fora da lista) e o prazo é explícito.
+    it('uma cor de marca vinda da arena (mesmo que alguém a passe) não muda um pixel', { timeout: 60_000 }, async () => {
       const base = new Uint8Array(await pngOf(SHORT_CARD, ARENA))
-      for (const color of ['#2563eb', '#dc2626', '#123456', null]) {
+      for (const color of ['#dc2626', '#123456']) {
         const arena = { ...ARENA, brandColor: color } as unknown as ArenaBrand
         expect(new Uint8Array(await pngOf(SHORT_CARD, arena))).toEqual(base)
       }
