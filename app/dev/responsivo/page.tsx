@@ -175,7 +175,7 @@ const RETRO_ARENA: OrgRetro = {
   stats: ARENA_PIOR_CASO,
   cards: buildOrgCards(ARENA_PIOR_CASO, { arenaName: ARENA_LONGA, windowLabel: JANELA }),
   topStudents: ALUNOS_ASSIDUOS,
-  arena: { name: ARENA_LONGA, logoUrl: null, brandColor: null },
+  arena: { name: ARENA_LONGA, logoUrl: null },
   windowLabel: JANELA,
 }
 

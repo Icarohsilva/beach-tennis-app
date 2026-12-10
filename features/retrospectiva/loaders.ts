@@ -25,11 +25,13 @@ import {
 } from '@/lib/retrospectiva/stats'
 import { fetchRetroRows, type AdminClient } from './queries'
 
-/** Marca da arena que vai no cartão: o que a imagem precisa para ficar com a cara dela. */
+/**
+ * O que identifica a arena no cartão: nome e logo. A cor de marca dela NÃO vai: o cartão
+ * é azul-marinho e areia, a identidade da plataforma, para toda arena.
+ */
 export interface ArenaBrand {
   name: string
   logoUrl: string | null
-  brandColor: string | null
 }
 
 export interface MyRetro {
@@ -54,8 +56,8 @@ export interface OrgRetro {
 /** Nome mostrado quando o perfil não existe ou está sem nome. */
 const UNNAMED_STUDENT = 'Aluno sem nome'
 
-function arenaBrandOf(org: { name: string; logo_url: string | null; brand_color: string | null }): ArenaBrand {
-  return { name: org.name, logoUrl: org.logo_url, brandColor: org.brand_color }
+function arenaBrandOf(org: { name: string; logo_url: string | null }): ArenaBrand {
+  return { name: org.name, logoUrl: org.logo_url }
 }
 
 /** Primeiro nome do cadastro ("Maria Clara Souza" → "Maria"); vazio quando não há nome. */

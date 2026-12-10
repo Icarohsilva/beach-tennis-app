@@ -531,10 +531,25 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   com a tabela REAL de avanços da Sora 600, porque o `textOverflow` do Satori perde as reticências. A
   logo ([features/retrospectiva/logo.ts](features/retrospectiva/logo.ts)) é enfeite: falha vira "sem
   logo", e se o Satori a recusar ao desenhar (SVG sem `viewBox`) a rota tenta de novo sem ela.
-- **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): se a arena tem logo
-  (`organizations.logo_url`), ela abre o cartão, alinhada à esquerda, com 120 px de altura; sem logo,
-  entra o **nome da arena em texto** (o cartão `treinos` e os demais não repetem o nome na manchete,
-  então sem ele a imagem não diria de qual arena é). A logo é enfeite e nunca derruba o cartão: URL
+- **Cores: azul-marinho e areia da plataforma, NUNCA a cor da arena cliente.** O cartão é da
+  ArenaOrbi: fundo `#0b1b33` descendo para `#16305a`, brilho azul no canto, destaque em areia
+  `#D9B98C` e texto em `#F3EDE2`. De `organizations.brand_color` não sai nada: `ArenaBrand` só leva
+  nome e logo, e o PNG (`cardImage.tsx`) e a tela (`RetroCardView`, `gridStyle.ts`, `RetroStage`) usam os
+  mesmos tons. Na tela os tokens `brand-*` seguem as variáveis do ancestral (o layout do aluno e o do
+  admin as põem com a cor da academia), então `RetroCardView` e `RetroStage` repõem a escala padrão
+  na própria raiz; sem isso o deck e a grade do dono herdavam o azul/verde/laranja da academia.
+  Brilho de areia sobre o marinho sai cinza, por isso o canto é azul. O fim do degradê aparece em
+  três lugares (`NAVY_DEEP` no PNG, `to-[#16305a]` no deck e na grade): mexer num pede mexer nos
+  outros. Fora do cartão a cor da academia segue valendo (a porta `RetroEntryCard` na `/home`, os botões
+  e a lista "Mais assíduos" do admin são do tema dela).
+- **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): a logo que a academia
+  cadastra em Configurações (`organizations.logo_url`) abre o cartão, alinhada à esquerda, com 88 px de
+  altura, e o **nome da arena vem EMBAIXO dela** (corpo 32, cortado por `ellipsize`). Sem logo, entra só
+  o nome em texto, no corpo 42 (o cartão `treinos` e os demais não repetem o nome na manchete, então
+  sem o nome a imagem não diria de qual arena é). Antes a logo substituía o nome. O cabeçalho com logo
+  é ~16 px mais alto que o de só nome, e o pior caso (o `resumo` com nome de 60 letras) ainda deixa ~26 px
+  até o rodapé, contra ~29 sem logo: `cardImage.test.tsx` mede isso nos pixels, com e sem logo, e
+  `MARK_LOGO_HEIGHT`/`MARK_NAME_GAP`/`ARENA_NAME_SIZE_WITH_LOGO` não crescem sem medir de novo. A logo é enfeite e nunca derruba o cartão: URL
   fora do Storage, arquivo grande, tipo errado ou SVG que o Satori recusa viram "sem logo". Em
   produção 2 das 3 logos cadastradas são SVG, então `cardImage.test.tsx` cobre o SVG só com
   `viewBox`. SVG com `<text>` (fonte não convertida em curva) pode sair em branco no Satori, que não
@@ -555,7 +570,7 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   sobe por portal para o `<body>`: no app instalado o `PullToRefresh` embrulha a página num `div`
   com `transform`, que vira o bloco de contenção do `position: fixed` (o palco media 375x40) e prende
   o z-index abaixo da `BottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
-  `accentVars(brandColor)` é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
+  `accentVars(DEFAULT_BRAND_COLOR)` (a escala padrão, areia da logo, e NÃO a da academia) é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
   `aria-modal`, como o InstallSheet, ficam de fora), o foco vai para o primeiro controle do deck e
   volta a quem o tinha na saída ([features/retrospectiva/stageIsolation.ts](features/retrospectiva/stageIsolation.ts)).
   O foco de entrada usa `focusSilently` ([features/retrospectiva/programmaticFocus.ts](features/retrospectiva/programmaticFocus.ts)):

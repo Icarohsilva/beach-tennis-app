@@ -64,7 +64,7 @@ const DATA: OrgRetro = {
   },
   cards: CARDS,
   topStudents: TOP_STUDENTS,
-  arena: { name: 'Arena Sol', logoUrl: null, brandColor: null },
+  arena: { name: 'Arena Sol', logoUrl: null },
   windowLabel: '22 jul a 8 dez',
 }
 

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -32,9 +32,9 @@ afterEach(() => {
   document.documentElement.style.removeProperty('overscroll-behavior-y')
 })
 
-function renderStage(props: { brandColor?: string | null } = {}) {
+function renderStage() {
   return render(
-    <RetroStage {...props}>
+    <RetroStage>
       <div data-testid="deck">deck</div>
     </RetroStage>,
   )
@@ -271,11 +271,10 @@ function bodyChild(html = ''): HTMLElement {
 interface PaginaProps {
   stage?: boolean
   deck?: ReactNode
-  brandColor?: string | null
   gate?: ReactNode
 }
 
-function Pagina({ stage = true, deck, brandColor, gate }: PaginaProps) {
+function Pagina({ stage = true, deck, gate }: PaginaProps) {
   return (
     <>
       <header>
@@ -286,7 +285,7 @@ function Pagina({ stage = true, deck, brandColor, gate }: PaginaProps) {
         <div data-testid="gate">{gate}</div>
         <p>conteúdo da página</p>
         {stage && (
-          <RetroStage brandColor={brandColor}>
+          <RetroStage>
             {deck ?? (
               <div data-testid="deck">
                 <button>anterior</button>
@@ -335,11 +334,11 @@ describe('RetroStage: foco na entrada e na saída', () => {
     expect(document.activeElement).toBe(menu)
   })
 
-  it('não rouba o foco de novo em re-render (nem quando a cor da arena muda)', () => {
-    const { rerender } = renderLayout(<Pagina brandColor={null} />)
+  it('não rouba o foco de novo em re-render', () => {
+    const { rerender } = renderLayout(<Pagina />)
     saida().focus()
-    rerender(<Pagina brandColor="#2563eb" />)
-    rerender(<Pagina brandColor="#dc2626" />)
+    rerender(<Pagina />)
+    rerender(<Pagina />)
     expect(document.activeElement).toBe(saida())
   })
 
@@ -545,17 +544,24 @@ describe('RetroStage: o fundo sai do teclado e do leitor de tela', () => {
   })
 })
 
-describe('RetroStage: cor da arena', () => {
-  // O portal sai de dentro do layout, que é quem põe as variáveis brand-* da academia;
-  // sem repô-las na raiz do palco o deck sairia na cor padrão (areia).
-  it('repõe as variáveis brand-* da arena na raiz do palco', () => {
-    renderStage({ brandColor: '#2563eb' })
-    expect(raiz().style.getPropertyValue('--brand-500')).toBe('37 99 235')
-    expect(raiz().style.getPropertyValue('--brand-400')).toBe('59 130 246')
+describe('RetroStage: cores da plataforma', () => {
+  // O portal sai de dentro do layout, que é quem põe as variáveis brand-* com a cor da
+  // ACADEMIA. A Retrospectiva é azul-marinho e areia (a identidade da plataforma), então a
+  // raiz do palco repõe a escala padrão, e a cor da arena cliente nunca chega ao deck.
+  it('repõe as variáveis brand-* com a areia padrão da plataforma na raiz do palco', () => {
+    renderStage()
+    expect(raiz().style.getPropertyValue('--brand-500')).toBe('168 131 79')
+    expect(raiz().style.getPropertyValue('--brand-400')).toBe('217 185 140')
   })
 
-  it('sem cor (ou fora da lista), cai na areia padrão, como o layout', () => {
-    renderStage({ brandColor: null })
-    expect(raiz().style.getPropertyValue('--brand-500')).toBe('168 131 79')
+  it('vence a cor da academia que o layout pôs num ancestral', () => {
+    render(
+      <div style={{ '--brand-400': '59 130 246' } as CSSProperties}>
+        <RetroStage>
+          <div data-testid="deck">deck</div>
+        </RetroStage>
+      </div>,
+    )
+    expect(raiz().style.getPropertyValue('--brand-400')).toBe('217 185 140')
   })
 })

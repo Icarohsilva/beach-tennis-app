@@ -7,6 +7,8 @@
 // `RetroCard`, e é por isso que o número da tela e o da imagem compartilhada nunca
 // divergem. O que muda é só o desenho, a contagem animada dos números.
 import { useEffect, useState } from 'react'
+import { accentVars } from '@/lib/branding/theme'
+import { DEFAULT_BRAND_COLOR } from '@/lib/branding/palette'
 import type { RetroCard, RetroStat } from '@/lib/retrospectiva/cards'
 import { formatInt } from '@/lib/retrospectiva/format'
 import { cn } from '@/lib/utils/cn'
@@ -176,24 +178,32 @@ interface RetroCardViewProps {
   layout?: RetroCardLayout
 }
 
+// Cores da PLATAFORMA (azul-marinho e areia da logo), nunca as da arena cliente: o cartão é
+// o mesmo da imagem compartilhada (`cardImage.tsx`), que também ignora `brand_color`. Os
+// tokens `brand-*` do Tailwind seguem as variáveis do ancestral (o layout do aluno e o do
+// admin as põem com a cor da academia), então o cartão as repõe aqui, na própria raiz, com a
+// escala padrão: `text-brand-400` vira a areia da logo onde quer que o cartão seja montado.
+const PLATFORM_VARS = accentVars(DEFAULT_BRAND_COLOR)
+
 export function RetroCardView({ card, animate, layout = 'deck' }: RetroCardViewProps) {
   const count = card.stats.length
   const grid = layout === 'grid'
   return (
     <section
       aria-label={card.eyebrow}
+      style={PLATFORM_VARS}
       // Deck: folga em cima para as barras de progresso e embaixo para o botão de compartilhar
       // (o deck os põe por cima do cartão), ambas somadas à área segura do aparelho.
       className={
         grid
           ? GRID_SECTION
-          : 'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-brand-700 px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]'
+          : 'relative flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-surface from-40% to-[#16305a] px-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+3rem)] [@media(max-height:720px)]:pt-[calc(env(safe-area-inset-top)+2.25rem)]'
       }
     >
-      {/* Brilho da cor da arena no canto, como na imagem. Decorativo. */}
+      {/* Brilho azul no canto, como na imagem. Decorativo. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgb(var(--brand-400)/0.2)_0%,transparent_60%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgb(52_102_170/0.4)_0%,transparent_60%)]"
       />
       {/* `my-auto` e não `justify-center` no pai: quando o conteúdo passa da altura, o
           excesso vai só para baixo, e a manchete nunca some por trás das barras. */}
