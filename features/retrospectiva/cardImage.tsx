@@ -39,8 +39,17 @@ const NAVY_GLOW = '#3466aa'
 const SAND_LIGHT = '#F3EDE2'
 const SAND_GOLD = '#D9B98C'
 
-/** Altura máxima da logo; a largura acompanha a proporção. */
+/** Altura do cabeçalho SEM logo: só o nome da arena, numa linha. */
 const LOGO_HEIGHT = 120
+/**
+ * Com logo, o cabeçalho é a logo EM CIMA e o nome da arena embaixo dela. Os três números abaixo
+ * foram medidos no pior caso do cartão (o `resumo` com nome de 60 letras): o cabeçalho cresceu
+ * ~16 px sobre o de só nome, e ainda sobram ~26 px entre a última linha e o rodapé, contra ~29
+ * sem logo (o teste "não encosta no rodapé" mede isso nos pixels, com e sem logo). Aumentar qualquer um pede
+ * medir de novo: o cartão cheio perderia a última linha SEM erro nenhum.
+ */
+const MARK_LOGO_HEIGHT = 88
+const MARK_NAME_GAP = 10
 
 /** Altura do símbolo da plataforma no rodapé; a largura sai da proporção do arquivo. */
 const FOOTER_SYMBOL_HEIGHT = 64
@@ -93,6 +102,8 @@ function statValueSize(base: number, value: string): number {
 
 /** Corpo do nome da arena no cabeçalho (sem logo). Exportado para o teste do corte. */
 export const ARENA_NAME_SIZE = 42
+/** Corpo do nome da arena quando ele vem embaixo da logo. Exportado para o teste do corte. */
+export const ARENA_NAME_SIZE_WITH_LOGO = 32
 
 function StatBlock({
   stat,
@@ -146,7 +157,37 @@ function StatBlock({
   )
 }
 
-/** Logo (data URI) ou, sem ela, o nome da arena em texto numa linha só. */
+/**
+ * Nome da arena numa linha só, cortado pela largura REAL da fonte. Nome de 60 letras não cabe em
+ * 900 px: uma linha só, cortada, em vez de quebrar e empurrar o conteúdo para fora da zona
+ * segura. Quem corta de verdade é `ellipsize` (largura real da fonte + folga): o `textOverflow`
+ * do Satori deixa as reticências fora da caixa. As três linhas de `overflow` são só a rede.
+ */
+function ArenaName({ name, size, style }: { name: string; size: number; style?: Record<string, string | number> }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        width: CONTENT_WIDTH,
+        fontFamily: 'Sora',
+        fontWeight: 600,
+        fontSize: size,
+        color: SAND_LIGHT,
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        ...style,
+      }}
+    >
+      {ellipsize(name, size, CONTENT_WIDTH)}
+    </div>
+  )
+}
+
+/**
+ * Cabeçalho do cartão. Com logo: a logo da arena em cima e o nome dela embaixo. Sem logo (a
+ * arena não cadastrou, ou a logo falhou): só o nome, como antes.
+ */
 function ArenaMark({ arena, logo }: { arena: ArenaBrand; logo: string | null }) {
   if (logo) {
     // Só a altura é fixa: o Satori deriva a largura da proporção da imagem, e a logo
@@ -154,41 +195,26 @@ function ArenaMark({ arena, logo }: { arena: ArenaBrand; logo: string | null }) 
     // larga em vez de deixá-la vazar da zona segura. (Com largura E altura fixas o
     // Satori centraliza a logo: ele ignora `objectPosition`.)
     return (
-      <div style={{ display: 'flex', width: CONTENT_WIDTH, height: LOGO_HEIGHT }}>
-        {/* Satori desenha <img> com data URI; next/image não existe aqui. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={logo}
-          alt={arena.name}
-          height={LOGO_HEIGHT}
-          style={{ height: LOGO_HEIGHT, maxWidth: CONTENT_WIDTH, objectFit: 'contain' }}
+      <div style={{ display: 'flex', flexDirection: 'column', width: CONTENT_WIDTH }}>
+        <div style={{ display: 'flex', width: CONTENT_WIDTH, height: MARK_LOGO_HEIGHT }}>
+          {/* Satori desenha <img> com data URI; next/image não existe aqui. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logo}
+            alt={arena.name}
+            height={MARK_LOGO_HEIGHT}
+            style={{ height: MARK_LOGO_HEIGHT, maxWidth: CONTENT_WIDTH, objectFit: 'contain' }}
+          />
+        </div>
+        <ArenaName
+          name={arena.name}
+          size={ARENA_NAME_SIZE_WITH_LOGO}
+          style={{ marginTop: MARK_NAME_GAP, lineHeight: 1.2 }}
         />
       </div>
     )
   }
-  return (
-    <div
-      style={{
-        display: 'flex',
-        width: CONTENT_WIDTH,
-        height: LOGO_HEIGHT,
-        alignItems: 'center',
-        fontFamily: 'Sora',
-        fontWeight: 600,
-        fontSize: ARENA_NAME_SIZE,
-        color: SAND_LIGHT,
-        // Nome de 60 letras não cabe em 900 px: uma linha só, cortada, em vez de
-        // quebrar e empurrar o conteúdo para fora da zona segura. Quem corta de verdade é
-        // `ellipsize` (largura real da fonte + folga): o `textOverflow` do Satori deixa as
-        // reticências fora da caixa. Estas três linhas são só a rede de segurança.
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      }}
-    >
-      {ellipsize(arena.name, ARENA_NAME_SIZE, CONTENT_WIDTH)}
-    </div>
-  )
+  return <ArenaName name={arena.name} size={ARENA_NAME_SIZE} style={{ height: LOGO_HEIGHT, alignItems: 'center' }} />
 }
 
 /**

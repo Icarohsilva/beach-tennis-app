@@ -542,10 +542,14 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   três lugares (`NAVY_DEEP` no PNG, `to-[#16305a]` no deck e na grade): mexer num pede mexer nos
   outros. Fora do cartão a cor da academia segue valendo (a porta `RetroEntryCard` na `/home`, os botões
   e a lista "Mais assíduos" do admin são do tema dela).
-- **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): se a arena tem logo
-  (`organizations.logo_url`), ela abre o cartão, alinhada à esquerda, com 120 px de altura; sem logo,
-  entra o **nome da arena em texto** (o cartão `treinos` e os demais não repetem o nome na manchete,
-  então sem ele a imagem não diria de qual arena é). A logo é enfeite e nunca derruba o cartão: URL
+- **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): a logo que a academia
+  cadastra em Configurações (`organizations.logo_url`) abre o cartão, alinhada à esquerda, com 88 px de
+  altura, e o **nome da arena vem EMBAIXO dela** (corpo 32, cortado por `ellipsize`). Sem logo, entra só
+  o nome em texto, no corpo 42 (o cartão `treinos` e os demais não repetem o nome na manchete, então
+  sem o nome a imagem não diria de qual arena é). Antes a logo substituía o nome. O cabeçalho com logo
+  é ~16 px mais alto que o de só nome, e o pior caso (o `resumo` com nome de 60 letras) ainda deixa ~26 px
+  até o rodapé, contra ~29 sem logo: `cardImage.test.tsx` mede isso nos pixels, com e sem logo, e
+  `MARK_LOGO_HEIGHT`/`MARK_NAME_GAP`/`ARENA_NAME_SIZE_WITH_LOGO` não crescem sem medir de novo. A logo é enfeite e nunca derruba o cartão: URL
   fora do Storage, arquivo grande, tipo errado ou SVG que o Satori recusa viram "sem logo". Em
   produção 2 das 3 logos cadastradas são SVG, então `cardImage.test.tsx` cobre o SVG só com
   `viewBox`. SVG com `<text>` (fonte não convertida em curva) pode sair em branco no Satori, que não

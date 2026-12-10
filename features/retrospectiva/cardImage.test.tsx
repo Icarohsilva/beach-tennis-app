@@ -4,7 +4,7 @@ import { ImageResponse } from 'next/og'
 import sharp from 'sharp'
 import type { RetroCard } from '@/lib/retrospectiva/cards'
 import type { ArenaBrand } from './loaders'
-import { ARENA_NAME_SIZE, CONTENT_WIDTH, renderCardImage } from './cardImage'
+import { ARENA_NAME_SIZE, ARENA_NAME_SIZE_WITH_LOGO, CONTENT_WIDTH, renderCardImage } from './cardImage'
 import { ellipsize } from './ellipsize'
 import { loadSoraFonts } from './fonts'
 import { logoMemo } from './logo'
@@ -59,6 +59,14 @@ async function pngOf(card: RetroCard, arena: ArenaBrand, options?: Parameters<ty
 function expectStoryPng(buf: ArrayBuffer) {
   expect(Array.from(new Uint8Array(buf).slice(0, 4))).toEqual(PNG_SIGNATURE)
   expect(readPngSize(buf)).toEqual({ width: 1080, height: 1920 })
+}
+
+/** `fetch` falso que devolve a logo da arena (PNG). */
+function stubLogoFetch(logo: Uint8Array<ArrayBuffer>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(logo, { status: 200, headers: { 'content-type': 'image/png' } })),
+  )
 }
 
 /** Um PNG de verdade (logo de 300x100) feito com o próprio ImageResponse. */
@@ -152,6 +160,82 @@ describe('renderCardImage', () => {
 
     expectStoryPng(comLogo)
     expect(comLogo.byteLength).not.toBe(semLogo.byteLength)
+  })
+
+  describe('cabeçalho: logo EM CIMA do nome da arena', () => {
+    /** Faixa vertical [primeira, última] das linhas que têm pixel que bate com `match`, na faixa y0..y1. */
+    async function inkRows(
+      buf: ArrayBuffer,
+      match: (r: number, g: number, b: number) => boolean,
+      y0: number,
+      y1: number,
+    ): Promise<[number, number] | null> {
+      const { data, info } = await sharp(Buffer.from(buf)).raw().toBuffer({ resolveWithObject: true })
+      let first = -1
+      let last = -1
+      for (let y = y0; y < y1; y++) {
+        for (let x = 60; x < info.width - 60; x++) {
+          const i = (y * info.width + x) * info.channels
+          if (match(data[i], data[i + 1], data[i + 2])) {
+            if (first < 0) first = y
+            last = y
+            break
+          }
+        }
+      }
+      return first < 0 ? null : [first, last]
+    }
+    // A logo de teste é um bloco azul #2563eb; o nome é areia clara (#F3EDE2).
+    const isLogo = (r: number, g: number, b: number) => r < 80 && g > 70 && g < 130 && b > 200
+    const isName = (r: number, g: number, b: number) => r > 200 && g > 190 && b > 170
+
+    it('com logo: a logo vem primeiro e o nome da arena aparece logo abaixo dela', async () => {
+      stubLogoFetch(await makeLogoPng())
+      const buf = await pngOf(SHORT_CARD, { ...ARENA, name: 'Arena Sol', logoUrl: LOGO_URL })
+
+      const logo = await inkRows(buf, isLogo, 200, 700)
+      expect(logo).not.toBeNull()
+      // O nome é texto claro na faixa logo abaixo da logo (antes da manchete).
+      const name = await inkRows(buf, isName, logo![1] + 1, logo![1] + 60)
+      expect(name).not.toBeNull()
+      expect(name![0] - logo![1]).toBeLessThan(30) // colado na logo, não solto
+      // A logo continua no topo da zona segura (250 px do início).
+      expect(logo![0]).toBeGreaterThanOrEqual(250)
+    })
+
+    it('sem logo: só o nome, sem nada azul de logo, no mesmo ponto onde a logo começaria', async () => {
+      const buf = await pngOf(SHORT_CARD, { ...ARENA, name: 'Arena Sol', logoUrl: null })
+
+      expect(await inkRows(buf, isLogo, 200, 700)).toBeNull()
+      const name = await inkRows(buf, isName, 200, 400)
+      expect(name).not.toBeNull()
+    })
+
+    it('logo que falha cai no mesmo cartão sem logo: só o nome (sem logo e sem nome duplicado)', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('fetch failed')
+        }),
+      )
+      const comFalha = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+      const semLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null })
+      expect(Buffer.from(comFalha).equals(Buffer.from(semLogo))).toBe(true)
+    })
+
+    it('o nome embaixo da logo também passa pelo ellipsize (corpo menor, mesma largura útil)', async () => {
+      const name = 'Complexo Esportivo Amaral Mendes Beach Tennis Clube'
+      const cut = ellipsize(name, ARENA_NAME_SIZE_WITH_LOGO, CONTENT_WIDTH)
+      expect(cut).not.toBe(name)
+      stubLogoFetch(await makeLogoPng())
+
+      const longo = Buffer.from(await pngOf(SHORT_CARD, { ...ARENA, name, logoUrl: LOGO_URL }))
+      logoMemo.clear()
+      stubLogoFetch(await makeLogoPng())
+      const cortado = Buffer.from(await pngOf(SHORT_CARD, { ...ARENA, name: cut, logoUrl: LOGO_URL }))
+
+      expect(longo.equals(cortado)).toBe(true)
+    })
   })
 
   it('logo SVG com largura e altura entra na imagem', async () => {
@@ -266,7 +350,10 @@ describe('renderCardImage', () => {
     expect(semSora.byteLength).not.toBe(primeira.byteLength)
   })
 
-  it('o rodapé ArenaOrbi é desenhado e não encosta no conteúdo do cartão mais cheio', async () => {
+  it.each([
+    ['sem logo', false],
+    ['com logo (e o nome embaixo dela)', true],
+  ])('o rodapé ArenaOrbi é desenhado e não encosta no conteúdo do cartão mais cheio, %s', async (_label, withLogo) => {
     // O rodapé tem ~85 px (símbolo, nome e slogan) e o conteúdo mora numa caixa de
     // `overflow: hidden` que encolhe para dar lugar a ele. Se um dia o rodapé crescer, o
     // cartão mais cheio perde a última linha SEM erro nenhum. Por isso a prova é nos pixels:
@@ -285,7 +372,10 @@ describe('renderCardImage', () => {
       note: '22 jul a 8 dez',
     }
 
-    const { data, info } = await sharp(Buffer.from(await pngOf(resumo, { ...ARENA, name })))
+    if (withLogo) stubLogoFetch(await makeLogoPng())
+    const arena = { ...ARENA, name, logoUrl: withLogo ? LOGO_URL : null }
+
+    const { data, info } = await sharp(Buffer.from(await pngOf(resumo, arena)))
       .greyscale()
       .raw()
       .toBuffer({ resolveWithObject: true })
