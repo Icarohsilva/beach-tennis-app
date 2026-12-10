@@ -864,6 +864,24 @@ largura, geradas da cúpula do logotipo.
   `display: none` faz o navegador nem baixar as imagens (são `background-image`/`mask`). O script põe
   `data-splash` no `<html>`, por isso o `suppressHydrationWarning` ali.
 - **Pré-visualizar**: `?splash=1` em qualquer página força a animação, mesmo no navegador.
+- **A tela de abertura do SISTEMA vem antes e o app não a remove.** No Android instalado, o
+  sistema mostra o ícone do manifest sobre o `background_color` até o primeiro desenho do app (o
+  quadrado claro que se vê ali é o próprio `icon-512x512.png`, que tem fundo cheio). O que o código
+  controla é QUANTO tempo ela fica. O `start_url` é `/inicio` (`app/inicio/page.tsx`), e com
+  `redirect()` direto o servidor só respondia depois do Auth, da consulta de vínculos e ainda do
+  SSR de `/home`: medido com 250 ms por chamada ao Supabase, a abertura animada aparecia aos
+  **~1,7 s**; hoje aparece aos **~100 ms**. A decisão ficou num `<Suspense>` e o destino sai por
+  `Redirecionar`, uma navegação do CLIENTE: a casca do layout raiz (com a abertura) é enviada na
+  hora e o documento é o mesmo, então a animação segue de onde estava (medido: ao chegar no destino
+  o relógio dela estava em 2150 ms, não em 0). **Não volte ao `redirect()` do servidor nessa
+  rota**: depois da casca enviada ele vira um `meta refresh` de 1 s que recarrega a página, e o
+  `sessionStorage` ("uma vez por sessão") impede a abertura de voltar, então a animação é cortada
+  no meio. Como medir de novo: um servidor falso do Supabase que demora N ms por chamada
+  (`NEXT_PUBLIC_SUPABASE_URL` apontando para ele, cookie `sb-127-auth-token` com a sessão em
+  `base64-`), o `next dev` e o Playwright com `matchMedia` standalone, cronometrando até
+  `[data-brand-splash]` ficar visível e conferindo que o mesmo nó sobrevive à troca de página. Para
+  suavizar a tela do sistema em si só o ícone ajuda (fundo liso igual ao `background_color`), e isso
+  muda o ícone da tela inicial.
 - **Nunca prende o app**: sai sozinha no fim (`animationend`), um toque a encerra, e o CSS a
   esconde ao fim mesmo que o JavaScript não rode (`splashOut`, com `visibility: hidden`). Quem
   pede **menos movimento** (`prefers-reduced-motion`) vê a cúpula pronta e o nome em fade, 1,4 s,
