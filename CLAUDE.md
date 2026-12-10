@@ -531,6 +531,14 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
   com a tabela REAL de avanços da Sora 600, porque o `textOverflow` do Satori perde as reticências. A
   logo ([features/retrospectiva/logo.ts](features/retrospectiva/logo.ts)) é enfeite: falha vira "sem
   logo", e se o Satori a recusar ao desenhar (SVG sem `viewBox`) a rota tenta de novo sem ela.
+- **Logo da arena no topo do cartão** (`ArenaMark` em `cardImage.tsx`): se a arena tem logo
+  (`organizations.logo_url`), ela abre o cartão, alinhada à esquerda, com 120 px de altura; sem logo,
+  entra o **nome da arena em texto** (o cartão `treinos` e os demais não repetem o nome na manchete,
+  então sem ele a imagem não diria de qual arena é). A logo é enfeite e nunca derruba o cartão: URL
+  fora do Storage, arquivo grande, tipo errado ou SVG que o Satori recusa viram "sem logo". Em
+  produção 2 das 3 logos cadastradas são SVG, então `cardImage.test.tsx` cobre o SVG só com
+  `viewBox`. SVG com `<text>` (fonte não convertida em curva) pode sair em branco no Satori, que não
+  tem as fontes do sistema.
 - **Rodapé de marca na imagem** (`BrandFooter` em `cardImage.tsx`): símbolo da cúpula, "ArenaOrbi"
   em duas cores e o slogan, em TODO cartão. A imagem circula no Stories e no WhatsApp sem a tela do
   app em volta, e sem isso ninguém sabe de onde ela veio. Nome e slogan saem de `lib/brand.ts`; o
@@ -756,8 +764,19 @@ digitar o nome. O slogan ("Gestão de arenas e academias") foi tirado de
 símbolo continua sendo a cúpula, então confirme o slogan com o dono antes de divulgar.
 
 A troca foi só no que o usuário **lê**: títulos e `siteName` do `app/layout.tsx`, `manifest.json`,
-landing, FAQ, instruções de instalação do PWA, push, mensagens de cobrança do painel da
-plataforma e o aviso de cookies. Foi feita por substituição que distingue maiúscula
+landing (inclusive o logotipo do cabeçalho e do rodapé), cabeçalhos da Central de Ajuda e das páginas
+legais, FAQ, instruções de instalação do PWA, push, mensagens de cobrança do painel da plataforma,
+aviso de cookies e o texto do logotipo nos vídeos de `video/`.
+
+**Cuidado com o nome em partes.** O logotipo aparece escrito como `Arena` + `Orbi` em elementos
+separados (cores diferentes), e a substituição por "ArenaHub" não o enxerga: a primeira troca
+deixou "ArenaHub" no cabeçalho e no rodapé da landing e nos cabeçalhos de ajuda e legal. Esses
+pontos agora leem `BRAND.wordmark.light`/`.gold`, e `landingCopy.test.ts` barra o nome digitado à
+mão na landing. Ao procurar o nome antigo, procure também `Hub` solto (`grep -rn ">Hub<\|Hub</"`) e as **iniciais**
+"AH" desenhadas à mão no avatar do chat da landing e no ícone do tutorial de instalação (viraram
+"AO"). O vídeo `docs/marketing/reels/exemplo-abre-a-cortina.mp4` é render antigo de `video/` e
+ainda mostra ArenaHub: precisa ser renderizado de novo (Remotion), e a locução em `video/public/audio`
+só se troca regravando. Foi feita por substituição que distingue maiúscula
 (`ArenaHub` → `ArenaOrbi`), de propósito: domínio, e-mail e identificador estão em minúscula e
 ficam de fora sozinhos.
 
@@ -769,7 +788,8 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
   do painel do Supabase, não do repo.
 - **Identificadores gravados**: chaves de cookie, `localStorage` e nomes de evento, e o
   `UID`/`PRODID` do feed `.ics` (`lib/aulas/icsFeed.ts`). Trocar o UID faria todo calendário
-  assinado duplicar cada aula; trocar cookie/storage derruba preferência e sessão.
+  assinado duplicar cada aula; trocar cookie/storage derruba preferência e sessão. (O nome do
+  arquivo do download, `agenda-arenaorbi.ics`, é só rótulo e foi trocado.)
 - **Cobrança no Mercado Pago**: `PLATFORM_PLAN.reason` (`lib/billing/platformPlan.ts`) é o texto
   da assinatura já criada no gateway.
 - **Documentos legais** (`docs/legal/`): termos e políticas têm aceite versionado, e mexer no texto
@@ -779,13 +799,27 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
 - **Wellhub/TotalPass**: o texto em `IntegracoesClient` diz como a academia nos acha no portal do
   parceiro, onde o nome continua ArenaHub até o cadastro lá ser trocado.
 - **Depoimento de cliente** (`app/page.tsx`): é citação, e não se reescreve a fala de quem a deu.
-- **Imagens raster com o nome desenhado**: `public/brand/arenahub-logo.png` ainda tem "ARENAHUB"
-  (não é usada pelo app, só por material de marketing) e precisa de arte nova. As capturas de tela
-  de `public/faq/images` podem mostrar o logotipo antigo e não foram refeitas. Os ícones do PWA e
-  `arenahub-symbol*.png` são só a cúpula, sem nome, e não precisam mudar (o nome do arquivo é
-  caminho, não texto visível).
+- **Capturas de tela do FAQ** (`public/faq/images`, cópia idêntica em `docs/faq/images`, servidas
+  pela Central de Ajuda): são do **visual antigo** (tema preto e laranja, ícone laranja, "ArenaHub"),
+  de antes da identidade azul-marinho. Trocar só o nome nelas não resolveria, as telas inteiras
+  estão desatualizadas. Existe o `docs/faq/capture.mjs` (Playwright, percorre os fluxos reais e
+  grava em `docs/faq/images/`; depois copie para `public/faq/images/`), mas ele **cria uma academia
+  de demonstração nova a cada execução** no banco para o qual o app aponta (`.env.local`), então não
+  foi rodado: apontá-lo para produção deixaria dados de teste lá. Rode contra um projeto Supabase de
+  teste. A exceção é `instalar-ios.gif` (tutorial de instalação), que sai da página pública
+  `/instalar` e **foi regerado** com `scripts/gerar-video-instalacao.mjs` (precisa do app rodando;
+  grava nas duas pastas). Nesta máquina o script não acha o Chromium do projeto: rode uma cópia
+  com `chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })`.
+- **Material de convite impresso** (`docs/marketing/convite-arenas`): peça pronta para a gráfica
+  com nome, site, `@` do Instagram e QR do endereço antigo. Regere junto com a troca de links
+  (`src/config.js` + `npm run build`): mudar só o nome deixaria a peça com ArenaOrbi e QR para
+  arenahub.
+- Os ícones do PWA e `arenahub-symbol*.png` são só a cúpula, sem nome, e não precisam mudar (o
+  nome do arquivo é caminho, não texto visível). `public/brand/arenaorbi-logo.png` (cúpula +
+  "ArenaOrbi", fundo transparente, 1400x622) substitui o antigo `arenahub-logo.png` e **não é
+  usado pelo app**, só por material de marketing.
 - **`public/og.png`** (prévia do link no WhatsApp e nas redes) já é a ArenaOrbi: cúpula do
-  `arenahub-logo.png` + "ArenaOrbi" em Sora 800, 1200x630. Foi montada à mão, não há arte oficial.
+  `arenaorbi-logo.png` + "ArenaOrbi" em Sora 800, 1200x630. Foi montada à mão, não há arte oficial.
   O `app/layout.tsx` a referencia como `/og.png?v=2`: as redes guardam a prévia pelo endereço da
   imagem, e sem a versão na URL o WhatsApp seguiria mostrando a antiga. **Ao trocar a imagem de
   novo, suba o número do `v`.** Link já compartilhado antes pode continuar com a prévia velha
@@ -793,8 +827,52 @@ quebra uma promessa, e só deve mudar com a decisão tomada junto com os links):
 - **PWA já instalado** guarda o nome antigo até ser reinstalado: é do sistema operacional.
 - Specs e planos em `docs/superpowers/` e o material em `docs/marketing/` são históricos.
 
+`scripts/generate-icons.mjs` gera os ícones do app e **não** gera mais a `og.png` (ele desenhava a
+OG antiga, laranja, com "ArenaHub"; rodá-lo desfaria a imagem nova).
+
 **Para regenerar o símbolo da Retrospectiva** (`brandMark.ts`), o comando está no cabeçalho do
 próprio arquivo.
+
+### Abertura animada do app (`BrandSplash`)
+
+No app **instalado**, depois da tela de abertura do sistema (ícone sobre o azul, que não dá para
+animar), roda uma animação de ~2,8 s: a cúpula aparece como fio de luz, acende e enche de branco, um
+reflexo de lente corre pela base e desce até embaixo, e "Arena" + "Orbi" entram da esquerda com
+rastro. É a animação que o dono mandou (um GIF de 9 quadros, 309x553, ~2 s), **refeita em CSS**: o GIF
+esticado para um celular sairia borrado e a 4 quadros por segundo. Componente em
+[components/pwa/BrandSplash.tsx](components/pwa/BrandSplash.tsx) com a linha do tempo em
+`brandSplash.module.css`; as imagens são `public/brand/arenaorbi-dome.png` (cúpula cheia, branca) e
+`arenaorbi-dome-line.png` (só o contorno fino, o "fio de luz"), ambas PNG cinza+alfa de 1200 px de
+largura, geradas da cúpula do logotipo.
+
+- **Relógio único de 2800 ms**: as camadas multi-etapa (fio, enchimento, brilhos, reflexo, ponta)
+  usam `animation: … 2800ms linear both` com percentual = ms / 28, e a tabela de tempos está no
+  cabeçalho do CSS. Os quadros do GIF dão a referência (cada um dura 220 ms): ao mexer, renderize os
+  instantes `i*220+60` pausando `document.getAnimations()` (`currentTime = t`) e compare lado a lado
+  com o GIF. Anima só `opacity`/`transform`; os brilhos são camadas com `filter: blur` **estático**
+  (máscara da própria cúpula + cor de fundo) que só mudam de opacidade; a exceção é o rastro do nome
+  (`text-shadow` horizontal que se recolhe, num texto pequeno por ~0,5 s).
+- **Cores do GIF** (branco `#fefefe` e dourado `#e3aa57`, fonte Sora 800): são as da arte que o dono
+  mandou, e **não** as do componente `Logo` do app (areia `#F3EDE2`/`#D9B98C`). Se a marca for
+  uniformizada, é este arquivo e o `Logo` que têm de concordar.
+
+- **Quando aparece** é decidido por [lib/pwa/splash.ts](lib/pwa/splash.ts), num script inline no
+  `<body>` do layout raiz que roda ANTES do primeiro desenho (senão o app piscaria e só depois a
+  animação o cobriria). Só em `display-mode: standalone` (ou `navigator.standalone` no iPhone) e
+  **uma vez por sessão** (`sessionStorage`): voltar do segundo plano não repete, abrir de novo depois
+  de fechado sim. No navegador comum nunca (seria um atraso na frente da landing e do login), e o
+  `display: none` faz o navegador nem baixar as imagens (são `background-image`/`mask`). O script põe
+  `data-splash` no `<html>`, por isso o `suppressHydrationWarning` ali.
+- **Pré-visualizar**: `?splash=1` em qualquer página força a animação, mesmo no navegador.
+- **Nunca prende o app**: sai sozinha no fim (`animationend`), um toque a encerra, e o CSS a
+  esconde ao fim mesmo que o JavaScript não rode (`splashOut`, com `visibility: hidden`). Quem
+  pede **menos movimento** (`prefers-reduced-motion`) vê a cúpula pronta e o nome em fade, 1,4 s,
+  sem fio, reflexo nem rastro.
+- **Se mexer na linha do tempo**, `splashOut` (2800 ms, some a 85,7%) e `splashOutShort` (1400 ms)
+  têm de acompanhar o total, senão a animação some antes de acabar ou fica parada na tela.
+- No jsdom o React escuta `webkitAnimationEnd` (não existe `AnimationEvent`); os testes disparam os
+  dois nomes. O Chromium não emula `display-mode`: para testar o "instalado" no navegador, troque
+  `matchMedia` num `addInitScript`.
 
 ### Carregamento na navegação
 

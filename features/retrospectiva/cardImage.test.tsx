@@ -170,6 +170,25 @@ describe('renderCardImage', () => {
     expect(comLogo.byteLength).not.toBe(semLogo.byteLength)
   })
 
+  it('logo SVG só com viewBox (o que o Illustrator e o Figma exportam) entra na imagem', async () => {
+    // É o SVG mais comum e o que a arena sobe em /admin: sem `width`/`height`, só o
+    // viewBox. Em produção 2 das 3 logos cadastradas são SVG, então um viewBox que o
+    // Satori não aceitasse tiraria a logo da arena do cartão sem nenhum erro.
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120"><rect width="400" height="120" fill="#f472b6"/></svg>',
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } })),
+    )
+
+    const comLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: LOGO_URL })
+    const semLogo = await pngOf(SHORT_CARD, { ...ARENA, logoUrl: null })
+
+    expectStoryPng(comLogo)
+    expect(comLogo.byteLength).not.toBe(semLogo.byteLength)
+  })
+
   it('SVG sem viewBox nem largura/altura faz o corpo falhar: é por isso que a rota tenta sem a logo', async () => {
     // O ImageResponse é preguiçoso: renderCardImage devolve a resposta, e o erro do
     // Satori ("missing viewBox") só aparece ao ler o corpo. Este teste fixa o

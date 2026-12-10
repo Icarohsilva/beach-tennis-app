@@ -214,7 +214,7 @@
   object-fit: contain;
   /* Símbolo da arena (PNG transparente, com brilho próprio) — sem fundo/sombra. */
 }
-/* A marca é UM item flex. Com "Arena" solto e <span>Hub</span> dentro do .logo
+/* A marca é UM item flex. Com a 1ª metade solta e a 2ª num <span> dentro do .logo
    (flex + gap), cada metade virava um item e o gap de 10px as separava. */
 .wordmark { display: inline-block; white-space: nowrap; }
 .dot { color: var(--brand); }

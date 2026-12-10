@@ -1,7 +1,7 @@
 {
   "name": "arenahub-video",
   "private": true,
-  "description": "Modelos de vídeo (motion graphics) do Teatro ArenaHub, renderizados com Remotion. Fora do build do app.",
+  "description": "Modelos de vídeo (motion graphics) do Teatro ArenaOrbi, renderizados com Remotion. Fora do build do app.",
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts AbreACortina out/abre-a-cortina.mp4"

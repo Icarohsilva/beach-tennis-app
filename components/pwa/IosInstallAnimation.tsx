@@ -64,7 +64,7 @@ export function IosInstallAnimation({ scene: forcada }: { scene?: number }) {
                 instalado ? 'animate-bounce' : ''
               }`}
             >
-              AH
+              AO
             </div>
           </div>
           <p className="mt-2 text-center text-[8px] text-white/70">ArenaOrbi</p>
@@ -153,7 +153,7 @@ export function IosInstallAnimation({ scene: forcada }: { scene?: number }) {
           </div>
           <div className="flex items-center gap-2 p-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-[8px] font-bold text-white">
-              AH
+              AO
             </div>
             <span className="text-[9px] text-white">ArenaOrbi</span>
           </div>

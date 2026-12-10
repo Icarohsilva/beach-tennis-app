@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
   return new NextResponse(ics, {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
-      'Content-Disposition': 'inline; filename="agenda-arenahub.ics"',
+      'Content-Disposition': 'inline; filename="agenda-arenaorbi.ics"',
       // 15min: reduz carga no banco a cada poll do app de calendário sem
       // atrapalhar — a atualização nunca foi prometida como instantânea.
       'Cache-Control': 'private, max-age=900',
