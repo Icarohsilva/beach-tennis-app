@@ -435,12 +435,25 @@ export async function setCourtsAddonComped(
   if (!sub) return { error: 'Academia sem assinatura registrada.' }
 
   const from = sub.courts_addon_status as string
+  // Cortesia não sobrescreve adicional contratado (trial/ativo): a cobrança manda.
+  if (from === 'trial' || from === 'active') {
+    return { error: 'Esta academia tem o adicional contratado; a cortesia não se aplica.' }
+  }
+  // 'none' = nunca teve; 'cancelled' = teve. Revogar quem nunca teve não faz sentido.
+  if (!on && from === 'none') return { error: 'Esta academia não tem o adicional liberado.' }
   const to = on ? 'comped' : 'cancelled'
-  const { error } = await admin
+  // O filtro por status fecha a corrida: se a assinatura virou trial/ativo entre a
+  // leitura e a escrita, nenhuma linha é atualizada.
+  const { data: updated, error } = await admin
     .from('platform_subscriptions')
     .update({ courts_addon_status: to, updated_at: new Date().toISOString() })
     .eq('organization_id', orgId)
+    .in('courts_addon_status', ['none', 'comped', 'cancelled'])
+    .select('organization_id')
   if (error) return { error: 'Não foi possível atualizar o adicional de quadras.' }
+  if (!updated || updated.length === 0) {
+    return { error: 'O estado do adicional mudou. Recarregue a página.' }
+  }
 
   await recordAudit(
     gate.userId,
