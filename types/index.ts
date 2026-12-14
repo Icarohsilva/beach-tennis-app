@@ -593,6 +593,35 @@ export interface Space {
   sort_order: number
   is_active: boolean
   created_at: string
+  rental_enabled: boolean
+  rental_durations: number[]
+  rental_step_minutes: 30 | 60
+  rental_payment_timing: 'on_booking' | 'on_site'
+}
+
+/** Faixa de preço do aluguel (`space_prices`). `end_time` pode ser '24:00:00'. */
+export interface SpacePriceRow {
+  id: string
+  organization_id: string
+  space_id: string
+  day_of_week: number
+  start_time: string
+  end_time: string
+  price_per_hour_cents: number
+}
+
+export interface RentalCoupon {
+  id: string
+  organization_id: string
+  code: string
+  kind: 'percent' | 'fixed'
+  value: number
+  valid_from: string | null
+  valid_until: string | null
+  max_uses: number | null
+  uses: number
+  is_active: boolean
+  created_at: string
 }
 
 export type OccupancySource = 'class_session' | 'dayuse_slot' | 'tournament' | 'rental' | 'event' | 'block'

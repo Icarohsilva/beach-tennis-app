@@ -141,6 +141,7 @@ function syntheticSpace(orgId: string, number: number): Space {
     name: spaceLabel(new Map(), number), sports: [], covered: false, lighting: false,
     capacity_people: null, opening_hours: {}, photo_url: null, photo_360_url: null,
     sort_order: 1_000_000 + number, is_active: true, created_at: '',
+    rental_enabled: false, rental_durations: [60, 90, 120], rental_step_minutes: 30, rental_payment_timing: 'on_booking',
   }
 }
 
