@@ -10,6 +10,7 @@
 //
 // Sem 'use server' de propósito: quem abre estorno é o webhook, o cancelamento de quem
 // reservou e o da dona, e tudo exportado de um arquivo 'use server' vira endpoint.
+import * as Sentry from '@sentry/nextjs'
 import type { createAdminClient } from '@/lib/supabase/server'
 import {
   resolveRefundEligibility,
@@ -132,6 +133,9 @@ interface RentalForRefund {
  * Aluguel de balcão sem conta (`booker_id` nulo) não abre nada: não há para quem devolver
  * pelo app (e o balcão sem conta nem gera `payments`). A dona acerta por fora.
  *
+ * Falha ao registrar o estorno devido LANÇA (e vai ao Sentry): o webhook depende disso para
+ * o Mercado Pago reentregar e a abertura ser refeita.
+ *
  * Idempotente: o estorno pela unicidade de `dayuse_refunds.rental_id` (segunda chamada
  * devolve o id existente); a carteira pela origem `rentals:reversal`, a MESMA que o
  * vencimento no SQL usa — vencer e cancelar nunca devolvem o saldo duas vezes.
@@ -216,17 +220,28 @@ export async function openRefundForRental(
     .single()
 
   if (error) {
-    // unique_violation em rental_id: o estorno já existe. Devolve o que está lá.
+    // unique_violation em rental_id: o estorno já existe. Devolve o que está GRAVADO (o
+    // valor desta chamada pode diferir do da primeira: o estorno vale como foi aberto).
     const { data: existing } = await client
       .from('dayuse_refunds')
-      .select('id')
+      .select('id, amount_cents')
       .eq('rental_id', rental.id)
       .maybeSingle()
     if (existing) {
-      return { eligibility, refundId: (existing as { id: string }).id, walletRestoredCents }
+      const stored = existing as { id: string; amount_cents: number }
+      return {
+        eligibility: { ...eligibility, due: true, amountCents: Number(stored.amount_cents) },
+        refundId: stored.id,
+        walletRestoredCents,
+      }
     }
-    console.error('[aluguel/estorno] insert de dayuse_refunds falhou', { rentalId: rental.id, error: error.message })
-    return { eligibility, refundId: null, walletRestoredCents }
+    // Dinheiro devido sem estorno registrado: barulhento e lançado, para quem chamou não
+    // seguir como se nada fosse (o webhook relança e o Mercado Pago reentrega; a
+    // reentrega refaz esta abertura, que é idempotente).
+    const extra = { rentalId: rental.id, amountCents: eligibility.amountCents, error: error.message }
+    console.error('[aluguel/estorno] insert de dayuse_refunds falhou', extra)
+    Sentry.captureMessage('aluguel: estorno devido não foi registrado', { level: 'error', extra })
+    throw new Error(`[aluguel/estorno] estorno do aluguel ${rental.id} não foi registrado: ${error.message}`)
   }
 
   return { eligibility, refundId: (created as { id: string }).id, walletRestoredCents }

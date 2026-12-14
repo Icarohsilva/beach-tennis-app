@@ -39,6 +39,8 @@ export type RefundRental = {
   date: string
   start_time: string
   end_time: string
+  /** Status atual do aluguel: `confirmed` num estorno = pagamento em dobro (o horário segue). */
+  status: string | null
   space: { number: number; name: string | null } | null
 } | null
 
@@ -60,7 +62,7 @@ export interface StudentRefund extends RefundRow, SourceFields {
 // aluguel (booking_id nulo) sumiria da lista.
 const SOURCE_SELECT = `
   dayuse_bookings(slot_id, dayuse_slots(id, date, start_time, end_time, court)),
-  rentals(date, start_time, end_time, spaces(number, name))
+  rentals(date, start_time, end_time, status, spaces(number, name))
 `
 
 type One<T> = T | T[] | null | undefined
@@ -69,7 +71,7 @@ const one = <T,>(v: One<T>): T | null => (Array.isArray(v) ? v[0] ?? null : v ??
 type RawSource = {
   dayuse_bookings?: One<{ slot_id?: string; dayuse_slots?: One<NonNullable<RefundSlot>> }>
   rentals?: One<{
-    date: string; start_time: string; end_time: string
+    date: string; start_time: string; end_time: string; status?: string | null
     spaces?: One<{ number: number; name: string | null }>
   }>
 }
@@ -79,7 +81,10 @@ function sourceOf(r: RefundRow & RawSource): SourceFields {
   if (r.rental_id || rentalRaw) {
     const space = rentalRaw ? one(rentalRaw.spaces) : null
     const rental: RefundRental = rentalRaw
-      ? { date: rentalRaw.date, start_time: rentalRaw.start_time, end_time: rentalRaw.end_time, space }
+      ? {
+          date: rentalRaw.date, start_time: rentalRaw.start_time, end_time: rentalRaw.end_time,
+          status: rentalRaw.status ?? null, space,
+        }
       : null
     const spaceName = space ? (space.name?.trim() || `Espaço ${space.number}`) : 'quadra'
     const label = rental

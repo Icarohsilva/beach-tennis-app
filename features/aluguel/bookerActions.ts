@@ -18,6 +18,8 @@ type Admin = ReturnType<typeof createAdminClient>
 
 const NOT_FOUND = 'Reserva não encontrada.'
 const RECEIPT_TOO_LATE = 'O prazo para enviar o comprovante acabou.'
+const RECEIPT_IN_REVIEW =
+  'Seu comprovante está em análise. Fale com a arena para cancelar ou aguarde a conferência.'
 
 type One<T> = T | T[] | null
 const one = <T,>(v: One<T>): T | null => (Array.isArray(v) ? v[0] ?? null : v)
@@ -143,12 +145,13 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
   const admin = createAdminClient()
   const { data: raw } = await admin
     .from('rentals')
-    .select('id, organization_id, booker_id, status, date, start_time, end_time, coupon_id, customer_name, spaces(name, number), organizations(slug)')
+    .select('id, organization_id, booker_id, status, payment_method, receipt_uploaded_at, date, start_time, end_time, coupon_id, customer_name, spaces(name, number), organizations(slug)')
     .eq('id', rentalId)
     .eq('booker_id', user.id)
     .maybeSingle()
   const rental = raw as {
-    id: string; organization_id: string; status: string; date: string; start_time: string
+    id: string; organization_id: string; status: string; payment_method: string
+    receipt_uploaded_at: string | null; date: string; start_time: string
     end_time: string; coupon_id: string | null; customer_name: string
     spaces: One<{ name: string; number: number }>
     organizations: One<{ slug: string }>
@@ -159,10 +162,16 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
   if (Date.parse(sessionStartIso(rental.date, rental.start_time.slice(0, 5))) <= Date.now()) {
     return { error: 'Essa reserva já começou.' }
   }
+  // Comprovante enviado e ainda não conferido: o dinheiro pode já ter saído da conta de
+  // quem reservou. Cancelar aqui liberaria o horário sem ninguém olhar o comprovante; o
+  // cancelamento fica com a arena, que confere e decide o estorno.
+  const receiptInReview = (r: { status: string; payment_method: string; receipt_uploaded_at: string | null }) =>
+    r.status === 'holding' && r.payment_method === 'pix_manual' && Boolean(r.receipt_uploaded_at)
+  if (receiptInReview(rental)) return { error: RECEIPT_IN_REVIEW }
 
   // Condicional no status lido: perde para o vencimento (que já devolveu cupom e carteira)
   // e para outro cancelamento no mesmo instante, em vez de passar por cima deles.
-  const { data: cancelled } = await admin
+  let cancelQuery = admin
     .from('rentals')
     .update({
       status: 'cancelled',
@@ -172,8 +181,9 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
     })
     .eq('id', rental.id)
     .eq('status', rental.status)
-    .select('id')
-    .maybeSingle()
+  // Comprovante chegando entre a leitura e a gravação também trava.
+  if (rental.status === 'holding') cancelQuery = cancelQuery.is('receipt_uploaded_at', null)
+  const { data: cancelled } = await cancelQuery.select('id').maybeSingle()
   if (!cancelled) return { error: 'Esta reserva mudou de estado. Recarregue a página.' }
 
   const wasHolding = rental.status === 'holding'

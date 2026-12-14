@@ -33,6 +33,7 @@ const RENTAL_ROW = {
     date: '2026-12-20',
     start_time: '18:00:00',
     end_time: '19:30:00',
+    status: 'cancelled',
     spaces: { number: 2, name: 'Quadra Central' },
   },
   organizations: { name: 'Arena Sol' },
@@ -88,7 +89,7 @@ describe('getStudentRefunds', () => {
     expect(r.kind).toBe('rental')
     expect(r.slot).toBeNull()
     expect(r.rental).toEqual({
-      date: '2026-12-20', start_time: '18:00:00', end_time: '19:30:00',
+      date: '2026-12-20', start_time: '18:00:00', end_time: '19:30:00', status: 'cancelled',
       space: { number: 2, name: 'Quadra Central' },
     })
     expect(r.label).toContain('Quadra Central')

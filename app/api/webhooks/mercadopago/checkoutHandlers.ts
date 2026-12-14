@@ -60,7 +60,15 @@ export async function handleOrgCheckoutPayment(
     // payments.id, e quem pagar as duas tem o segundo pagamento aprovado no MP sem linha
     // nossa para registrá-lo. Reentrega do mesmo id é normal e passa calada; id diferente
     // é dinheiro a devolver, e a arena precisa ver.
-    if (pay.type === 'court_rental') alertDuplicateRentalPayment(pay, String(mpPay.id))
+    if (pay.type === 'court_rental') {
+      if (pay.gateway_payment_id !== String(mpPay.id)) {
+        alertDuplicateRentalPayment(pay, String(mpPay.id))
+      } else {
+        // Reentrega do MESMO pagamento: se a primeira entrega registrou o dinheiro mas não
+        // conseguiu abrir o estorno (lançou), é esta que refaz. Idempotente.
+        await retryLateRentalRefund(createAdminClient(), pay, orgId)
+      }
+    }
     return
   }
 
@@ -302,4 +310,25 @@ async function handleRentalPayment(
       console.error('[webhook/mp] aviso de aluguel confirmado falhou', { payment: pay.id, error: String(e) })
     }
   }
+}
+
+/**
+ * Reabre o estorno de um pagamento de aluguel já registrado, na reentrega do MP.
+ *
+ * Só quando o pagamento NÃO foi o que confirmou o aluguel (`paid_method !== 'online'`):
+ * aí ele chegou atrasado (aluguel expirado/cancelado antes) ou em dobro (a dona deu baixa
+ * por outro meio). Se foi ele que confirmou, um cancelamento posterior é assunto do
+ * cancelamento (com a janela de quem cancelou) e reabrir aqui como `arena_cancelou`
+ * devolveria o que a janela negou.
+ */
+async function retryLateRentalRefund(admin: Admin, pay: PaymentRow, orgId: string): Promise<void> {
+  if (!pay.rental_id) return
+  const { data } = await admin
+    .from('rentals')
+    .select('id, status, paid_method')
+    .eq('id', pay.rental_id)
+    .maybeSingle()
+  const rental = data as { status: string; paid_method: string | null } | null
+  if (!rental || rental.paid_method === 'online' || rental.status === 'holding') return
+  await openRefundForRental(admin, { orgId, rentalId: pay.rental_id, cause: 'arena_cancelou' })
 }

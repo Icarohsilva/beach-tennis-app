@@ -166,11 +166,38 @@ describe('handleOrgCheckoutPayment — court_rental', () => {
     expect(rpcCalls).toHaveLength(1)
   })
 
-  it('reentrega do MESMO pagamento já registrado: nada acontece, sem alarme', async () => {
+  it('reentrega do MESMO pagamento que confirmou o aluguel: nada acontece, sem alarme', async () => {
     world.payment = { ...PAYMENT, status: 'paid', gateway_payment_id: '555' }
+    world.rental = { ...RENTAL, status: 'confirmed', paid_method: 'online' }
     await handleOrgCheckoutPayment('555', 'o1')
     expect(rpcCalls).toHaveLength(0)
+    expect(openRefundForRental).not.toHaveBeenCalled()
     expect(Sentry.captureMessage).not.toHaveBeenCalled()
+  })
+
+  it('reentrega do pagamento atrasado (aluguel expirado): refaz o estorno perdido', async () => {
+    world.payment = { ...PAYMENT, status: 'paid', gateway_payment_id: '555' }
+    world.rental = { ...RENTAL, status: 'expired', paid_method: null }
+    await handleOrgCheckoutPayment('555', 'o1')
+    expect(rpcCalls).toHaveLength(0)
+    expect(openRefundForRental).toHaveBeenCalledWith(expect.anything(), {
+      orgId: 'o1', rentalId: 'r1', cause: 'arena_cancelou',
+    })
+  })
+
+  it('reentrega com aluguel cancelado pelo jogador DEPOIS de pago online: não reabre como arena', async () => {
+    // O cancelamento dele já passou pela janela; reabrir como arena_cancelou devolveria o
+    // que a janela negou.
+    world.payment = { ...PAYMENT, status: 'paid', gateway_payment_id: '555' }
+    world.rental = { ...RENTAL, status: 'cancelled', paid_method: 'online' }
+    await handleOrgCheckoutPayment('555', 'o1')
+    expect(openRefundForRental).not.toHaveBeenCalled()
+  })
+
+  it("'late' com o estorno falhando lança (o MP reentrega e a reentrega refaz)", async () => {
+    world.rpcResults = [{ data: 'late', error: null }]
+    vi.mocked(openRefundForRental).mockRejectedValue(new Error('estorno não registrado'))
+    await expect(handleOrgCheckoutPayment('555', 'o1')).rejects.toThrow('estorno não registrado')
   })
 
   it('SEGUNDO pagamento do MP para a mesma cobrança (outro id): alarme para a arena devolver', async () => {

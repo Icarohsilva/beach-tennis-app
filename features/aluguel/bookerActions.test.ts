@@ -249,6 +249,21 @@ describe('cancelRentalAsBooker', () => {
     }))
   })
 
+  it('comprovante em análise: o jogador não cancela (a arena confere e decide)', async () => {
+    world.rental = rental({ hold_until: null, receipt_uploaded_at: PAST })
+    expect(await cancelRentalAsBooker('r1')).toEqual({
+      error: 'Seu comprovante está em análise. Fale com a arena para cancelar ou aguarde a conferência.',
+    })
+    expect(updates).toHaveLength(0)
+    expect(openRefundForRental).not.toHaveBeenCalled()
+  })
+
+  it('holding sem comprovante: o update exige comprovante ainda ausente (corrida com o envio)', async () => {
+    await cancelRentalAsBooker('r1')
+    const upd = updates.find((u) => u.table === 'rentals')
+    expect(upd?.filters).toMatchObject({ 'is:receipt_uploaded_at': null })
+  })
+
   it('cancelamento perdido para o vencimento (update não bate) não abre estorno', async () => {
     world.rentalUpdateHit = false
     const r = await cancelRentalAsBooker('r1')

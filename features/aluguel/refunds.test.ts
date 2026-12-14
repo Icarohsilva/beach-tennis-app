@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ createAdminClient: vi.fn() }))
+vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn() }))
 vi.mock('@/features/wallet/spendWallet', () => ({
   refundWalletSpend: vi.fn().mockResolvedValue({ balanceCents: 2000 }),
 }))
@@ -13,6 +14,7 @@ vi.mock('@/features/wallet/spendWallet', () => ({
 import { expireStaleRentals } from './expire'
 import { getRentalPayment, openRefundForRental } from './refunds'
 import { refundWalletSpend } from '@/features/wallet/spendWallet'
+import * as Sentry from '@sentry/nextjs'
 
 interface RentalRow {
   id: string
@@ -35,6 +37,7 @@ interface Opts {
   windowHours?: string | null
   duplicateRefund?: boolean
   existingRefundId?: string
+  existingAmountCents?: number
   rpcResult?: { data: unknown; error: { message: string } | null }
 }
 
@@ -106,7 +109,9 @@ function makeClient(opts: Opts = {}) {
         }
       }
       b.maybeSingle = () => Promise.resolve({
-        data: opts.existingRefundId ? { id: opts.existingRefundId } : null,
+        data: opts.existingRefundId
+          ? { id: opts.existingRefundId, amount_cents: opts.existingAmountCents ?? 0 }
+          : null,
         error: null,
       })
       return b
@@ -224,16 +229,33 @@ describe('openRefundForRental', () => {
     expect(inserted).toHaveLength(0)
   })
 
-  it('segunda chamada devolve o mesmo refundId', async () => {
+  it('segunda chamada devolve o mesmo refundId, com o valor GRAVADO', async () => {
     const { client } = makeClient({
       paid: [{ amount: 80, gateway_payment_id: 'mp-1' }],
       duplicateRefund: true,
       existingRefundId: 'refund-antigo',
+      existingAmountCents: 6000,
     })
     const r = await openRefundForRental(client, {
       orgId: 'org-1', rentalId: 'r1', cause: 'arena_cancelou', nowIso: NOW,
     })
     expect(r.refundId).toBe('refund-antigo')
+    expect(r.eligibility).toMatchObject({ due: true, amountCents: 6000 })
+  })
+
+  it('insert do estorno falhando sem estorno existente: Sentry com o aluguel e lança', async () => {
+    vi.mocked(Sentry.captureMessage).mockClear()
+    const { client } = makeClient({
+      paid: [{ amount: 80, gateway_payment_id: 'mp-1' }],
+      duplicateRefund: true,
+    })
+    await expect(openRefundForRental(client, {
+      orgId: 'org-1', rentalId: 'r1', cause: 'arena_cancelou', nowIso: NOW,
+    })).rejects.toThrow(/r1/)
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ level: 'error', extra: expect.objectContaining({ rentalId: 'r1' }) }),
+    )
   })
 
   it('hold liberado pelo jogador devolve a carteira mesmo fora da janela (como o vencimento)', async () => {
