@@ -24,6 +24,8 @@ create schema if not exists extensions;
 
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+-- Como no Supabase: policy com `(select auth.uid())` roda como o papel do cliente.
+grant usage on schema auth to anon, authenticated;
 
 create table storage.buckets (
   id text primary key, name text, public boolean,
@@ -83,3 +85,43 @@ create table platform_admin_audit_log (
   id uuid default gen_random_uuid(), action text,
   constraint platform_admin_audit_log_action_check check (action in ('suspend_org'))
 );
+
+-- Carteira (20260910120000_wallets.sql), reduzida: mesma assinatura e mesma idempotência por
+-- origem; saldo negativo levanta INSUFFICIENT_BALANCE como a real.
+create table wallets (
+  organization_id uuid not null, student_id uuid not null,
+  balance_cents int not null default 0,
+  primary key (organization_id, student_id)
+);
+create table wallet_transactions (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null, student_id uuid not null,
+  amount_cents int not null, reason text not null,
+  source_table text, source_id uuid, created_by uuid
+);
+create unique index wallet_transactions_source_key
+  on wallet_transactions (organization_id, student_id, reason, source_table, source_id)
+  where source_id is not null;
+create function wallet_apply(
+  p_org uuid, p_student uuid, p_amount_cents int, p_reason text,
+  p_source_table text default null, p_source_id uuid default null, p_created_by uuid default null
+) returns int language plpgsql security definer set search_path = public as $$
+declare v_balance int; v_inserted int;
+begin
+  insert into wallets (organization_id, student_id) values (p_org, p_student)
+    on conflict do nothing;
+  select balance_cents into v_balance from wallets
+    where organization_id = p_org and student_id = p_student for update;
+  if p_amount_cents < 0 and v_balance + p_amount_cents < 0 then
+    raise exception 'INSUFFICIENT_BALANCE';
+  end if;
+  insert into wallet_transactions (organization_id, student_id, amount_cents, reason, source_table, source_id, created_by)
+    values (p_org, p_student, p_amount_cents, p_reason, p_source_table, p_source_id, p_created_by)
+    on conflict do nothing;
+  get diagnostics v_inserted = row_count;
+  if v_inserted = 0 then return v_balance; end if;
+  update wallets set balance_cents = balance_cents + p_amount_cents
+    where organization_id = p_org and student_id = p_student
+    returning balance_cents into v_balance;
+  return v_balance;
+end $$;
