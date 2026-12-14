@@ -36,6 +36,9 @@ interface World {
   rpcErrors: Array<{ message: string; code?: string }>
   payment: Record<string, unknown> | null
   rental: Record<string, unknown> | null
+  paymentInsertError?: boolean
+  rentalUpdateError?: boolean
+  expireError?: boolean
 }
 
 let world: World
@@ -43,6 +46,7 @@ let rpcCalls: Array<{ fn: string; args: Record<string, unknown> }>
 let inserts: Array<{ table: string; row: Record<string, unknown> }>
 let updates: Array<{ table: string; row: Record<string, unknown>; filters: Record<string, unknown> }>
 let order: string[]
+let reads: Array<{ table: string; filters: Record<string, unknown> }>
 
 function fakeAdmin() {
   const from = (table: string) => {
@@ -61,7 +65,11 @@ function fakeAdmin() {
       if (table === 'rentals') return world.rental ? [world.rental] : []
       return []
     }
-    for (const m of ['select', 'order', 'limit', 'gt', 'in', 'is']) b[m] = () => b
+    for (const m of ['select', 'order', 'limit', 'gt', 'in']) b[m] = () => b
+    b.is = (k: string, v: unknown) => {
+      filters[`is:${k}`] = v
+      return b
+    }
     b.eq = (k: string, v: unknown) => {
       filters[k] = v
       return b
@@ -78,13 +86,19 @@ function fakeAdmin() {
       order.push(`insert:${table}`)
       const ins: Record<string, unknown> = {}
       ins.select = () => ins
-      ins.single = () => Promise.resolve({ data: { id: 'pay1' }, error: null })
+      ins.single = () => Promise.resolve(
+        table === 'payments' && world.paymentInsertError
+          ? { data: null, error: { message: 'insert falhou' } }
+          : { data: { id: 'pay1' }, error: null },
+      )
       ins.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(ok)
       return ins
     }
     b.then = (ok: (v: unknown) => unknown) => {
       if (pendingUpdate) updates.push({ table, row: pendingUpdate, filters: { ...filters } })
-      return Promise.resolve({ data: rows(), error: null }).then(ok)
+      if (table === 'memberships') reads.push({ table, filters: { ...filters } })
+      const error = pendingUpdate && table === 'rentals' && world.rentalUpdateError ? { message: 'update falhou' } : null
+      return Promise.resolve({ data: rows(), error }).then(ok)
     }
     return b
   }
@@ -95,6 +109,9 @@ function fakeAdmin() {
       const err = world.rpcErrors.shift()
       if (err) return Promise.resolve({ data: null, error: err })
       return Promise.resolve({ data: 'r1', error: null })
+    }
+    if (fn === 'expire_rental_holds' && world.expireError) {
+      return Promise.resolve({ data: null, error: { message: 'expire falhou' } })
     }
     return Promise.resolve({ data: 0, error: null })
   }
@@ -135,6 +152,7 @@ beforeEach(() => {
   inserts = []
   updates = []
   order = []
+  reads = []
   vi.mocked(createAdminClient).mockReturnValue(fakeAdmin() as never)
   vi.mocked(getAuthUser).mockResolvedValue({ id: 'u1', email: 'ana@x.com' } as never)
   vi.mocked(courtsAddonError).mockResolvedValue(null)
@@ -328,6 +346,59 @@ describe('bookRental — métodos de pagamento', () => {
   })
 })
 
+describe('bookRental — revisão', () => {
+  it('nome do cliente nunca é o e-mail: sem nome vira "Cliente"', async () => {
+    world.profile.full_name = '   '
+    await bookRental(BASE_INPUT)
+    expect(bookCall()!.args.p_customer_name).toBe('Cliente')
+  })
+
+  it('useWallet ausente usa o saldo, como na cotação', async () => {
+    vi.mocked(getWalletBalance).mockResolvedValue(3000)
+    const { useWallet: _omit, ...noWallet } = BASE_INPUT
+    void _omit
+    await bookRental(noWallet)
+    expect(bookCall()!.args.p_wallet_cents).toBe(3000)
+    vi.mocked(getWalletBalance).mockResolvedValue(3000)
+    const q = await quoteRental(QUOTE_INPUT)
+    expect(q).toMatchObject({ walletCents: 3000 })
+  })
+
+  it('co-donos arquivados não são avisados', async () => {
+    await bookRental(BASE_INPUT)
+    const m = reads.find((r) => r.table === 'memberships')
+    expect(m?.filters).toMatchObject({ is_co_owner: true, 'is:archived_at': null })
+  })
+
+  it('payments falha no PIX: derruba o hold e devolve erro', async () => {
+    vi.mocked(getRentalOrgSettings).mockResolvedValue(settings({ mpToken: null, pixKey: 'chave@arena' }))
+    world.paymentInsertError = true
+    expect(await bookRental(BASE_INPUT)).toEqual({ error: 'Erro ao iniciar o pagamento. Tente novamente.' })
+    const up = updates.find((u) => u.table === 'rentals')
+    expect(new Date(up!.row.hold_until as string).getTime()).toBeLessThan(Date.now())
+    expect(rpcCalls.find((c) => c.fn === 'expire_rental_holds')?.args).toEqual({ p_space: 's1' })
+  })
+
+  it('abandonar falha no update: registra, não varre e devolve erro', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    world.paymentInsertError = true
+    world.rentalUpdateError = true
+    expect(await bookRental(BASE_INPUT)).toEqual({ error: 'Erro ao iniciar o pagamento. Tente novamente.' })
+    expect(rpcCalls.find((c) => c.fn === 'expire_rental_holds')).toBeUndefined()
+    expect(err.mock.calls.some((c) => String(c[0]).includes('hold abandonado'))).toBe(true)
+    err.mockRestore()
+  })
+
+  it('abandonar com expire_rental_holds falhando: registra e devolve erro', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    world.paymentInsertError = true
+    world.expireError = true
+    expect(await bookRental(BASE_INPUT)).toEqual({ error: 'Erro ao iniciar o pagamento. Tente novamente.' })
+    expect(err.mock.calls.some((c) => String(c[0]).includes('expire_rental_holds'))).toBe(true)
+    err.mockRestore()
+  })
+})
+
 describe('bookRental — erros do RPC', () => {
   it('SLOT_TAKEN vira o texto de horário tomado', async () => {
     world.rpcErrors = [{ message: 'SLOT_TAKEN', code: 'P0001' }]
@@ -388,6 +459,36 @@ describe('quoteRental', () => {
   it('cupom inválido vira aviso, sem derrubar a cotação', async () => {
     const q = await quoteRental({ ...QUOTE_INPUT, couponCode: 'NAOEXISTE' })
     expect(q).toMatchObject({ discountCents: 0, totalCents: 8000, couponNotice: 'Cupom inválido.' })
+  })
+
+  it('sem login: cupom nem é consultado, pede login', async () => {
+    vi.mocked(getAuthUser).mockResolvedValue(null)
+    world.coupons = [{
+      id: 'c15', organization_id: 'o1', code: 'VERAO15', kind: 'percent', value: 15,
+      valid_from: null, valid_until: '2020-01-01', max_uses: null, uses: 0, is_active: true,
+    }]
+    const lookups: string[] = []
+    const real = fakeAdmin()
+    vi.mocked(createAdminClient).mockReturnValue({
+      ...real,
+      from: (t: string) => {
+        lookups.push(t)
+        return real.from(t)
+      },
+    } as never)
+    const q = await quoteRental({ ...QUOTE_INPUT, couponCode: 'VERAO15' })
+    expect(q).toMatchObject({
+      discountCents: 0, totalCents: 8000, couponNotice: 'Entre na sua conta para usar o cupom.',
+    })
+    expect(lookups).not.toContain('rental_coupons')
+  })
+
+  it('logado: mensagem específica do cupom continua', async () => {
+    world.coupons = [{
+      id: 'cx', organization_id: 'o1', code: 'VELHO', kind: 'percent', value: 50,
+      valid_from: null, valid_until: '2020-01-01', max_uses: null, uses: 0, is_active: true,
+    }]
+    expect(await quoteRental({ ...QUOTE_INPUT, couponCode: 'VELHO' })).toMatchObject({ couponNotice: 'Este cupom venceu.' })
   })
 
   it('sem login: cotação pública, sem carteira nem desconto de aluno', async () => {

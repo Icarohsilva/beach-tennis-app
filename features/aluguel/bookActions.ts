@@ -64,17 +64,27 @@ const isDeadlock = (e: { code?: string; message?: string }) =>
  * agora e a varredura do próprio espaço devolve cupom e carteira, no mesmo caminho de um
  * hold vencido.
  */
-async function abandonHeldRental(admin: Admin, rentalId: string, spaceId: string): Promise<void> {
-  await admin.from('rentals')
+async function abandonHeldRental(admin: Admin, rentalId: string, spaceId: string): Promise<boolean> {
+  const { error: upErr } = await admin.from('rentals')
     .update({ hold_until: new Date(Date.now() - 1000).toISOString() })
     .eq('id', rentalId).eq('status', 'holding')
-  await admin.rpc('expire_rental_holds', { p_space: spaceId })
+  if (upErr) {
+    console.error('[aluguel] não foi possível vencer o hold abandonado', { rentalId, spaceId, error: upErr.message })
+    return false
+  }
+  const { error: expErr } = await admin.rpc('expire_rental_holds', { p_space: spaceId })
+  if (expErr) {
+    // O hold já está vencido: deixa de ocupar e o cron devolve cupom e carteira depois.
+    console.error('[aluguel] expire_rental_holds falhou ao abandonar hold', { rentalId, spaceId, error: expErr.message })
+  }
+  return true
 }
 
 async function ownerIds(admin: Admin, orgId: string): Promise<string[]> {
   const [{ data: org }, { data: coOwners }] = await Promise.all([
     admin.from('organizations').select('owner_id').eq('id', orgId).maybeSingle(),
-    admin.from('memberships').select('user_id').eq('organization_id', orgId).eq('is_co_owner', true),
+    admin.from('memberships').select('user_id')
+      .eq('organization_id', orgId).eq('is_co_owner', true).is('archived_at', null),
   ])
   const ids = new Set<string>()
   const owner = (org as { owner_id?: string | null } | null)?.owner_id
@@ -125,7 +135,8 @@ export async function bookRental(i: {
   start: string
   durationMin: number
   couponCode: string | null
-  useWallet: boolean
+  /** Ausente = usa o saldo, o mesmo default da cotação. */
+  useWallet?: boolean
   phone: string | null
   refundPixKey: string | null
 }): Promise<{ rentalId: string; checkoutUrl: string | null } | { error: string }> {
@@ -134,7 +145,7 @@ export async function bookRental(i: {
 
   const admin = createAdminClient()
   // Preço, desconto e método recalculados aqui; nada do que a tela mostrou é aceito cru.
-  const prepared = await prepareRental(admin, { ...i, useWallet: i.useWallet === true }, user.id)
+  const prepared = await prepareRental(admin, { ...i, useWallet: i.useWallet !== false }, user.id)
   if ('error' in prepared) return prepared
   if (prepared.couponError) return { error: prepared.couponError }
   const { org, space, end, quote, couponId, settings } = prepared
@@ -160,7 +171,8 @@ export async function bookRental(i: {
     p_origin: 'online',
     p_status: online ? 'holding' : 'confirmed',
     p_booker: user.id,
-    p_customer_name: prepared.profile?.full_name?.trim() || user.email || 'Cliente',
+    // Nunca o e-mail: o nome aparece na agenda e na lista da arena.
+    p_customer_name: prepared.profile?.full_name?.trim() || 'Cliente',
     p_customer_phone: phone,
     p_base_cents: quote.baseCents,
     p_discount_cents: quote.discountCents,
@@ -212,6 +224,8 @@ export async function bookRental(i: {
         // A reserva vale: quem joga paga na arena, e a dona dá baixa pelo próprio aluguel.
         console.error('[aluguel] payments on_site falhou', { rentalId, error: payErr?.message })
       } else {
+        // Abandonar falhando ou não, a reserva NÃO pode sair como sucesso sem cobrança: o hold
+        // que sobrar vence no prazo e a varredura devolve cupom e carteira.
         await abandonHeldRental(admin, rentalId, space.id)
         return { error: 'Erro ao iniciar o pagamento. Tente novamente.' }
       }

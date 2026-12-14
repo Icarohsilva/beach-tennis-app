@@ -52,6 +52,8 @@ export interface RentalQuoteInput {
   useWallet?: boolean
 }
 
+export const COUPON_LOGIN_NOTICE = 'Entre na sua conta para usar o cupom.'
+
 export const COUPON_LOST_NOTICE =
   'Seu desconto de aluno é maior que o do cupom. Vale o maior, e o cupom não é usado.'
 
@@ -153,7 +155,11 @@ export async function prepareRental(
   let couponCode: string | null = null
   let couponError: string | null = null
   const rawCode = (input.couponCode ?? '').trim()
-  if (rawCode) {
+  if (rawCode && !userId) {
+    // Sem login não consulta o cupom: a cotação é pública, e responder "vencido",
+    // "esgotado" ou "inválido" a qualquer um permitiria descobrir os códigos da arena.
+    couponError = COUPON_LOGIN_NOTICE
+  } else if (rawCode) {
     const code = normalizeCouponCode(rawCode)
     if (!code) {
       couponError = 'Cupom inválido.'
@@ -184,7 +190,7 @@ export async function prepareRental(
 
   // Crédito de aula não paga quadra: só o saldo em dinheiro da carteira.
   const walletBalanceCents = userId ? await getWalletBalance(admin, org.id, userId) : 0
-  const split = splitWithWallet(totalCents, input.useWallet === false ? 0 : walletBalanceCents)
+  const split = splitWithWallet(totalCents, input.useWallet !== false ? walletBalanceCents : 0)
 
   const method = resolveDayUsePaymentMethod({
     gatewayCents: split.gatewayCents,
