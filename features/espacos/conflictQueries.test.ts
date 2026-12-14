@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  conflictOutcome, CONFLICT_NEEDS_OWNER, dropInstantiated, instanceKey, parsePeriod, summarize,
+  conflictOutcome, CONFLICT_NEEDS_OWNER, dropInstantiated, findDateConflicts, instanceKey, loadBusyForDate,
+  parsePeriod, summarize,
   type ConflictSummary,
 } from './conflictQueries'
 import { findConflicts, projectTemplates, type WallInterval } from '@/lib/espacos/intervals'
@@ -79,5 +80,63 @@ describe('summarize', () => {
     const dates = Array.from({ length: 30 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`)
     const pairs = findConflicts(dates.map(cand), dates.map((d) => iv(d, '20:30')))
     expect(summarize(pairs, new Map())).toHaveLength(20)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Leitura: cliente falso que responde por tabela, ignorando os filtros.
+// ---------------------------------------------------------------------------
+function fakeClient(tables: Record<string, unknown[]>) {
+  const from = (table: string) => {
+    const rows = tables[table] ?? []
+    const b: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'order', 'overlaps', 'in', 'not', 'gte', 'lte']) b[m] = () => b
+    b.range = () => Promise.resolve({ data: rows, error: null })
+    b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(ok)
+    return b
+  }
+  return { from } as never
+}
+
+const occ = (source_type: string, source_id: string, period: string, extra: object = {}) => ({
+  id: `${source_type}-${source_id}`, source_type, source_id, period, expires_at: null, spaces: { number: 1 }, ...extra,
+})
+
+describe('findDateConflicts / loadBusyForDate', () => {
+  // 2026-12-14 é segunda; 21:00-22:00 UTC = 18:00-19:00 BRT.
+  const day = '2026-12-14'
+  const classRow = occ('class_session', 'sess1', '["2026-12-14 21:00:00+00","2026-12-14 22:00:00+00")')
+  const tables = {
+    classes: [{ id: 'c1', name: 'A', court: 2, day_of_week: 1, start_time: '08:00:00', end_time: '09:00:00' }],
+    class_sessions: [],
+    space_occupancies: [classRow],
+    spaces: [],
+  }
+  const cand = (start: string, end: string): WallInterval => ({
+    spaceNumber: 1, date: day, start, end, source: 'dayuse_slot', sourceId: 'novo', label: 'Day use',
+  })
+
+  it('junta ocupações e moldes projetados', async () => {
+    const busy = await loadBusyForDate(fakeClient(tables), 'o1', day)
+    expect(busy.map((b) => [b.spaceNumber, b.start, b.end, b.label])).toEqual([
+      [1, '18:00', '19:00', 'Turma'],
+      [2, '08:00', '09:00', 'Turma A'],
+    ])
+  })
+
+  it('findDateConflicts devolve o mesmo de antes', async () => {
+    const out = await findDateConflicts(fakeClient(tables), 'o1', cand('18:30', '19:30'))
+    expect(out).toEqual([{ date: day, start: '18:00', end: '19:00', spaceLabel: 'Espaço 1', label: 'Turma' }])
+    expect(await findDateConflicts(fakeClient(tables), 'o1', cand('19:00', '20:00'))).toEqual([])
+  })
+
+  it('aluguel vigente conflita e é rotulado "Aluguel"; hold vencido não conflita', async () => {
+    const future = new Date(Date.now() + 3600_000).toISOString()
+    const vivo = occ('rental', 'r1', '["2026-12-14 23:00:00+00","2026-12-15 00:00:00+00")', { expires_at: future })
+    const vencido = occ('rental', 'r2', '["2026-12-15 00:00:00+00","2026-12-15 01:00:00+00")', { expires_at: '2020-01-01 00:00:00+00' })
+    const t = { ...tables, space_occupancies: [vivo, vencido] }
+    expect(await findDateConflicts(fakeClient(t), 'o1', cand('20:00', '21:00')))
+      .toEqual([{ date: day, start: '20:00', end: '21:00', spaceLabel: 'Espaço 1', label: 'Aluguel' }])
+    expect(await findDateConflicts(fakeClient(t), 'o1', cand('21:00', '22:00'))).toEqual([])
   })
 })

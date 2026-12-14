@@ -76,6 +76,13 @@ const BRT = new Intl.DateTimeFormat('en-CA', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
 
+/** Timestamp do Postgres ('2026-12-15 23:00:00+00') -> ms; NaN se inválido. */
+function instantMs(iso: string): number {
+  let s = iso.trim().replace(' ', 'T')
+  if (/[+-]\d\d$/.test(s)) s += ':00'
+  return new Date(s).getTime()
+}
+
 function brtWall(iso: string): { date: string; time: string } | null {
   // Postgres: '2026-12-15 23:00:00+00'. Normaliza para ISO válido.
   let s = iso.trim().replace(' ', 'T')
@@ -190,15 +197,23 @@ async function loadOccupancies(
 ): Promise<Existing[]> {
   type Row = {
     source_type: OccupancySource; source_id: string; period: string
+    expires_at: string | null
     spaces: { number: number } | { number: number }[] | null
   }
-  const rows = await fetchAllPages<Row>(
+  const nowMs = Date.now()
+  const allRows = await fetchAllPages<Row>(
     (a, b) => client.from('space_occupancies')
-      .select('id, source_type, source_id, period, spaces(number)')
+      .select('id, source_type, source_id, period, expires_at, spaces(number)')
       .eq('organization_id', orgId).overlaps('period', utcRange(from, to))
       .order('id').range(a, b),
     { label: 'espacos/conflict/occupancies' },
   )
+  // Hold de aluguel vencido e ainda não varrido não ocupa mais o espaço (`expires_at <= now()`).
+  const rows = allRows.filter((r) => {
+    if (!r.expires_at) return true
+    const ms = instantMs(r.expires_at)
+    return Number.isNaN(ms) || ms > nowMs
+  })
 
   const idsOf = (t: OccupancySource) => rows.filter((r) => r.source_type === t).map((r) => r.source_id)
   const sessionClass = new Map<string, string>()
@@ -234,6 +249,8 @@ async function loadOccupancies(
       label = 'Day use'
     } else if (r.source_type === 'tournament') {
       label = `Torneio ${tournamentName.get(r.source_id) ?? ''}`.trim()
+    } else if (r.source_type === 'rental') {
+      label = 'Aluguel'
     }
     out.push({
       spaceNumber: sp.number, date: per.date, start: per.start, end: per.end,
@@ -294,6 +311,45 @@ export async function findTemplateConflicts(
   return summarize(findConflicts(candidate, existing), names)
 }
 
+/**
+ * Tudo que ocupa algum espaço da academia numa data: ocupações reais (hold vencido fora) ∪
+ * moldes projetados que ainda não viraram instância. `ownSourceId` poupa o molde da própria
+ * origem (editar uma sessão/slot que já existe).
+ */
+async function busyIntervals(
+  client: AdminClient, orgId: string, date: string, ownSourceId?: string,
+): Promise<WallInterval[]> {
+  const [{ classes, recs }, holidays] = await Promise.all([
+    loadTemplates(client, orgId),
+    getHolidayMap(client, orgId, date, date),
+  ])
+  const classNames = new Map(classes.map((c) => [c.id, c.name]))
+  const [instances, occupancies] = await Promise.all([
+    loadInstances(client, orgId, classes.map((c) => c.id), date, date),
+    loadOccupancies(client, orgId, date, date, classNames),
+  ])
+
+  // Molde de onde a própria origem veio (turma da sessão, recorrência do slot), se já existe.
+  const own = ownSourceId === undefined
+    ? undefined
+    : occupancies.find((o) => o.sourceId === ownSourceId)?.parentId ?? undefined
+  const { classT, recT } = templatesOf(classes, recs, own)
+  const projected = [
+    ...dropInstantiated(projectTemplates(classT, date, date, holidays), instances),
+    ...dropInstantiated(projectTemplates(recT, date, date, {}), instances),
+  ]
+  return [...occupancies, ...projected]
+}
+
+/** O que ocupa os espaços numa data (base da disponibilidade do aluguel). */
+export async function loadBusyForDate(
+  client: AdminClient,
+  orgId: string,
+  date: string,
+): Promise<WallInterval[]> {
+  return busyIntervals(client, orgId, date)
+}
+
 /** Uma data só (day use avulso): ocupações e moldes projetados naquele dia, menos a própria origem. */
 export async function findDateConflicts(
   client: AdminClient,
@@ -301,24 +357,9 @@ export async function findDateConflicts(
   iv: WallInterval,
 ): Promise<ConflictSummary[]> {
   const cand: WallInterval = { ...iv, start: hhmm(iv.start), end: hhmm(iv.end) }
-  const [{ classes, recs }, holidays, names] = await Promise.all([
-    loadTemplates(client, orgId),
-    getHolidayMap(client, orgId, iv.date, iv.date),
+  const [existing, names] = await Promise.all([
+    busyIntervals(client, orgId, iv.date, iv.sourceId),
     getSpaceNames(client, orgId),
   ])
-  const classNames = new Map(classes.map((c) => [c.id, c.name]))
-  const [instances, occupancies] = await Promise.all([
-    loadInstances(client, orgId, classes.map((c) => c.id), iv.date, iv.date),
-    loadOccupancies(client, orgId, iv.date, iv.date, classNames),
-  ])
-
-  // Molde de onde a própria origem veio (turma da sessão, recorrência do slot), se já existe.
-  const own = occupancies.find((o) => o.sourceId === iv.sourceId)?.parentId ?? undefined
-  const { classT, recT } = templatesOf(classes, recs, own)
-  const projected = [
-    ...dropInstantiated(projectTemplates(classT, iv.date, iv.date, holidays), instances),
-    ...dropInstantiated(projectTemplates(recT, iv.date, iv.date, {}), instances),
-  ]
-  const existing = [...occupancies, ...projected]
   return summarize(findConflicts([cand], existing, iv.sourceId), names)
 }
