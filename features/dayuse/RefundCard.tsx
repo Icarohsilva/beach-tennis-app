@@ -5,7 +5,8 @@
 // dinheiro cair.
 //
 // Usado em /financeiro (aluno da arena) e em /d/[id] (o avulso, que não tem
-// /financeiro nem sino de notificação).
+// /financeiro nem sino de notificação). Serve também ao estorno de aluguel de quadra
+// (`kind 'rental'`), que vem da mesma fila.
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
@@ -56,6 +57,9 @@ export function RefundCard({ refund }: { refund: StudentRefund }) {
               Day use de {formatDate(refund.slot.date, "EEEE, dd/MM")} às{' '}
               {formatTime(refund.slot.start_time)}
             </p>
+          )}
+          {refund.kind === 'rental' && (
+            <p className="mt-0.5 text-xs text-slate-400 first-letter:uppercase">{refund.label}</p>
           )}
           <p className="mt-0.5 text-xs text-slate-500">
             {refund.cause === 'arena_cancelou'

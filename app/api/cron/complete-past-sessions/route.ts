@@ -29,6 +29,7 @@ import * as Sentry from '@sentry/nextjs'
 import { createAdminClient } from '@/lib/supabase/server'
 import { verifyCronSecret } from '@/lib/auth/cronAuth'
 import { brtToday } from '@/lib/utils/gridSchedule'
+import { expireStaleRentals } from '@/features/aluguel/expire'
 
 export async function GET(req: NextRequest) {
   if (!verifyCronSecret(req)) {
@@ -39,6 +40,18 @@ export async function GET(req: NextRequest) {
     const admin = createAdminClient()
     const today = brtToday(new Date())
 
+    // Carona no cron diário (o Hobby da Vercel só dá um): holds de aluguel vencidos da base
+    // inteira. A ocupação vencida já não conta em leitura nenhuma; a varredura devolve o
+    // uso do cupom e o saldo da carteira. Falhar aqui NÃO pode derrubar o fechamento das
+    // sessões: registra e segue (a próxima reserva naquele espaço e a próxima passada
+    // vencem o que ficou).
+    let rentalsExpired: number | null = null
+    try {
+      rentalsExpired = await expireStaleRentals(admin, {})
+    } catch (e) {
+      Sentry.captureException(e, { tags: { cron: 'complete-past-sessions', step: 'expire-rentals' } })
+    }
+
     const { data, error } = await admin
       .from('class_sessions')
       .update({ status: 'completed' })
@@ -48,7 +61,7 @@ export async function GET(req: NextRequest) {
 
     if (error) throw new Error(error.message)
 
-    return NextResponse.json({ completed: data?.length ?? 0 })
+    return NextResponse.json({ completed: data?.length ?? 0, rentalsExpired })
   } catch (e) {
     Sentry.captureException(e, { tags: { cron: 'complete-past-sessions' } })
     return NextResponse.json({ error: 'Cron failed' }, { status: 500 })

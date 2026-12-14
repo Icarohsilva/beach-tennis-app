@@ -1,5 +1,5 @@
 // app/api/webhooks/mercadopago/checkoutHandlers.ts
-// Pagamentos de Checkout Pro (aula avulsa / day use) das academias. A
+// Pagamentos de Checkout Pro (aula avulsa / day use / aluguel de quadra) das academias. A
 // notificação chega com ?org=<id> (notification_url da preferência) e é
 // tratada como GATILHO NÃO CONFIÁVEL: nada acontece sem re-consultar o
 // pagamento na API do MP com o token da academia. O external_reference do
@@ -9,6 +9,8 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { getMpAccount } from '@/lib/billing/gatewayAccounts'
 import { mpGetPayment } from '@/lib/billing/mpClient'
 import { openRefundForBooking } from '@/features/dayuse/refunds'
+import { openRefundForRental } from '@/features/aluguel/refunds'
+import { notifyUsers } from '@/lib/notifications/dispatch'
 
 interface PaymentRow {
   id: string
@@ -21,6 +23,8 @@ interface PaymentRow {
   dayuse_booking_id: string | null
   session_id: string | null
   tournament_entry_id: string | null
+  rental_id: string | null
+  gateway_payment_id: string | null
 }
 
 export async function handleOrgCheckoutPayment(
@@ -45,12 +49,20 @@ export async function handleOrgCheckoutPayment(
   const admin = createAdminClient()
   const { data: payRaw } = await admin
     .from('payments')
-    .select('id, organization_id, student_id, status, type, amount, credits_qty, dayuse_booking_id, session_id, tournament_entry_id')
+    .select('id, organization_id, student_id, status, type, amount, credits_qty, dayuse_booking_id, session_id, tournament_entry_id, rental_id, gateway_payment_id')
     .eq('id', ref)
     .eq('organization_id', orgId)
     .maybeSingle()
   const pay = payRaw as PaymentRow | null
-  if (!pay || pay.status === 'paid') return
+  if (!pay) return
+  if (pay.status === 'paid') {
+    // Aluguel: `resumeRentalCheckout` pode abrir mais de uma preferência para o MESMO
+    // payments.id, e quem pagar as duas tem o segundo pagamento aprovado no MP sem linha
+    // nossa para registrá-lo. Reentrega do mesmo id é normal e passa calada; id diferente
+    // é dinheiro a devolver, e a arena precisa ver.
+    if (pay.type === 'court_rental') alertDuplicateRentalPayment(pay, String(mpPay.id))
+    return
+  }
 
   // Valor não pode ser MENOR que o esperado (ref reaproveitada). Maior é
   // tolerado: cartão parcelado com juros faz o transaction_amount aprovado
@@ -164,6 +176,11 @@ export async function handleOrgCheckoutPayment(
     return
   }
 
+  if (pay.type === 'court_rental') {
+    await handleRentalPayment(admin, pay, gatewayPaymentId, orgId)
+    return
+  }
+
   if (pay.type === 'tournament_entry' && pay.tournament_entry_id) {
     // Atômico (RPC record_tournament_entry_checkout_payment): marca o
     // pagamento pago E o lado certo (titular/parceiro) da inscrição na mesma
@@ -175,6 +192,114 @@ export async function handleOrgCheckoutPayment(
     })
     if (rpcErr) {
       throw new Error(`[webhook/mp] record_tournament_entry_checkout_payment falhou: ${rpcErr.message}`)
+    }
+  }
+}
+
+type Admin = ReturnType<typeof createAdminClient>
+
+const isDeadlock = (e: { code?: string; message?: string }) =>
+  e.code === '40P01' || /deadlock detected/i.test(e.message ?? '')
+
+/** Segundo pagamento aprovado no MP para uma cobrança de aluguel já paga por outro id. */
+function alertDuplicateRentalPayment(
+  pay: Pick<PaymentRow, 'id' | 'rental_id' | 'gateway_payment_id'>,
+  gatewayPaymentId: string,
+): void {
+  if (pay.gateway_payment_id === gatewayPaymentId) return
+  const extra = {
+    payment: pay.id,
+    rental: pay.rental_id,
+    registrado: pay.gateway_payment_id,
+    recebido: gatewayPaymentId,
+  }
+  console.error('[webhook/mp] pagamento de aluguel duplicado', extra)
+  Sentry.captureMessage('webhook/mp: pagamento de aluguel duplicado (devolver pelo MP)', {
+    level: 'error',
+    extra,
+  })
+}
+
+/**
+ * Aluguel de quadra (`court_rental`). O RPC `record_rental_checkout_payment` marca o
+ * pagamento pago e decide, sob o lock do espaço:
+ *   'confirmed' → pago no prazo: o aluguel confirma. Avisa quem reservou.
+ *   'late'      → o dinheiro entrou e o horário não está garantido (hold vencido, aluguel
+ *                 cancelado/expirado) OU o aluguel já estava confirmado por outro caminho
+ *                 (a dona deu baixa e o cliente pagou o link também). Abre o estorno como
+ *                 `arena_cancelou` — quem pagou não escolheu nada, a janela não vale.
+ *                 `openRefundForRental` lê o status do aluguel: confirmado, devolve só o
+ *                 pagamento online e não mexe no aluguel.
+ *   'noop'      → nada a fazer (reentrega), salvo se outra entrega gravou OUTRO id de
+ *                 pagamento no meio: aí é pagamento em dobro.
+ */
+async function handleRentalPayment(
+  admin: Admin,
+  pay: PaymentRow,
+  gatewayPaymentId: string,
+  orgId: string,
+): Promise<void> {
+  const args = { p_payment_id: pay.id, p_gateway_payment_id: gatewayPaymentId }
+  // Deadlock com a reserva ou a varredura do mesmo espaço aborta a transação inteira:
+  // uma nova tentativa é segura. Persistindo, lança e o MP reentrega.
+  let res = await admin.rpc('record_rental_checkout_payment', args)
+  if (res.error && isDeadlock(res.error)) res = await admin.rpc('record_rental_checkout_payment', args)
+  if (res.error) {
+    throw new Error(`[webhook/mp] record_rental_checkout_payment falhou: ${res.error.message}`)
+  }
+  const outcome = res.data as 'confirmed' | 'late' | 'noop'
+
+  if (outcome === 'noop') {
+    const { data: after } = await admin
+      .from('payments')
+      .select('id, rental_id, status, gateway_payment_id')
+      .eq('id', pay.id)
+      .maybeSingle()
+    const row = after as Pick<PaymentRow, 'id' | 'rental_id' | 'status' | 'gateway_payment_id'> | null
+    if (row?.status === 'paid') alertDuplicateRentalPayment(row, gatewayPaymentId)
+    return
+  }
+
+  if (outcome === 'late') {
+    if (!pay.rental_id) {
+      // O aluguel foi apagado (`on delete set null`): não há linha a que o estorno se
+      // prenda. O dinheiro entrou e alguém precisa devolver por fora.
+      console.error('[webhook/mp] aluguel pago sem aluguel', { payment: pay.id })
+      Sentry.captureMessage('webhook/mp: pagamento de aluguel sem aluguel (devolver por fora)', {
+        level: 'error',
+        extra: { payment: pay.id, gatewayPaymentId },
+      })
+      return
+    }
+    await openRefundForRental(admin, { orgId, rentalId: pay.rental_id, cause: 'arena_cancelou' })
+    return
+  }
+
+  if (outcome === 'confirmed' && pay.rental_id) {
+    try {
+      const { data } = await admin
+        .from('rentals')
+        .select('id, booker_id, date, start_time, end_time')
+        .eq('id', pay.rental_id)
+        .maybeSingle()
+      const rental = data as {
+        booker_id: string | null; date: string; start_time: string; end_time: string
+      } | null
+      if (rental?.booker_id) {
+        const [, m, d] = rental.date.split('-')
+        await notifyUsers(admin, {
+          orgId,
+          recipients: [{ userId: rental.booker_id }],
+          type: 'rental_confirmed',
+          title: 'Reserva confirmada',
+          body: `Pagamento recebido. Sua quadra em ${d}/${m}, das ${rental.start_time.slice(0, 5)} `
+            + `às ${rental.end_time.slice(0, 5)}, está garantida.`,
+          channels: ['inapp', 'push'],
+        })
+      }
+    } catch (e) {
+      // Aviso é enfeite: o pagamento já está registrado e o aluguel confirmado.
+      console.error('[webhook/mp] aviso de aluguel confirmado falhou', { payment: pay.id, error: String(e) })
     }
   }
 }

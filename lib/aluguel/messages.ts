@@ -2,6 +2,7 @@
 // Textos do aluguel de quadra que mais de uma tela (e a action) precisam dizer igual.
 // Puro, sem I/O.
 import type { Rental } from '@/types'
+import { cancelNoticeForStudent } from '@/lib/dayuse/refundRules'
 
 export const RENTAL_SLOT_TAKEN_MESSAGE = 'Esse horário acabou de ser reservado. Escolha outro.'
 
@@ -43,4 +44,27 @@ export function rentalStatusLabel(
   // confirmed
   if (r.payment_status === 'pending' && r.payment_method === 'on_site') return 'Pagar na arena'
   return 'Confirmada'
+}
+
+/**
+ * Frase que quem reservou lê ANTES de cancelar: o prazo tem de vir antes do clique.
+ *
+ * A mesma régua do day use (`cancelNoticeForStudent`), com a reserva feita em
+ * `created_at` (carência de arrependimento). `paidCents` é o que entraria no estorno.
+ */
+export function rentalCancelNotice(
+  r: Pick<Rental, 'date' | 'start_time' | 'created_at'>,
+  paidCents: number,
+  windowHours: number,
+  nowIso: string,
+): string {
+  if (paidCents <= 0) return 'Cancelar libera o horário para outra pessoa.'
+  return cancelNoticeForStudent({
+    date: r.date,
+    start_time: r.start_time,
+    bookedAtIso: r.created_at,
+    nowIso,
+    paidCents,
+    windowHours,
+  })
 }

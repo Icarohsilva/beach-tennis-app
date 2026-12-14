@@ -4,6 +4,7 @@ import {
   RENTAL_BUSY_RETRY_MESSAGE,
   rentalErrorMessage,
   rentalStatusLabel,
+  rentalCancelNotice,
 } from './messages'
 
 describe('rentalErrorMessage', () => {
@@ -74,5 +75,27 @@ describe('rentalStatusLabel', () => {
   it('cancelada e expirada', () => {
     expect(rentalStatusLabel({ ...base, status: 'cancelled' })).toBe('Cancelada')
     expect(rentalStatusLabel({ ...base, status: 'expired' })).toBe('Expirou')
+  })
+})
+
+describe('rentalCancelNotice', () => {
+  const base = {
+    date: '2026-12-20',
+    start_time: '18:00:00',
+    created_at: '2026-12-17T12:00:00Z',
+  } as never
+
+  it('sem nada pago: só libera o horário', () => {
+    expect(rentalCancelNotice(base, 0, 5, '2026-12-18T13:00:00Z')).toBe(
+      'Cancelar libera o horário para outra pessoa.',
+    )
+  })
+
+  it('pago e dentro da janela: o valor volta', () => {
+    expect(rentalCancelNotice(base, 8000, 5, '2026-12-18T13:00:00Z')).toContain('devolvido')
+  })
+
+  it('pago e fora da janela (2h antes, janela de 5h, reserva antiga): avisa antes do clique', () => {
+    expect(rentalCancelNotice(base, 8000, 5, '2026-12-20T19:00:00Z')).toContain('fora do prazo de 5h')
   })
 })

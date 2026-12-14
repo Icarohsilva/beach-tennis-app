@@ -23,7 +23,7 @@ export default async function AdminDayUseFinanceiroPage() {
 
   const admin = createAdminClient()
   const [refunds, receipts, spaceNames] = await Promise.all([
-    getOrgRefunds(admin, orgId),
+    getOrgRefunds(admin, orgId, { kind: 'dayuse' }),
     getPendingDayUseReceipts(admin, orgId),
     getSpaceNames(admin, orgId),
   ])
