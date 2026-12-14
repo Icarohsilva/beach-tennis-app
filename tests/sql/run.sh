@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Harness de testes SQL: sobe um Postgres descartável, aplica o stub do schema do
-# Supabase + as migrações novas (202612081*) e roda cada tests/sql/*.test.sql numa
+# Supabase + as migrações novas (202612081*, depois 202612101*) e roda cada tests/sql/*.test.sql numa
 # base recriada. Sem credenciais do Supabase: é a única verificação de banco local.
 set -uo pipefail
 
@@ -47,7 +47,7 @@ for t in "${tests[@]}"; do
   seed="$ROOT/tests/sql/$name.seed.sql"
   if [ $ok = 1 ] && [ -f "$seed" ]; then psql_db "$db" -f "$seed" || ok=0; fi
   if [ $ok = 1 ]; then
-    for m in "$ROOT"/supabase/migrations/202612081*.sql; do
+    for m in "$ROOT"/supabase/migrations/202612081*.sql "$ROOT"/supabase/migrations/202612101*.sql; do
       psql_db "$db" -f "$m" || { ok=0; echo "migração falhou: $m"; break; }
     done
   fi

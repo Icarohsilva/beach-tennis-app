@@ -34,6 +34,8 @@ import { BarSeries } from '@/features/super-admin/BarSeries'
 import { HealthPill } from '@/features/super-admin/HealthPill'
 import { StatusBadge } from '@/features/super-admin/StatusBadge'
 import { OrgLifecycleActions } from '@/features/super-admin/OrgLifecycleActions'
+import { CourtsAddonToggle } from '@/features/super-admin/CourtsAddonToggle'
+import { createAdminClient } from '@/lib/supabase/server'
 import { AcademyContactButtons } from '@/features/super-admin/AcademyContactButtons'
 import { DeleteAcademySection } from '@/features/super-admin/DeleteAcademySection'
 import { BRAND_FILL, BRAND_SOFT_FILL } from '@/features/super-admin/chartPalette'
@@ -52,6 +54,8 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   revoke_comp: 'Cortesia revogada',
   message_org: 'Contato enviado',
   delete_org: 'Academia excluída',
+  grant_courts_addon: 'Adicional de quadras liberado',
+  revoke_courts_addon: 'Adicional de quadras revogado',
 }
 
 export default async function OrgDetailPage({ params }: { params: { id: string } }) {
@@ -66,6 +70,13 @@ export default async function OrgDetailPage({ params }: { params: { id: string }
 
   const t = tenants.find((x) => x.id === params.id)
   if (!t) notFound()
+
+  const { data: addonRow } = await createAdminClient()
+    .from('platform_subscriptions')
+    .select('courts_addon_status')
+    .eq('organization_id', params.id)
+    .maybeSingle()
+  const courtsAddonStatus = (addonRow?.courts_addon_status as string | undefined) ?? 'none'
 
   const health = tenantHealth(t, now)
   const trialLeft = daysUntil(t.trialEndsAt, now)
@@ -258,6 +269,7 @@ export default async function OrgDetailPage({ params }: { params: { id: string }
             subStatus={t.subStatus}
             isComped={t.isComped}
           />
+          <CourtsAddonToggle orgId={t.id} status={courtsAddonStatus} />
         </div>
       </section>
 

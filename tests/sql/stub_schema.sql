@@ -77,3 +77,9 @@ create function auth_admin_org_ids() returns setof uuid language sql stable secu
   $$ select organization_id from memberships where user_id = auth.uid() and role = 'admin' $$;
 create function auth_org_ids() returns setof uuid language sql stable security definer as
   $$ select organization_id from memberships where user_id = auth.uid() $$;
+
+create table platform_subscriptions (organization_id uuid primary key, status text);
+create table platform_admin_audit_log (
+  id uuid default gen_random_uuid(), action text,
+  constraint platform_admin_audit_log_action_check check (action in ('suspend_org'))
+);

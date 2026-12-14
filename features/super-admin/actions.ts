@@ -42,6 +42,8 @@ export type PlatformAuditAction =
   | 'revoke_comp'
   | 'message_org'
   | 'delete_org'
+  | 'grant_courts_addon'
+  | 'revoke_courts_addon'
 
 // A auditoria NUNCA derruba a ação: se o insert falhar, a operação já foi feita
 // e reverter seria pior. Falha vai para o log do servidor.
@@ -409,4 +411,44 @@ export async function deleteAcademyCompletely(
     deletedProfiles: result?.deleted_profiles ?? 0,
     orphanedStoragePaths: result?.orphaned_storage_paths ?? [],
   }
+}
+
+/**
+ * Liga/desliga o adicional de quadras (aluguel) como cortesia. Desligar grava
+ * 'cancelled' e nunca volta a 'none': a fase de cobrança lê 'none' como "nunca teve"
+ * e oferece o teste grátis. O acesso em si é lido por hasCourtsAddon().
+ */
+export async function setCourtsAddonComped(
+  orgId: string,
+  on: boolean,
+  note?: string,
+): Promise<{ error?: string }> {
+  const gate = await requirePlatformAdmin()
+  if ('error' in gate) return { error: gate.error }
+  const admin = createAdminClient()
+
+  const { data: sub } = await admin
+    .from('platform_subscriptions')
+    .select('courts_addon_status')
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (!sub) return { error: 'Academia sem assinatura registrada.' }
+
+  const from = sub.courts_addon_status as string
+  const to = on ? 'comped' : 'cancelled'
+  const { error } = await admin
+    .from('platform_subscriptions')
+    .update({ courts_addon_status: to, updated_at: new Date().toISOString() })
+    .eq('organization_id', orgId)
+  if (error) return { error: 'Não foi possível atualizar o adicional de quadras.' }
+
+  await recordAudit(
+    gate.userId,
+    orgId,
+    on ? 'grant_courts_addon' : 'revoke_courts_addon',
+    { from, to },
+    note,
+  )
+  revalidateOrg(orgId)
+  return {}
 }

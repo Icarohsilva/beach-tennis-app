@@ -14,6 +14,8 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   revoke_comp: 'Cortesia revogada',
   message_org: 'Contato enviado',
   delete_org: 'Academia excluída',
+  grant_courts_addon: 'Adicional de quadras liberado',
+  revoke_courts_addon: 'Adicional de quadras revogado',
 }
 
 const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
@@ -24,6 +26,8 @@ const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
   revoke_comp: 'bg-amber-500/15 text-amber-300',
   message_org: 'bg-teal-500/15 text-teal-300',
   delete_org: 'bg-red-600/20 text-red-200',
+  grant_courts_addon: 'bg-violet-500/15 text-violet-300',
+  revoke_courts_addon: 'bg-amber-500/15 text-amber-300',
 }
 
 // Resumo legível do payload — evita despejar JSON cru na tela.
