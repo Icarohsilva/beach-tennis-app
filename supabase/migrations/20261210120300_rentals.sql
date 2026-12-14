@@ -1,11 +1,11 @@
 -- supabase/migrations/20261210120300_rentals.sql
 -- Fase 2A do aluguel de quadras: a RESERVA (aluguel avulso de um horário de espaço).
 --
--- Primeira metade (Task 3): `rentals`, a ocupação do aluguel na agenda única, a reserva
--- atômica (`book_rental_atomic`) e a expiração do hold (`expire_rental_holds`). A segunda
--- metade (Task 4) acrescenta abaixo `payments.rental_id`, o checkout e a generalização do
--- estorno, e recria `expire_rental_holds` com o bloco de `payments` (por isso ela é
--- `create or replace` com a mesma assinatura).
+-- Primeira metade (seções 1 a 5): `rentals`, a ocupação do aluguel na agenda única, a
+-- reserva atômica (`book_rental_atomic`) e a expiração do hold (`expire_rental_holds`).
+-- Segunda metade (seções 6 a 8): `payments.rental_id`, o registro do pagamento online
+-- (`record_rental_checkout_payment`) e a generalização do estorno do day use
+-- (`dayuse_refunds.rental_id`). Depende de 20261210120100 (valor `court_rental` do enum).
 --
 -- Por que o aluguel NÃO usa `put_occupancy`:
 --   `put_occupancy` transforma conflito em `forced` — certo para a escrita legada (aula,
@@ -113,6 +113,7 @@ create policy "rentals_select" on rentals for select
 -- mudando reescreve `expires_at` (confirmar tira o prazo). O lugar e o horário são
 -- IMUTÁVEIS no 2A: mover é cancelar e criar, como no day use — mover por update levaria
 -- a ocupação para um horário sem passar pela checagem de sobreposição com as forçadas.
+-- Pelo mesmo motivo, aluguel encerrado (`cancelled`/`expired`) não volta a ficar ativo.
 --
 -- O insert NÃO captura `exclusion_violation`: aluguel sobreposto tem de falhar.
 -- O advisory lock é reentrante na mesma transação: vindo do RPC (que já o tem) não custa
@@ -133,6 +134,16 @@ begin
     or new.end_time is distinct from old.end_time
   ) then
     raise exception 'RENTAL_SLOT_IMMUTABLE';
+  end if;
+
+  -- Encerrado é fim de linha. Voltar `cancelled`/`expired` para `holding`/`confirmed`
+  -- regravaria a ocupação sem passar pela checagem de sobreposição de `book_rental_atomic`
+  -- (o horário pode ter sido vendido a outro, inclusive por cima de uma forçada). Reabrir
+  -- é reservar de novo.
+  if tg_op = 'UPDATE'
+     and old.status in ('cancelled', 'expired')
+     and new.status in ('holding', 'confirmed') then
+    raise exception 'RENTAL_REVIVE_FORBIDDEN';
   end if;
 
   if new.status in ('cancelled', 'expired') then
@@ -183,7 +194,10 @@ create trigger rentals_sync_occupancy
 --     (pagamento chegando, cancelamento) fica para a próxima passada.
 --   * Cupons em ordem de id e carteiras em ordem de aluno, depois de todos os aluguéis:
 --     ordem estável reduz a chance de duas varreduras se travarem uma à outra.
--- A Task 4 recria esta função acrescentando os `payments` pendentes do aluguel → `failed`.
+-- O pagamento online pendente do aluguel vencido vira `failed` (a coluna
+-- `payments.rental_id` é criada na seção 6; o corpo plpgsql só a resolve ao executar). Se
+-- o Mercado Pago confirmar depois disso, `record_rental_checkout_payment` aceita o `failed`
+-- e registra o dinheiro, que vira estorno.
 -- ---------------------------------------------------------------------------
 create or replace function expire_rental_holds(p_org uuid default null, p_space uuid default null)
 returns int
@@ -230,6 +244,12 @@ begin
   if cardinality(v_ids) = 0 then
     return 0;
   end if;
+
+  -- Cobrança online que não chegou a tempo: falha. Só `pending` — o pagamento que já
+  -- entrou (`paid`, inclusive o que está sendo registrado agora por
+  -- `record_rental_checkout_payment` como atrasado) não é tocado.
+  update payments set status = 'failed'
+  where rental_id = any (v_ids) and status = 'pending' and type = 'court_rental';
 
   -- Uso do cupom volta: a reserva caiu sem ter sido paga.
   for r in
@@ -386,3 +406,127 @@ revoke all on function book_rental_atomic(
   uuid, uuid, date, time, time, text, text, uuid, text, text, int, int, text, text, uuid, int,
   text, text, text, timestamptz, uuid
 ) from public, anon, authenticated;
+
+-- ===========================================================================
+-- Segunda metade: pagamento e estorno do aluguel.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 6. payments.rental_id: a cobrança online (Mercado Pago) do aluguel.
+--
+-- `on delete set null`: o registro do dinheiro sobrevive ao aluguel. Aluguel de balcão
+-- sem conta NÃO gera `payments` (`student_id` é not null): a baixa fica em
+-- `rentals.payment_status`/`paid_method`, e o caixa (fase 6) tem de ler as duas fontes.
+-- ---------------------------------------------------------------------------
+alter table payments
+  add column if not exists rental_id uuid references rentals(id) on delete set null;
+
+create index if not exists payments_rental_id_idx
+  on payments (rental_id) where rental_id is not null;
+
+-- ---------------------------------------------------------------------------
+-- 7. record_rental_checkout_payment: o webhook do Mercado Pago confirmou o pagamento.
+--
+-- Devolve:
+--   'noop'      → nada a fazer: reentrega do MP (já pago), pagamento inexistente ou que
+--                 não é de aluguel.
+--   'confirmed' → pago dentro do prazo: o aluguel `holding` vira `confirmed`/`paid`, sem
+--                 prazo (o trigger tira o `expires_at` da ocupação).
+--   'late'      → o dinheiro entrou, mas o horário não está mais garantido (hold vencido,
+--                 aluguel cancelado ou expirado). O pagamento fica `paid` e o webhook abre
+--                 o estorno como `arena_cancelou`: o horário pode já ter sido vendido a
+--                 outra pessoa, então reconfirmar não é opção — mesmo desenho do day use.
+--
+-- `failed` também é aceito: a varredura do hold marca o pagamento pendente como falho, e o
+-- dinheiro que o MP confirmar depois disso tem de ser registrado — senão ficaria pago no
+-- gateway e invisível no app, sem estorno.
+--
+-- Concorrência: o advisory lock do espaço serializa com a reserva e com a varredura (que
+-- poderiam expirar este hold no meio), e o `for update` na linha do aluguel com o
+-- cancelamento por server action.
+-- ---------------------------------------------------------------------------
+create or replace function record_rental_checkout_payment(
+  p_payment_id uuid,
+  p_gateway_payment_id text
+) returns text
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_space uuid;
+  v_rental uuid;
+  v_status text;
+  v_hold timestamptz;
+begin
+  select r.space_id into v_space
+  from payments p
+  join rentals r on r.id = p.rental_id
+  where p.id = p_payment_id;
+
+  if v_space is not null then
+    perform pg_advisory_xact_lock(hashtextextended(v_space::text, 0));
+  end if;
+
+  update payments
+  set status = 'paid',
+      paid_at = now(),
+      gateway_payment_id = p_gateway_payment_id
+  where id = p_payment_id
+    and status in ('pending', 'failed')
+    and type = 'court_rental'
+  returning rental_id into v_rental;
+
+  if not found then
+    return 'noop';
+  end if;
+
+  if v_rental is null then
+    -- O aluguel foi apagado: o dinheiro entrou e não há horário — estorno.
+    return 'late';
+  end if;
+
+  select status, hold_until into v_status, v_hold
+  from rentals where id = v_rental
+  for update;
+
+  if v_status = 'holding' and (v_hold is null or v_hold > now()) then
+    update rentals
+    set status = 'confirmed',
+        payment_status = 'paid',
+        paid_at = now(),
+        paid_method = 'online',
+        hold_until = null
+    where id = v_rental;
+    return 'confirmed';
+  end if;
+
+  if v_status = 'holding' then
+    -- Vencido e ainda não varrido: expira agora (devolve cupom e carteira, libera o horário).
+    perform expire_rental_holds(p_space := v_space);
+  end if;
+
+  return 'late';
+end $$;
+
+revoke all on function record_rental_checkout_payment(uuid, text) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 8. Estorno generalizado: `dayuse_refunds` passa a servir também ao aluguel.
+--
+-- Reaproveitar a tabela (e não criar `rental_refunds`) mantém UMA fila de "o que a
+-- academia deve" no painel e um só fluxo de comprovante → confirmação do aluno → troca
+-- por crédito. Cada estorno tem exatamente UMA origem: reserva de day use OU aluguel.
+-- `rental_id` único pelo mesmo motivo de `booking_id`: é a unicidade que torna a abertura
+-- do estorno idempotente (reentrega do webhook, duplo clique, retry de action).
+-- ---------------------------------------------------------------------------
+alter table dayuse_refunds alter column booking_id drop not null;
+
+alter table dayuse_refunds
+  add column if not exists rental_id uuid unique references rentals(id) on delete cascade;
+
+alter table dayuse_refunds drop constraint if exists dayuse_refunds_one_source_check;
+alter table dayuse_refunds add constraint dayuse_refunds_one_source_check
+  check (num_nonnulls(booking_id, rental_id) = 1);
+
+comment on table dayuse_refunds is
+  'O que a academia DEVE devolver por day use ou aluguel de quadra pago e cancelado (uma origem por linha: booking_id OU rental_id). amount_cents cobre só a parte paga por gateway; a parte paga com carteira volta direto para a carteira.';

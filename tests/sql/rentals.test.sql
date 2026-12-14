@@ -294,6 +294,112 @@ begin
   assert (select count(*) from pg_policies where tablename = 'rentals' and cmd = 'SELECT') = 1;
 end $$;
 
+-- Task 4: pagamento do aluguel (record_rental_checkout_payment), hold vencido marcando o
+-- pagamento como falho, estorno generalizado (dayuse_refunds.rental_id) e trava de
+-- ressurreição (aluguel encerrado não volta a ocupar).
+do $$
+declare
+  org uuid := 'a0000000-0000-0000-0000-0000000000a1';
+  aluno uuid := 'a0000000-0000-0000-0000-0000000000f1';
+  s1 uuid;
+  r1 uuid; r2 uuid; r3 uuid; r4 uuid;
+  p1 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid();
+  p3 uuid := gen_random_uuid(); p4 uuid := gen_random_uuid();
+begin
+  select id into s1 from spaces where organization_id = org and number = 1;
+
+  -- pago dentro do prazo confirma e tira o prazo da ocupação
+  r1 := book(s1, '2026-12-21', '18:00', '19:00', booker := aluno, hold := now() + interval '30 min');
+  insert into payments(id, organization_id, student_id, amount, type, gateway, rental_id)
+    values (p1, org, aluno, 80, 'court_rental', 'mercadopago', r1);
+  assert record_rental_checkout_payment(p1, 'mp-1') = 'confirmed';
+  assert (select status || '/' || payment_status from rentals where id = r1) = 'confirmed/paid';
+  assert (select paid_method = 'online' and paid_at is not null and hold_until is null from rentals where id = r1);
+  assert (select expires_at from space_occupancies where source_id = r1) is null;
+  assert (select status = 'paid' and gateway_payment_id = 'mp-1' and paid_at is not null from payments where id = p1);
+  -- reentrega do Mercado Pago
+  assert record_rental_checkout_payment(p1, 'mp-1') = 'noop';
+  -- pagamento que não é de aluguel
+  insert into payments(id, organization_id, student_id, amount, type, gateway)
+    values (p4, org, aluno, 10, 'day_use', 'mercadopago');
+  assert record_rental_checkout_payment(p4, 'mp-x') = 'noop';
+  assert (select status from payments where id = p4) = 'pending';
+  -- pagamento inexistente
+  assert record_rental_checkout_payment(gen_random_uuid(), 'mp-y') = 'noop';
+
+  -- pago depois do prazo: o dinheiro fica pago, a reserva expira (vira estorno no app)
+  r2 := book(s1, '2026-12-21', '20:00', '21:00', booker := aluno, hold := now() - interval '1 s');
+  insert into payments(id, organization_id, student_id, amount, type, gateway, rental_id)
+    values (p2, org, aluno, 80, 'court_rental', 'mercadopago', r2);
+  assert record_rental_checkout_payment(p2, 'mp-2') = 'late';
+  assert (select status from payments where id = p2) = 'paid';
+  assert (select status from rentals where id = r2) = 'expired';
+  assert (select payment_status from rentals where id = r2) = 'pending';
+  assert not exists (select 1 from space_occupancies where source_id = r2);
+
+  -- hold que vence marca o pagamento pendente como falho
+  r3 := book(s1, '2026-12-22', '18:00', '19:00', booker := aluno, hold := now() - interval '1 s');
+  insert into payments(id, organization_id, student_id, amount, type, gateway, rental_id)
+    values (p3, org, aluno, 80, 'court_rental', 'mercadopago', r3);
+  assert expire_rental_holds(org) = 1;
+  assert (select status from payments where id = p3) = 'failed';
+  -- pagamento já pago de outro aluguel não é tocado pela varredura
+  assert (select status from payments where id = p1) = 'paid';
+  -- e se o MP confirmar depois disso, o dinheiro é registrado e vira estorno
+  assert record_rental_checkout_payment(p3, 'mp-3') = 'late';
+  assert (select status from payments where id = p3) = 'paid';
+  assert record_rental_checkout_payment(p3, 'mp-3') = 'noop';
+
+  -- aluguel cancelado (não holding) recebendo pagamento: 'late'
+  r4 := book(s1, '2026-12-22', '20:00', '21:00', booker := aluno, hold := now() + interval '30 min');
+  insert into payments(organization_id, student_id, amount, type, gateway, rental_id)
+    values (org, aluno, 80, 'court_rental', 'mercadopago', r4);
+  update rentals set status = 'cancelled' where id = r4;
+  assert record_rental_checkout_payment((select id from payments where rental_id = r4), 'mp-4') = 'late';
+
+  -- aluguel encerrado não volta a ocupar (ressuscitar pularia a checagem de sobreposição)
+  begin
+    update rentals set status = 'confirmed' where id = r2;
+    assert false, 'expirado não pode voltar';
+  exception when raise_exception then assert sqlerrm like '%RENTAL_REVIVE_FORBIDDEN%', sqlerrm; end;
+  begin
+    update rentals set status = 'holding', hold_until = now() + interval '1 h' where id = r4;
+    assert false, 'cancelado não pode voltar';
+  exception when raise_exception then assert sqlerrm like '%RENTAL_REVIVE_FORBIDDEN%', sqlerrm; end;
+  -- encerrado → encerrado continua permitido (expirado que a arena marca cancelado)
+  update rentals set status = 'cancelled' where id = r2;
+  update rentals set status = 'expired' where id = r2;
+
+  -- estorno: de day use OU de aluguel, nunca os dois nem nenhum
+  insert into dayuse_refunds(organization_id, rental_id, student_id, amount_cents, cause)
+    values (org, r2, aluno, 8000, 'arena_cancelou');
+  begin
+    insert into dayuse_refunds(organization_id, student_id, amount_cents, cause)
+      values (org, aluno, 100, 'arena_cancelou');
+    assert false, 'estorno sem origem deveria ser recusado';
+  exception when check_violation then null; end;
+  begin
+    insert into dayuse_refunds(organization_id, rental_id, student_id, amount_cents, cause)
+      values (org, r2, aluno, 1, 'arena_cancelou');
+    assert false, 'dois estornos do mesmo aluguel';
+  exception when unique_violation then null; end;
+  insert into dayuse_bookings(id) values ('a0000000-0000-0000-0000-0000000000d1');
+  begin
+    insert into dayuse_refunds(organization_id, booking_id, rental_id, student_id, amount_cents, cause)
+      values (org, 'a0000000-0000-0000-0000-0000000000d1', r3, aluno, 1, 'arena_cancelou');
+    assert false, 'estorno com as duas origens';
+  exception when check_violation then null; end;
+  -- estorno de day use segue funcionando
+  insert into dayuse_refunds(organization_id, booking_id, student_id, amount_cents, cause)
+    values (org, 'a0000000-0000-0000-0000-0000000000d1', aluno, 500, 'aluno_cancelou');
+
+  -- permissões
+  assert not has_function_privilege('authenticated', 'record_rental_checkout_payment(uuid,text)', 'execute');
+  assert not has_function_privilege('anon', 'record_rental_checkout_payment(uuid,text)', 'execute');
+  assert not has_function_privilege('authenticated', 'rentals_sync_occupancy()', 'execute');
+  assert exists (select 1 from pg_indexes where indexname = 'payments_rental_id_idx');
+end $$;
+
 -- RLS: quem reservou lê a própria, o admin lê a academia, os outros nada
 update rentals set booker_id = 'a0000000-0000-0000-0000-0000000000f1'
   where id = (select id from rentals where status = 'confirmed' order by created_at limit 1);
@@ -315,4 +421,11 @@ set test.uid = '';
 \ir ../../supabase/migrations/20261210120300_rentals.sql
 do $$ begin
   assert (select count(*) from pg_trigger where tgname = 'rentals_sync_occupancy') = 1;
+end $$;
+
+-- Task 4: reaplicar o 120100 e o 120300 não duplica a check nem o índice
+\ir ../../supabase/migrations/20261210120100_payment_type_court_rental.sql
+do $$ begin
+  assert (select count(*) from pg_constraint where conname = 'dayuse_refunds_one_source_check') = 1;
+  assert (select count(*) from pg_indexes where indexname = 'payments_rental_id_idx') = 1;
 end $$;

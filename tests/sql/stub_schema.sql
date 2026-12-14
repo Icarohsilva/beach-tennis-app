@@ -125,3 +125,29 @@ begin
     returning balance_cents into v_balance;
   return v_balance;
 end $$;
+
+-- Pagamentos (001_initial_schema + migrações do day use), reduzidos ao que o aluguel toca.
+-- Os valores do enum de tipo são só os que os testes usam; `court_rental` entra pela
+-- migração 20261210120100, num arquivo próprio (valor novo de enum não pode ser usado na
+-- transação que o criou).
+create type payment_status as enum ('pending', 'paid', 'failed', 'refunded');
+create type payment_transaction_type as enum ('per_class', 'day_use', 'tournament_entry');
+create table dayuse_bookings (id uuid primary key default gen_random_uuid());
+create table payments (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid, student_id uuid not null,
+  amount numeric, status payment_status default 'pending',
+  type payment_transaction_type, gateway text, gateway_payment_id text,
+  paid_at timestamptz,
+  dayuse_booking_id uuid references dayuse_bookings(id)
+);
+-- Estorno do day use (20260910130000_dayuse_refunds.sql), com as colunas que importam.
+create table dayuse_refunds (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references organizations(id) on delete cascade,
+  booking_id uuid not null unique references dayuse_bookings(id) on delete cascade,
+  student_id uuid not null references profiles(id) on delete cascade,
+  amount_cents int not null check (amount_cents > 0),
+  cause text not null check (cause in ('arena_cancelou', 'aluno_cancelou')),
+  status text not null default 'pendente'
+);
