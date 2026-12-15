@@ -1,10 +1,12 @@
 'use client'
 // features/aluguel/ReservarFlow.tsx
 // Fluxo público de reserva: modalidade -> dia -> duração -> horário -> espaço -> checkout.
-// A seleção vive na URL (router.replace) para o login e o cadastro voltarem ao mesmo ponto.
+// Chips de seleção: controle de escolha, não ação. Por isso são <button type="button"> com
+// aria-pressed (o mesmo padrão de TournamentFilters e ArenaWeek) e não <Button>; as ações
+// (Pagar, Aplicar, Entrar) usam <Button> no RentalCheckout.
+// A seleção vive na URL (history.replaceState, sem novo render do servidor) para o login e o cadastro voltarem ao mesmo ponto.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
 import { cn } from '@/lib/utils/cn'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
@@ -32,7 +34,7 @@ interface Props {
 const QUICK_DAYS = 14
 
 const chip = (on: boolean) => cn(
-  'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+  'rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
   on
     ? 'border-brand-500 bg-brand-500/20 text-white'
     : 'border-surface-border bg-surface-card text-slate-300 hover:border-brand-600/60',
@@ -50,7 +52,6 @@ function SpacePhoto({ url, alt }: { url: string; alt: string }) {
 }
 
 export function ReservarFlow({ slug, orgName, sports, durations, initial, today, horizonDays, loggedIn }: Props) {
-  const router = useRouter()
   const [sel, setSel] = useState<ReservarSelection>(initial)
   const [options, setOptions] = useState<StartOption[] | null>(null)
   const [error, setError] = useState('')
@@ -89,7 +90,10 @@ export function ReservarFlow({ slug, orgName, sports, durations, initial, today,
   }, [options, sel.start, sel.spaceId])
 
   const url = selectionUrl(slug, sel)
-  useEffect(() => { router.replace(url, { scroll: false }) }, [router, url])
+  useEffect(() => {
+    const cur = window.location.pathname + window.location.search
+    if (cur !== url) window.history.replaceState(window.history.state, '', url)
+  }, [url])
 
   const visible = (options ?? []).filter((o) => o.spaces.length > 0)
   const chosen = visible.find((o) => o.start === sel.start) ?? null

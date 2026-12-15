@@ -5,12 +5,12 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { hasCourtsAddon } from '@/lib/billing/courtsAddonAccess'
-import { brtToday } from '@/lib/utils/gridSchedule'
+import { addDaysStr, brtToday } from '@/lib/utils/gridSchedule'
 import { parseSelection } from '@/lib/aluguel/reservarView'
 import { resolveOrgBySlug } from '@/features/aluguel/quote'
 import { expireStaleRentals } from '@/features/aluguel/expire'
 import { getRentalHorizonDays, listRentableSpaces } from '@/features/aluguel/settingsQuery'
-import { listBookerRentals } from '@/features/aluguel/queries'
+import { isArenaPublic, listBookerRentals } from '@/features/aluguel/queries'
 import { ReservarFlow } from '@/features/aluguel/ReservarFlow'
 import { MyRentalsList } from '@/features/aluguel/MyRentalsList'
 
@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: 'Reservar quadra' }
 export default async function ReservarPage({ params, searchParams }: PageProps) {
   const admin = createAdminClient()
   const org = await resolveOrgBySlug(admin, params.slug)
-  if (!org || !(await hasCourtsAddon(org.id))) notFound()
+  if (!org || !(await isArenaPublic(admin, org.id)) || !(await hasCourtsAddon(org.id))) notFound()
 
   // A varredura devolve cupom e carteira de holds vencidos; falhar não pode derrubar a
   // página (a ocupação vencida já não conta em leitura nenhuma).
@@ -46,7 +46,7 @@ export default async function ReservarPage({ params, searchParams }: PageProps) 
   if (durations.length === 0) notFound()
 
   const today = brtToday(new Date())
-  const initial = parseSelection(searchParams, { today, durations, sports })
+  const initial = parseSelection(searchParams, { today, durations, sports, lastDay: addDaysStr(today, horizonDays) })
   const rentals = user ? await listBookerRentals(admin, org.id, user.id) : []
 
   return (

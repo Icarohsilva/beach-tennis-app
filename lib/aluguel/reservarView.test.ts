@@ -14,5 +14,8 @@ describe('reservarView', () => {
     expect(parseSelection({ data: '2020-01-01', duracao: '45', inicio: 'x', espaco: 'abc', modalidade: 'padel' }, o))
       .toEqual({ sport: null, date: '2026-12-11', durationMin: 60, start: null, spaceId: null })
   })
+  it('data além do horizonte volta para hoje', () => {
+    expect(parseSelection({ data: '2027-03-01' }, { ...o, lastDay: '2027-01-10' }).date).toBe('2026-12-11')
+  })
   it('formata centavos', () => expect(formatBRL(12050)).toBe('R$ 120,50'))
 })

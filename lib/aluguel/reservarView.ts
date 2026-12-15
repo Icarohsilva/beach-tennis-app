@@ -23,7 +23,7 @@ function one(v: string | string[] | undefined): string | null {
 /** Lê `?modalidade=&data=&duracao=&inicio=&espaco=`, descartando o que não faz sentido. */
 export function parseSelection(
   raw: Raw,
-  o: { today: string; durations: number[]; sports: string[] },
+  o: { today: string; durations: number[]; sports: string[]; lastDay?: string },
 ): ReservarSelection {
   const date = one(raw.data)
   const dur = Number(one(raw.duracao))
@@ -31,7 +31,7 @@ export function parseSelection(
   const sport = one(raw.modalidade)
   return {
     sport: sport && o.sports.includes(sport) ? sport : null,
-    date: date && DATE_RE.test(date) && date >= o.today ? date : o.today,
+    date: date && DATE_RE.test(date) && date >= o.today && (!o.lastDay || date <= o.lastDay) ? date : o.today,
     durationMin: o.durations.includes(dur) ? dur : o.durations[0] ?? 60,
     start: start && TIME_RE.test(start) ? start : null,
     spaceId: start && TIME_RE.test(start) ? one(raw.espaco) : null,
