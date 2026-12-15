@@ -1,6 +1,6 @@
 # Menus e navegação: aluno e admin, app e computador
 
-Data: 2026-12-15 · Estado: **aguardando aprovação** (nada foi construído)
+Data: 2026-12-15 · Estado: **aprovado em 2026-12-15**; Fase 1 no plano docs/superpowers/plans/2026-12-15-menus-fase1-admin.md
 
 Desenhos das opções (tema do app, 5 pranchas): <https://claude.ai/artifact/Ckf9piM8VXYsTDvYF51qmu>.
 Eles são referência de forma e de agrupamento, não de pixel: as cores saem da cor da academia
@@ -172,7 +172,10 @@ Três fases, cada uma entregável sozinha:
   de Configurações e Perfil passa pelo `NavigationProgress` como qualquer link.
 - **PWA e `fixed`**: `PullToRefresh` embrulha a página num `div` com `transform`, que vira o bloco
   de contenção do `position: fixed`. A barra e o Mais precisam montar fora desse `div` (mesmo
-  cuidado do `RetroStage`, que sobe por portal para o `<body>`).
+  cuidado do `RetroStage`, que sobe por portal para o `<body>`). **Só o layout do aluno** tem o
+  `PullToRefresh`: o admin não tem esse `div`, então a barra e a folha do admin dispensam portal
+  (Fase 1). O cuidado que sobra no admin é outro: a folha não pode ter `glass`, `transform`,
+  `filter` nem `contain`, porque o `HelpButton` abre modais `fixed` lá dentro.
 - **Testes que mudam**: `AdminMobileNav.test.tsx` (o componente sai), `lib/tour/steps.test.ts` e o
   texto dos passos do tour do aluno (o passo do "botão laranja +" já está desatualizado e o do
   Perfil aponta para um botão que sai da barra), `lib/utils/gridBaseColumns.test.ts` para as
