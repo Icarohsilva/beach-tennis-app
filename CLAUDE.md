@@ -738,6 +738,43 @@ a ação é um link (`next/link`), embrulhe um `<Button>` dentro do `<Link>` em 
 o `<a>`. Dois botões lado a lado com pesos diferentes (abrir/remover) usam a MESMA forma e
 mudam só a cor.
 
+### Menus do painel admin
+
+O menu do admin tem **um modelo só**, [lib/nav/adminNav.ts](lib/nav/adminNav.ts) (puro e testado):
+14 itens em 4 grupos (Operação, Negócio, Comunidade, Academia), a barra do celular e as 5 abas do
+Financeiro (`FINANCEIRO_TABS`, que o `FinanceiroSubnav` também lê). Três consumidores o leem:
+`AdminSidebar` (computador), `AdminBottomNav` (celular) e o tour (pelo `data-tour` de cada item).
+**Item novo no menu entra ali**, com a `area` que o `canAccessArea` já conhece e, se for da barra,
+um `barLabel`; o layout `app/(admin)/layout.tsx` só chama `buildAdminNav({ isOwner, allowed })`.
+Esconder item do professor é decisão de `lib/org/permissions.ts`, nunca do modelo. Academia
+bloqueada (`allowed: false`) fica sem item nenhum, mas **o Sair não some** (menu lateral e faixa no
+celular).
+
+- **Computador (`md`+)** — `components/nav/AdminSidebar.tsx`: `sticky top-0 h-screen`, cabeçalho e
+  rodapé fixos (nome da pessoa, papel, Ajuda, Sair, links legais) e só a lista do meio rola. O Sair
+  morava no fim de uma coluna longa e exigia rolar a página inteira. Financeiro abre as 5 abas
+  quando a rota é `/admin/financeiro*`.
+- **Celular (`md:hidden`)** — `components/nav/AdminBottomNav.tsx`: pílula flutuante com Início,
+  Alunos, Grade, Quadras + **Mais**, que abre uma folha com Negócio, Comunidade e Academia (Sair no
+  cabeçalho, só a grade rola, Ajuda e Ferramentas como atalhos). Topo do celular: só logo e nome da
+  academia, sem sino. O hambúrguer (`AdminMobileNav`) foi removido.
+- **A folha e o `HelpButton`**: o Ajuda abre modais `fixed inset-0` de dentro da folha, e
+  `backdrop-filter` (`glass`), `transform`, `filter`, `contain` ou `will-change` da folha **ou de
+  qualquer ancestral** viram o bloco de contenção deles: o modal abriria do tamanho da folha. Por
+  isso a folha é **irmã** da pílula (que tem `glass`), nunca filha, e a animação `sheet-up` termina em
+  `transform: none`. O `PullToRefresh` só envolve o layout do **aluno**, então o admin não precisa de
+  portal (ao contrário do `RetroStage`).
+- **Tour**: `TourStep.menu: 'mais'` marca os passos cujo alvo mora na folha (Torneios, Financeiro,
+  Configurações). No celular o `element` de cada passo dispara `tour:admin-menu-open` ou
+  `tour:admin-menu-close` **antes** de medir o alvo, e a folha reage com `flushSync` para o alvo
+  existir no mesmo instante. No computador nenhum evento é disparado.
+- **Bancada**: blocos `admin-barra`, `admin-mais` (quadro com `transform`, que faz dele o bloco de
+  contenção dos `fixed` e simula a tela; 568px de altura, a do iPhone SE) e `admin-menu-lateral`
+  (só `md`+, com um irmão de 2400px para o `sticky` ter o que rolar). O que se mede: alvos de 44px e
+  rótulo em uma linha, atalho da folha não cortado, Sair visível com a folha acima da pílula e só a
+  grade rolando, nenhum ancestral do Ajuda com `transform`/`filter`/`backdrop-filter`/`contain`
+  (estilo calculado, não classe), e o Sair do menu lateral à vista depois de rolar a página.
+
 ### Design System
 
 Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:

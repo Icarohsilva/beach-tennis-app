@@ -2,6 +2,12 @@ import type { TourVariant } from './autostart'
 
 export interface TourStep {
   element?: string
+  /**
+   * Só no celular do admin: o alvo mora na folha "Mais" (Torneios, Financeiro, Configurações),
+   * que fica fechada até o tour pedir. Passo sem este campo tem o alvo na barra de baixo (ou
+   * não tem alvo), e o tour fecha a folha para ele não ficar por cima do destaque.
+   */
+  menu?: 'mais'
   popover: { title: string; description: string }
 }
 
@@ -42,18 +48,19 @@ const ADMIN_STEPS: TourStep[] = [
     element: '[data-tour="tour-admin-dashboard"]',
     popover: {
       title: 'Painel administrativo',
-      description: 'A Dashboard traz a visão geral dos números da sua academia.',
+      description: 'O Início (Dashboard) traz a visão geral dos números da sua academia.',
     },
   },
   {
     element: '[data-tour="tour-admin-cadastro"]',
     popover: {
       title: 'Cadastros',
-      description: 'Em Alunos e Grade de Aulas você cadastra novos alunos e monta as turmas.',
+      description: 'Em Alunos e Grade você cadastra novos alunos e monta as turmas.',
     },
   },
   {
     element: '[data-tour="tour-admin-torneios"]',
+    menu: 'mais',
     popover: {
       title: 'Torneios',
       description: 'Crie e gerencie torneios da sua academia por aqui.',
@@ -61,6 +68,7 @@ const ADMIN_STEPS: TourStep[] = [
   },
   {
     element: '[data-tour="tour-admin-financeiro"]',
+    menu: 'mais',
     popover: {
       title: 'Relatórios e faturamento',
       description: 'Acompanhe receitas, pagamentos e relatórios no Financeiro.',
@@ -68,6 +76,7 @@ const ADMIN_STEPS: TourStep[] = [
   },
   {
     element: '[data-tour="tour-admin-config"]',
+    menu: 'mais',
     popover: {
       title: 'Configurações',
       description: 'Ajuste as configurações gerais do sistema sempre que precisar.',

@@ -14,6 +14,7 @@ import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 import { PLATFORM_SUPPORT_WHATSAPP, buildSupportRequestMessage } from '@/lib/support/platformSupport'
 import { FaqModal } from './FaqModal'
 import { FeedbackModal } from '@/components/feedback/FeedbackModal'
+import { buttonClasses } from '@/components/ui/Button'
 
 export function HelpButton({
   variant,
@@ -21,12 +22,19 @@ export function HelpButton({
   inline = false,
   orgName,
   orgSlug,
+  label,
 }: {
   variant: TourVariant
   className?: string
   inline?: boolean
   orgName?: string
   orgSlug?: string
+  /**
+   * Com rótulo o gatilho vira um botão largo ("Ajuda"), para o rodapé do menu lateral e da
+   * folha "Mais" do admin. Ali o botão fica EMBAIXO, então o menu abre para cima e ancorado
+   * à esquerda: à direita ele sairia da coluna estreita do rodapé.
+   */
+  label?: string
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [faqOpen, setFaqOpen] = useState(false)
@@ -37,26 +45,47 @@ export function HelpButton({
     window.dispatchEvent(new CustomEvent('tour:replay'))
   }
 
-  const wrapperClass = inline ? 'relative' : 'fixed z-50 ' + (className ?? 'bottom-24 right-4')
-  const menuPosClass = inline ? 'top-full mt-2' : 'bottom-full mb-2'
+  const wrapperClass = label
+    ? 'relative min-w-0 flex-1'
+    : inline
+      ? 'relative'
+      : 'fixed z-50 ' + (className ?? 'bottom-24 right-4')
+  const menuPosClass = label
+    ? 'bottom-full mb-2 left-0'
+    : inline
+      ? 'top-full mt-2 right-0'
+      : 'bottom-full mb-2 right-0'
 
   return (
     <>
       <div className={wrapperClass}>
-        <button
-          data-tour="tour-help-button"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Central de Ajuda"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-card border border-surface-border text-brand-500 shadow-lg hover:bg-surface-border transition-colors"
-        >
-          <HelpCircle className="h-5 w-5" />
-        </button>
+        {label ? (
+          <button
+            data-tour="tour-help-button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className={buttonClasses({ variant: 'ghost', className: 'w-full gap-2' })}
+          >
+            <HelpCircle className="h-5 w-5 shrink-0 text-brand-500" />
+            <span className="truncate">{label}</span>
+          </button>
+        ) : (
+          <button
+            data-tour="tour-help-button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Central de Ajuda"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-card border border-surface-border text-brand-500 shadow-lg hover:bg-surface-border transition-colors"
+          >
+            <HelpCircle className="h-5 w-5" />
+          </button>
+        )}
         {menuOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
             <div
               className={
-                'absolute right-0 z-50 w-56 rounded-xl border border-surface-border bg-surface-card shadow-lg overflow-hidden ' +
+                'absolute z-50 w-56 rounded-xl border border-surface-border bg-surface-card shadow-lg overflow-hidden ' +
                 menuPosClass
               }
             >
