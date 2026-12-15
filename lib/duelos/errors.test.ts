@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { DUEL_ERROR_MESSAGES, DUEL_GENERIC_ERROR, duelErrorCode, duelErrorMessage } from './errors'
+
+describe('duelErrorMessage', () => {
+  it('traduz cada código conhecido para português, sem vazar o código', () => {
+    for (const [code, text] of Object.entries(DUEL_ERROR_MESSAGES)) {
+      expect(duelErrorMessage(code)).toBe(text)
+      expect(text).not.toMatch(/DUEL_/)
+      expect(text.length).toBeGreaterThan(10)
+    }
+  })
+
+  it('aceita texto em volta do código', () => {
+    expect(duelErrorCode('ERROR: DUEL_SEAT_TAKEN')).toBe('DUEL_SEAT_TAKEN')
+    expect(duelErrorMessage('ERROR:  DUEL_SEAT_EXPIRED (P0001)')).toBe(DUEL_ERROR_MESSAGES.DUEL_SEAT_EXPIRED)
+  })
+
+  it('código desconhecido, vazio ou não-texto vira o genérico', () => {
+    expect(duelErrorMessage('DUEL_NAO_EXISTE')).toBe(DUEL_GENERIC_ERROR)
+    expect(duelErrorMessage('duplicate key value')).toBe(DUEL_GENERIC_ERROR)
+    expect(duelErrorMessage(undefined)).toBe(DUEL_GENERIC_ERROR)
+    expect(duelErrorMessage(null)).toBe(DUEL_GENERIC_ERROR)
+    expect(duelErrorCode(42 as never)).toBeNull()
+  })
+
+  it('todo código que as RPCs levantam tem tradução', () => {
+    const dir = join(__dirname, '../../supabase/migrations')
+    const sql = ['20261215120200_duelos_seat_rpcs.sql', '20261215120300_duelos_result_rpcs.sql']
+      .map((f) => readFileSync(join(dir, f), 'utf8'))
+      .join('\n')
+    const raised = new Set(Array.from(sql.matchAll(/raise exception '(DUEL_[A-Z_]+)'/g), (m) => m[1]))
+    expect(raised.size).toBeGreaterThan(5)
+    for (const code of Array.from(raised)) expect(Object.keys(DUEL_ERROR_MESSAGES)).toContain(code)
+  })
+})

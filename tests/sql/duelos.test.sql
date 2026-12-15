@@ -1343,3 +1343,25 @@ begin
   assert (select count(*) from duel_points where duel_id = pg_temp.x('40')) = 2;
 end $$;
 select pg_temp.expect_state(format('update duel_results set submitted_side = %L where duel_id = %L', 'C', pg_temp.x('40')), '23514');
+
+-- índices das contagens do app e das varreduras do cron (20261215120350): limite de convites por
+-- dia, limite de duelos pendentes, vagas e placares a vencer. Reaplicar não duplica nada.
+\ir ../../supabase/migrations/20261215120350_duelos_seat_indexes.sql
+do $$ begin
+  assert exists (select 1 from pg_indexes where tablename = 'duel_seats'
+                 and indexdef like '%(invited_by, invited_at) WHERE (invited_by IS NOT NULL)%'),
+    'falta índice parcial duel_seats (invited_by, invited_at)';
+  assert exists (select 1 from pg_indexes where tablename = 'duel_seats'
+                 and indexdef like '%(expires_at) WHERE (status = ANY (ARRAY[''open''::text, ''invited''::text]))%'),
+    'falta índice parcial duel_seats (expires_at) das vagas que vencem';
+  assert exists (select 1 from pg_indexes where tablename = 'duel_results'
+                 and indexdef like '%(status, confirm_by)%'),
+    'falta índice duel_results (status, confirm_by)';
+  assert exists (select 1 from pg_indexes where tablename = 'duels'
+                 and indexdef like '%(created_by, status)%'),
+    'falta índice duels (created_by, status)';
+  assert (select count(*) from pg_indexes where indexname in
+            ('duel_seats_invited_by_at_idx', 'duel_seats_expiring_idx',
+             'duel_results_status_confirm_by_idx', 'duels_created_by_status_idx')) = 4,
+    'os quatro índices, uma vez cada';
+end $$;
