@@ -1,7 +1,8 @@
 # Duelos — Design
 
 Data: 2026-12-15
-Status: decisões fechadas em conversa com o dono; **uma pendência** (regra de idade, §11).
+Status: decisões fechadas em conversa com o dono. Resta a **revisão jurídica** antes de lançar
+(Termos, Política e tratamento de menores; §9 e §11).
 Telas de referência: [2026-12-15-duelos-mockups.html](2026-12-15-duelos-mockups.html) (wireframes, dados de exemplo).
 
 ## 1. Intenção
@@ -49,6 +50,7 @@ também um funil de aquisição: a pessoa chega sem arena e vê o Explorar.
 | Dupla | **O adversário traz o próprio parceiro** |
 | Menu | Seletor **Liga \| Duelos** dentro da aba Liga (opção A) |
 | Construção | **Módulo global novo** |
+| Idade | **Qualquer idade**, sem corte mínimo (o tratamento de menores é revisão jurídica, §9) |
 
 ## 4. Abordagens consideradas
 
@@ -95,7 +97,8 @@ também um funil de aquisição: a pessoa chega sem arena e vê o Explorar.
 Nomes e colunas finais ficam para o plano; o que importa é a forma.
 
 - **`duel_profiles`** — um por pessoa que entrou: `profile_id`, `sports[]` (esportes em que aceita
-  duelo), `consented_at`, `terms_version`, `left_at`. Só linha ativa (`left_at is null`) é achável.
+  duelo), `birth_date` (obrigatória no aceite, **nunca exibida**), `consented_at`, `terms_version`,
+  `left_at`. Só linha ativa (`left_at is null`) é achável.
 - **`duel_seasons`** — global: `starts_on`, `ends_on`, `status`. Trimestre civil (jan–mar, abr–jun,
   jul–set, out–dez), em horário de Brasília, criada sob demanda e fechada por cron
   (`unique (starts_on)` segura a corrida). Molde: `features/liga/season.ts`, mas trimestral e sem org.
@@ -205,7 +208,7 @@ Seletor **Liga | Duelos** no topo da aba Liga. As rotas moram sob `/liga/duelos/
 | `/liga/duelos` | Minha temporada, botão Desafiar, "precisa de você" (convites e placares a confirmar), ranking filtrável |
 | `/liga/duelos/novo` | Esporte, formato, valendo ou amistoso, contagem, quando e onde, vagas (busca ou link) |
 | `/liga/duelos/[id]` | Estado de cada vaga, reenviar link, cancelar, lançar e confirmar placar |
-| `/liga/duelos/entrar` | Primeira vez: o que ficará público, esportes e aceite (e idade, ver §11) |
+| `/liga/duelos/entrar` | Primeira vez: o que ficará público, esportes, data de nascimento e aceite |
 | `/duelo/[token]` | Página **pública** do convite (liberar em `middleware.ts`), cadastro e aceite |
 
 Cada pasta com `page.tsx` leva o seu `loading.tsx`. Referência visual: o arquivo de mockups.
@@ -224,6 +227,15 @@ Cada pasta com `page.tsx` leva o seu `loading.tsx`. Referência visual: o arquiv
   desconhecidos de outras arenas e proíbem acessar dados de outros usuários sem autorização:
   **precisam de versão nova com aceite**, com revisão jurídica. É pré-requisito de **lançar**,
   não de construir.
+- **Idade: o dono escolheu não impor corte** (qualquer idade). `profiles` não guarda nascimento
+  (só a ficha médica tem `birth_date`, opcional), e uma declaração de idade não se verifica. Sem
+  corte, a busca mostra nome, foto e cidade de menores a desconhecidos, então o **tratamento de
+  menores é item obrigatório da revisão jurídica antes de lançar**. Para a revisão ter alavanca
+  sem refazer nada, o aceite coleta a **data de nascimento**, gravada em `duel_profiles` e usada
+  só por regra, nunca exibida. **A v1 não aplica nenhuma regra diferente por idade**; o que a
+  revisão decidir (por exemplo aceite do responsável, ocultar cidade e arena, ficar fora da
+  busca) entra como ajuste sobre esse dado. Dependentes (`is_dependent`) e cadastros sem login
+  continuam de fora, porque não têm como aceitar.
 
 ## 10. Testes e entrega
 
@@ -240,10 +252,9 @@ Cada pasta com `page.tsx` leva o seu `loading.tsx`. Referência visual: o arquiv
 
 ## 11. Em aberto
 
-- **Regra de idade — decisão do dono.** `profiles` não guarda nascimento (só a ficha médica tem
-  `birth_date`, opcional), então idade não é verificável por dado. Proposta: o aceite exige
-  **declaração de 18 anos ou mais**, e vínculo `memberships.age_group = 'kids'` impede entrar.
-  Alternativa: qualquer idade, o que pede tratamento de menores pela revisão jurídica.
+- **Tratamento de menores (revisão jurídica).** O dono decidiu não impor idade mínima. Falta a
+  revisão dizer o que muda para menores (§9). **Trava o lançamento**, não a construção.
+- **Texto final dos Termos, da Política e do aceite**, também da revisão jurídica.
 
 ## 12. O que fica para o construtor
 
@@ -256,4 +267,6 @@ categoria de denúncia na fila existente.
 Temporada de 3 meses (trimestre civil); esportes habilitados; pontos 12/3/+4; teto de 3 por par/mês;
 72h para expirar link e confirmação; campeão exige 5 duelos; busca de 20 resultados com mínimo
 de 3 caracteres; limites de 5 pendentes e 20 convites/dia; rotas sob `/liga/duelos`; denúncia na
-fila de feedback; "Jogador removido" ao sair; entrega em levas; `duel_profiles.sports`.
+fila de feedback; "Jogador removido" ao sair; entrega em levas; `duel_profiles.sports`; coleta da
+**data de nascimento** no aceite (sem regra por idade na v1); cron diário único `duelos-manutencao`;
+pontos da temporada da **confirmação**; contas múltiplas como limite aceito.
