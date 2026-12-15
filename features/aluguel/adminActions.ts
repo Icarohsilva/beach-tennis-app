@@ -12,7 +12,18 @@ import { notifyUsers } from '@/lib/notifications/dispatch'
 import type { Rental } from '@/types'
 import { openRefundForRental } from './refunds'
 import { releaseCouponUse, isDeadlock } from './coupons'
-import { normalizeCouponCode, validatePriceBands, type PriceBand } from '@/lib/aluguel/pricing'
+import {
+  bestDiscount,
+  normalizeCouponCode,
+  rentalBaseCents,
+  validatePriceBands,
+  type PriceBand,
+} from '@/lib/aluguel/pricing'
+import { RENTAL_SLOT_TAKEN_MESSAGE, rentalErrorMessage } from '@/lib/aluguel/messages'
+import { parseWhatsApp } from '@/lib/utils/phone'
+import { conflictOutcome, findDateConflicts, NEW_SOURCE_ID } from '@/features/espacos/conflictQueries'
+import type { ConflictLine } from '@/lib/espacos/conflictText'
+import { getSpaceBands } from './settingsQuery'
 
 const OWNER_ONLY = 'Só o dono pode mexer no aluguel.'
 const PLATFORM_BLOCKED = 'A assinatura da plataforma não está ativa.'
@@ -576,4 +587,165 @@ export async function cancelRentalAsArena(rentalId: string, reason: string): Pro
   const motivo = cleanReason(reason)
   if (!motivo) return { error: 'Informe o motivo do cancelamento.' }
   return cancelAsArena(admin, g, rental, motivo, 'Aluguel cancelado pela arena')
+}
+
+// ---------------------------------------------------------------------------
+// Aluguel de balcão: a dona toca num horário vazio da agenda
+// ---------------------------------------------------------------------------
+
+const TIME_RE = /^([01]\d|2[0-3]):(00|30)$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const COUNTER_METHODS = ['dinheiro', 'pix', 'maquininha'] as const
+type CounterMethod = (typeof COUNTER_METHODS)[number]
+
+function realDate(s: unknown): s is string {
+  if (typeof s !== 'string' || !DATE_RE.test(s)) return false
+  const d = new Date(`${s}T12:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+const hhmmOf = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+/**
+ * Aluguel criado pela dona no balcão. Mesmo RPC da reserva online (trava o espaço e recusa
+ * sobreposição, inclusive com linha forçada), com `origin 'counter'`.
+ *
+ * - Sem conta: NÃO gera `payments` (`student_id` é obrigatório). A baixa mora em
+ *   `rentals.payment_status`/`paid_method`, e o caixa (fase 6) tem de ler as duas fontes.
+ * - Preço da tabela não se edita aqui: com faixa cobrindo o horário `manualBaseCents` é
+ *   ignorado, e o que muda o total é o desconto avulso com motivo. Sem faixa, vale
+ *   `manualBaseCents`.
+ * - Ocupação já gravada (inclusive forçada) é recusada pelo RPC e nunca passa por
+ *   `allowConflicts`; esse só cobre o molde de aula/day use que ainda vai gerar a data.
+ */
+export async function createCounterRental(i: {
+  spaceId: string
+  date: string
+  start: string
+  durationMin: number
+  customerName: string
+  customerPhone: string | null
+  discount: { kind: 'percent' | 'fixed'; value: number; reason: string } | null
+  paid: { method: CounterMethod } | null
+  manualBaseCents: number | null
+  allowConflicts?: boolean
+}): Promise<{ rentalId?: string; error?: string; conflicts?: ConflictLine[] }> {
+  const g = await guard()
+  if ('error' in g) return { error: g.error }
+
+  const name = typeof i.customerName === 'string' ? i.customerName.trim().slice(0, 80) : ''
+  if (!name) return { error: 'Informe o nome do cliente.' }
+
+  let phone: string | null = null
+  if (typeof i.customerPhone === 'string' && i.customerPhone.trim()) {
+    const parsed = parseWhatsApp(i.customerPhone)
+    if (!parsed.ok) return { error: parsed.error }
+    phone = parsed.formatted
+  }
+
+  if (typeof i.spaceId !== 'string' || !UUID_RE.test(i.spaceId)) return { error: 'Espaço não encontrado.' }
+  if (!realDate(i.date) || typeof i.start !== 'string' || !TIME_RE.test(i.start)) {
+    return { error: 'Horário inválido. Escolha outro.' }
+  }
+  if (!Number.isInteger(i.durationMin) || i.durationMin < 30 || i.durationMin > 480 || i.durationMin % 30 !== 0) {
+    return { error: 'Duração inválida.' }
+  }
+  const endMin = minutesOf(i.start) + i.durationMin
+  if (endMin > 1440) return { error: 'O aluguel não pode passar da meia-noite.' }
+  const end = hhmmOf(endMin)
+
+  let adminOffer: { kind: 'percent' | 'fixed'; value: number } | null = null
+  let discountReason: string | null = null
+  if (i.discount) {
+    const { kind, value } = i.discount
+    discountReason = typeof i.discount.reason === 'string' ? i.discount.reason.trim().slice(0, 200) : ''
+    if (kind !== 'percent' && kind !== 'fixed') return { error: 'Tipo de desconto inválido.' }
+    if (!Number.isInteger(value) || value < 1) return { error: 'Informe o valor do desconto.' }
+    if (kind === 'percent' && value > 100) return { error: 'Desconto em % vai de 1 a 100.' }
+    if (!discountReason) return { error: 'Diga o motivo do desconto.' }
+    adminOffer = { kind, value }
+  }
+  if (i.paid && !COUNTER_METHODS.includes(i.paid.method)) return { error: 'Forma de pagamento inválida.' }
+
+  const admin = createAdminClient()
+  const { data: spaceRow } = await admin
+    .from('spaces')
+    .select('id, number, kind, is_active')
+    .eq('id', i.spaceId)
+    .eq('organization_id', g.orgId)
+    .maybeSingle()
+  const space = spaceRow as { id: string; number: number; kind: string; is_active: boolean } | null
+  if (!space) return { error: 'Espaço não encontrado.' }
+  if (space.kind !== 'court' || !space.is_active) return { error: 'Só quadra ativa pode ser alugada.' }
+
+  const bands = await getSpaceBands(admin, g.orgId, space.id)
+  let baseCents = rentalBaseCents(bands, i.date, i.start, i.durationMin)
+  if (baseCents === null) {
+    const manual = i.manualBaseCents
+    if (typeof manual !== 'number' || !Number.isInteger(manual) || manual <= 0) {
+      return { error: 'Informe o valor do aluguel.' }
+    }
+    baseCents = manual
+  }
+  const discount = bestDiscount({ baseCents, studentPct: 0, coupon: null, admin: adminOffer })
+  const totalCents = baseCents - discount.cents
+
+  // Horário já ocupado de verdade (aula, day use, torneio, outro aluguel, linha forçada):
+  // o RPC recusaria de qualquer jeito, e "salvar mesmo assim" não existe para isto.
+  const startIso = new Date(`${i.date}T${i.start}:00-03:00`).toISOString()
+  const endIso = new Date(new Date(`${i.date}T${i.start}:00-03:00`).getTime() + i.durationMin * 60_000).toISOString()
+  const { data: taken } = await admin
+    .from('space_occupancies')
+    .select('id, expires_at')
+    .eq('organization_id', g.orgId)
+    .eq('space_id', space.id)
+    .overlaps('period', `[${startIso},${endIso})`)
+  const live = ((taken ?? []) as Array<{ expires_at: string | null }>)
+    .some((o) => !o.expires_at || new Date(o.expires_at).getTime() > Date.now())
+  if (live) return { error: RENTAL_SLOT_TAKEN_MESSAGE }
+
+  // Molde (turma, recorrência de day use) que ainda vai gerar a data: o aluguel entra, e a
+  // aula gerada depois vira encaixe. A dona confirma antes.
+  const gate = conflictOutcome(
+    i.allowConflicts ? [] : await findDateConflicts(admin, g.orgId, {
+      spaceNumber: space.number, date: i.date, start: i.start, end,
+      source: 'rental', sourceId: NEW_SOURCE_ID, label: 'Aluguel',
+    }),
+    i.allowConflicts,
+    true,
+  )
+  if (gate) return 'error' in gate ? { error: gate.error } : { conflicts: gate.conflicts }
+
+  const paid = totalCents > 0 && i.paid ? i.paid.method : null
+  const free = totalCents === 0
+  const args = {
+    p_org: g.orgId,
+    p_space: space.id,
+    p_date: i.date,
+    p_start: i.start,
+    p_end: end,
+    p_origin: 'counter',
+    p_status: 'confirmed',
+    p_booker: null,
+    p_customer_name: name,
+    p_customer_phone: phone,
+    p_base_cents: baseCents,
+    p_discount_cents: discount.cents,
+    p_discount_source: discount.cents > 0 ? 'admin' : null,
+    p_discount_reason: discount.cents > 0 ? discountReason : null,
+    p_coupon: null,
+    p_wallet_cents: 0,
+    p_payment_method: free ? 'free' : 'on_site',
+    p_payment_status: free ? 'not_required' : paid ? 'paid' : 'pending',
+    p_paid_method: paid,
+    p_hold_until: null,
+    p_created_by: g.userId,
+  }
+  const res = await withDeadlockRetry(() => admin.rpc('book_rental_atomic', args))
+  if (res.error || !res.data) return { error: rentalErrorMessage(res.error?.message ?? '') }
+
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/agenda')
+  return { rentalId: res.data as string }
 }

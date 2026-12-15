@@ -5,6 +5,7 @@
 //
 // Tudo em lote (`chunk` + `fetchAllPages`): nada de consulta por bloco.
 import { chunk, fetchAllPages, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
+import { rentalStatusLabel } from '@/lib/aluguel/messages'
 import { resolveSession } from '@/lib/aulas/sessionOverride'
 import { gridRange } from '@/lib/espacos/openingHours'
 import { spaceLabel } from '@/lib/espacos/spaceLabel'
@@ -14,7 +15,7 @@ import {
 } from '@/lib/espacos/agendaLayout'
 import { parsePeriod, periodInstants, utcRange } from './conflictQueries'
 import { getSpaceNames, listSpaces, type AdminClient } from './queries'
-import type { OccupancySource, Space } from '@/types'
+import type { OccupancySource, Rental, Space } from '@/types'
 
 const DAY_MS = 86_400_000
 const FORCED_HORIZON_DAYS = 400
@@ -27,6 +28,8 @@ interface OccRow {
   period: string
   forced: boolean
   forced_reason: 'admin' | 'conflict' | null
+  /** Hold de aluguel: depois deste instante a ocupação não vale mais. */
+  expires_at: string | null
   spaces: { number: number } | { number: number }[] | null
 }
 
@@ -34,13 +37,14 @@ interface SessionRow {
   id: string; class_id: string; status: 'scheduled' | 'completed' | 'cancelled'
   start_time: string | null; end_time: string | null; court: number | null; max_students: number | null
 }
+type RentalRow = Pick<Rental, 'id' | 'customer_name' | 'status' | 'payment_status' | 'payment_method' | 'receipt_uploaded_at'>
 interface ClassRow {
   id: string; name: string; start_time: string; end_time: string; court: number
   max_students: number; teacher_id: string | null
 }
 
 const KIND_OF: Partial<Record<OccupancySource, BlockKind>> = {
-  class_session: 'aula', dayuse_slot: 'dayuse', tournament: 'torneio',
+  class_session: 'aula', dayuse_slot: 'dayuse', tournament: 'torneio', rental: 'aluguel',
 }
 
 /** Lê `.in(...)` em lotes, com paginação por lote (a lista cresce com a academia). */
@@ -154,7 +158,7 @@ export async function getAgendaDay(
     listSpaces(client, orgId, { includeInactive: true }),
     fetchAllPages<OccRow>(
       (a, b) => client.from('space_occupancies')
-        .select('id, source_type, source_id, period, forced, forced_reason, spaces(number)')
+        .select('id, source_type, source_id, period, forced, forced_reason, expires_at, spaces(number)')
         .eq('organization_id', orgId).overlaps('period', utcRange(date, date))
         .order('id').range(a, b),
       { label: 'espacos/agenda/occupancies' },
@@ -170,6 +174,8 @@ export async function getAgendaDay(
     const sp = Array.isArray(row.spaces) ? row.spaces[0] : row.spaces
     const per = parsePeriod(row.period)
     if (!sp || !per || per.date !== date) continue
+    // Hold de aluguel vencido e ainda não varrido: não ocupa mais (toda leitura filtra).
+    if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) continue
     day.push({ row, number: sp.number, start: per.start, end: per.end })
   }
 
@@ -201,6 +207,12 @@ export async function getAgendaDay(
     (ids, a, b) => client.from('tournaments').select('id, name')
       .eq('organization_id', orgId).in('id', ids).order('id').range(a, b) as never,
   )
+  const rentals = await readIn<RentalRow>(
+    idsOf('rental'), 'espacos/agenda/rentals',
+    (ids, a, b) => client.from('rentals')
+      .select('id, customer_name, status, payment_status, payment_method, receipt_uploaded_at')
+      .eq('organization_id', orgId).in('id', ids).order('id').range(a, b) as never,
+  )
   const [confirmed, occupied] = await Promise.all([
     sessions.length > 0 ? confirmedBySession(client, orgId, sessions) : new Map<string, number>(),
     slots.length > 0 ? dayUseOccupied(client, orgId, slots.map((s) => s.id)) : new Map<string, number>(),
@@ -211,12 +223,13 @@ export async function getAgendaDay(
   const teacherById = new Map(teachers.map((t) => [t.id, t.full_name]))
   const slotById = new Map(slots.map((s) => [s.id, s]))
   const tournamentById = new Map(tournaments.map((t) => [t.id, t.name]))
+  const rentalById = new Map(rentals.map((r) => [r.id, r]))
   const nowMs = Date.now()
 
   const blocks: AgendaBlock[] = []
   for (const d of day) {
     const kind = KIND_OF[d.row.source_type]
-    if (!kind) continue // aluguel/evento/bloqueio entram na fase 2+
+    if (!kind) continue // evento/bloqueio entram depois
     const sourceId = d.row.source_id
     let title = ''
     let detail = ''
@@ -243,6 +256,11 @@ export async function getAgendaDay(
       title = 'Day use'
       href = `/admin/grade/dayuse/${sourceId}`
       if (sl) detail = `${occupied.get(sl.id) ?? 0}/${sl.capacity}`
+    } else if (kind === 'aluguel') {
+      const r = rentalById.get(sourceId)
+      title = r?.customer_name?.trim() || 'Aluguel'
+      detail = r ? rentalStatusLabel(r) : ''
+      href = `/admin/aluguel/${sourceId}`
     } else {
       title = tournamentById.get(sourceId) ?? 'Torneio'
       detail = 'Torneio'
@@ -374,6 +392,9 @@ export async function listConflictsAhead(client: AdminClient, orgId: string): Pr
     } else if (f.source_type === 'tournament') {
       title = tournamentName.get(f.source_id) ?? 'Torneio'
       href = `/admin/torneios/${f.source_id}`
+    } else if (f.source_type === 'rental') {
+      title = 'Aluguel'
+      href = `/admin/aluguel/${f.source_id}`
     }
     return {
       id: f.id, date: per.date, start: per.start, end: per.end,

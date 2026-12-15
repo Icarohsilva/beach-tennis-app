@@ -148,3 +148,18 @@ export async function listRentalCoupons(client: AdminClient, orgId: string): Pro
     { label: 'aluguel/coupons' },
   )
 }
+
+/** Faixas de preço de UM espaço da academia (vazio se não tem faixa ou o espaço não é dela). */
+export async function getSpaceBands(client: AdminClient, orgId: string, spaceId: string): Promise<PriceBand[]> {
+  const { data } = await client
+    .from('space_prices')
+    .select('day_of_week, start_time, end_time, price_per_hour_cents')
+    .eq('organization_id', orgId)
+    .eq('space_id', spaceId)
+  return ((data ?? []) as Omit<PriceRow, 'space_id'>[]).map((r) => ({
+    dayOfWeek: r.day_of_week,
+    start: r.start_time.slice(0, 5),
+    end: bandEnd(r.end_time),
+    pricePerHourCents: r.price_per_hour_cents,
+  }))
+}
