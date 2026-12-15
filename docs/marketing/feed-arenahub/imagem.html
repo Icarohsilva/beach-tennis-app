@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ArenaOrbi · imagem para o feed do ecossistema</title>
+<style>
+  @font-face { font-family: 'Sora'; font-weight: 600; src: url('../cob-startups/fonts/sora-latin-600-normal.woff') format('woff'); }
+  @font-face { font-family: 'Sora'; font-weight: 800; src: url('../cob-startups/fonts/sora-latin-800-normal.woff') format('woff'); }
+  :root { --bg:#0b1b33; --bg2:#16305a; --line:#24426b; --sand:#D9B98C; --text:#F3EDE2; --mut:#a9b6cb; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #050d1a; font-family: 'Inter', Arial, sans-serif; color: var(--text); -webkit-print-color-adjust: exact; }
+
+  .card {
+    position: relative; overflow: hidden; display: flex;
+    background:
+      radial-gradient(900px 600px at 95% -10%, rgba(52,104,190,.34), transparent 60%),
+      linear-gradient(160deg, var(--bg) 0%, #0e2242 55%, var(--bg2) 100%);
+  }
+  .card .dome { position: absolute; opacity: .08; pointer-events: none; }
+  h1 { font-family: 'Sora'; font-weight: 800; letter-spacing: -.03em; line-height: 1.04; }
+  h1 em { font-style: normal; color: var(--sand); }
+  .sub { color: var(--mut); line-height: 1.45; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { font-family: 'Sora'; font-weight: 600; border-radius: 99px; background: rgba(217,185,140,.14); border: 1.5px solid rgba(217,185,140,.45); color: var(--sand); white-space: nowrap; }
+  .shot { border-radius: 24px; border: 1.5px solid var(--line); overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.5); background: #08142a; }
+  .shot img { display: block; }
+  .legend { color: #7f92b0; }
+  .url { font-family: 'Sora'; font-weight: 600; color: var(--text); }
+  .url b { color: var(--sand); font-weight: 600; }
+
+  /* quadrado 1080x1080 */
+  #quadrado { width: 1080px; height: 1080px; padding: 76px 76px 70px; }
+  #quadrado .dome { width: 900px; left: -180px; bottom: -330px; }
+  #quadrado .txt { width: 560px; display: flex; flex-direction: column; position: relative; z-index: 2; }
+  #quadrado .logo { width: 290px; margin-bottom: 64px; }
+  #quadrado h1 { font-size: 92px; }
+  #quadrado .sub { font-size: 30px; margin-top: 30px; }
+  #quadrado .chips { margin-top: 38px; }
+  #quadrado .chip { font-size: 20px; padding: 9px 18px; }
+  #quadrado .url { margin-top: auto; font-size: 28px; }
+  #quadrado .pic { position: absolute; right: 76px; top: 215px; width: 380px; }
+  #quadrado .pic .shot { transform: rotate(2.5deg); }
+  #quadrado .pic img { width: 380px; }
+  #quadrado .legend { position: absolute; right: 76px; bottom: 70px; font-size: 17px; width: 380px; text-align: center; }
+
+  /* horizontal 1200x630 (prévia de link) */
+  #horizontal { width: 1200px; height: 630px; padding: 56px 64px; }
+  #horizontal .dome { width: 760px; left: 380px; bottom: -330px; }
+  #horizontal .txt { width: 700px; display: flex; flex-direction: column; position: relative; z-index: 2; }
+  #horizontal .logo { width: 230px; margin-bottom: 40px; }
+  #horizontal h1 { font-size: 70px; }
+  #horizontal .sub { font-size: 24px; margin-top: 22px; max-width: 640px; }
+  #horizontal .chips { margin-top: 28px; }
+  #horizontal .chip { font-size: 17px; padding: 7px 15px; }
+  #horizontal .url { margin-top: auto; font-size: 24px; }
+  #horizontal .pic { position: absolute; right: 70px; top: 54px; width: 330px; }
+  #horizontal .pic .shot { transform: rotate(2.5deg); }
+  #horizontal .pic img { width: 330px; }
+  #horizontal .legend { position: absolute; right: 70px; bottom: 26px; font-size: 14px; width: 330px; text-align: center; }
+</style>
+</head>
+<body>
+
+<section class="card" id="quadrado">
+  <img class="dome" src="../cob-startups/img/arenaorbi-dome.png" alt="">
+  <div class="txt">
+    <img class="logo" src="../cob-startups/img/arenaorbi-logo.png" alt="ArenaOrbi">
+    <h1>A arena inteira num <em>app só.</em></h1>
+    <p class="sub">Aulas, check-in por GPS, cobrança, torneios e uma Liga que faz o aluno voltar.</p>
+    <div class="chips"><span class="chip">Em operação desde 2026</span><span class="chip">SaaS</span></div>
+    <div class="url"><b>arenahub.website</b> · @arenaorbi</div>
+  </div>
+  <div class="pic"><div class="shot"><img src="../cob-startups/img/painel.jpg" alt="Painel da arena e app do aluno"></div></div>
+  <div class="legend">Imagem ilustrativa do produto</div>
+</section>
+
+<section class="card" id="horizontal">
+  <img class="dome" src="../cob-startups/img/arenaorbi-dome.png" alt="">
+  <div class="txt">
+    <img class="logo" src="../cob-startups/img/arenaorbi-logo.png" alt="ArenaOrbi">
+    <h1>A arena inteira num <em>app só.</em></h1>
+    <p class="sub">Aulas, check-in por GPS, cobrança, torneios e uma Liga que faz o aluno voltar.</p>
+    <div class="chips"><span class="chip">Em operação desde 2026</span><span class="chip">SaaS</span></div>
+    <div class="url"><b>arenahub.website</b> · @arenaorbi</div>
+  </div>
+  <div class="pic"><div class="shot"><img src="../cob-startups/img/painel.jpg" alt="Painel da arena e app do aluno"></div></div>
+  <div class="legend">Imagem ilustrativa do produto</div>
+</section>
+
+</body>
+</html>
