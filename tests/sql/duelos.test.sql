@@ -826,3 +826,520 @@ begin
   end loop;
 end $$;
 select pg_temp.expect_error(pg_temp.claim_sql('tok-10-B1', '13'), 'DUEL_SEAT_TAKEN');
+
+-- ===========================================================================================
+-- RPCs de placar e pontos: duel_submit_result, duel_confirm_result, duel_contest_result
+-- (supabase/migrations/20261215120300_duelos_result_rpcs.sql, aplicada pelo harness)
+-- ===========================================================================================
+
+-- Ids desta seção num espaço próprio (quarto grupo 0003): `x('01')` a `x('2f')` são pessoas e
+-- `x('40')` em diante são duelos. Cada cenário usa pessoas próprias para o teto por par e o
+-- ranking de um não contaminarem o outro.
+create function pg_temp.x(h text) returns uuid language sql immutable as
+  $$ select ('00000000-0000-0000-0003-0000000000' || h)::uuid $$;
+insert into profiles (id, full_name)
+  select pg_temp.x(lpad(to_hex(i), 2, '0')), 'Placar ' || i from generate_series(1, 47) i;
+
+-- duelo JÁ AGENDADO (todas as vagas aceitas), direto na tabela: a posse da vaga é da seção
+-- anterior. a2/b2 nulos = simples.
+create function pg_temp.mk_match(d text, fmt text, ranked boolean, sport text,
+                                 a1 text, a2 text, b1 text, b2 text) returns void language plpgsql as $$
+begin
+  insert into duels (id, sport, format, ranked, created_by, status)
+    values (pg_temp.x(d), sport, fmt, ranked, pg_temp.x(a1), 'scheduled');
+  insert into duel_seats (duel_id, side, seat, role, profile_id, status)
+  select pg_temp.x(d), v.side, v.seat, v.role, pg_temp.x(v.who), 'accepted'
+    from (values ('A', 1, 'captain', a1), ('A', 2, 'partner', a2),
+                 ('B', 1, 'captain', b1), ('B', 2, 'partner', b2)) v(side, seat, role, who)
+   where v.who is not null;
+end $$;
+create function pg_temp.submit_sql(d text, who text, sa int, sb int) returns text language sql as
+  $$ select format('select duel_submit_result(%L, %L, %s, %s)', pg_temp.x(d), pg_temp.x(who), sa, sb) $$;
+create function pg_temp.confirm_sql(d text, who text, at timestamptz) returns text language sql as
+  $$ select format('select * from duel_confirm_result(%L, %L, %L)', pg_temp.x(d), pg_temp.x(who), at) $$;
+create function pg_temp.contest_sql(d text, who text) returns text language sql as
+  $$ select format('select duel_contest_result(%L, %L)', pg_temp.x(d), pg_temp.x(who)) $$;
+-- lança o placar pela RPC e abre a janela de confirmação até depois de `at`: os cenários usam
+-- datas de 2027 (p_now explícito), e o `confirm_by` da RPC é now() + 72 h
+create function pg_temp.submit_until(d text, who text, sa int, sb int, at timestamptz) returns void language plpgsql as $$
+begin
+  execute pg_temp.submit_sql(d, who, sa, sb);
+  update duel_results set confirm_by = at + interval '1 hour' where duel_id = pg_temp.x(d);
+end $$;
+-- o que o extrato diz de (duelo, pessoa): pontos, motivo, capped e o início da temporada
+create function pg_temp.pt(d text, who text) returns text language sql as $$
+  select dp.points || '/' || dp.reason || '/' || dp.capped || '/' || s.starts_on
+    from duel_points dp join duel_seasons s on s.id = dp.season_id
+   where dp.duel_id = pg_temp.x(d) and dp.profile_id = pg_temp.x(who) $$;
+-- o cache: pontos/vitórias/derrotas de uma pessoa (esporte, formato, temporada pelo início)
+create function pg_temp.st(who text, sport text, fmt text, season date) returns text language sql as $$
+  select ds.points || '/' || ds.wins || '/' || ds.losses
+    from duel_standings ds join duel_seasons s on s.id = ds.season_id
+   where ds.profile_id = pg_temp.x(who) and ds.sport = sport and ds.format = fmt and s.starts_on = season $$;
+
+-- ---------- duel_submit_result ----------
+-- só duelo AGENDADO recebe placar: com vaga aberta, ou inexistente, NOT_SCHEDULED
+select pg_temp.mk_match('7e', 'singles', true, 'padel', '01', null, '02', null);
+update duels set status = 'pending_seats' where id = pg_temp.x('7e');
+select pg_temp.expect_error(pg_temp.submit_sql('7e', '01', 6, 3), 'DUEL_NOT_SCHEDULED');
+select pg_temp.expect_error(pg_temp.submit_sql('7f', '01', 6, 3), 'DUEL_NOT_SCHEDULED');
+select pg_temp.mk_match('40', 'singles', true, 'padel', '01', null, '02', null);
+-- quem não é jogador do duelo (ou não veio) não lança
+select pg_temp.expect_error(pg_temp.submit_sql('40', '03', 6, 3), 'DUEL_NOT_A_PLAYER');
+select pg_temp.expect_error(format('select duel_submit_result(%L, null, 6, 3)', pg_temp.x('40')), 'DUEL_NOT_A_PLAYER');
+-- placar empatado, negativo ou faltando
+select pg_temp.expect_error(pg_temp.submit_sql('40', '01', 4, 4), 'DUEL_SCORE_TIE');
+select pg_temp.expect_error(pg_temp.submit_sql('40', '01', -1, 3), 'DUEL_SCORE_INVALID');
+select pg_temp.expect_error(format('select duel_submit_result(%L, %L, null, 3)', pg_temp.x('40'), pg_temp.x('01')), 'DUEL_SCORE_INVALID');
+do $$ begin
+  assert not exists (select 1 from duel_results where duel_id = pg_temp.x('40')), 'placar recusado não grava';
+  assert (select status from duels where id = pg_temp.x('40')) = 'scheduled';
+end $$;
+-- lançado: resultado pendente por 72 h, o LADO de quem lançou gravado, duelo aguardando
+select pg_temp.expect_error(pg_temp.confirm_sql('40', '02', now()), 'DUEL_NOT_AWAITING'); -- ainda sem placar
+do $$
+declare r record;
+begin
+  perform duel_submit_result(pg_temp.x('40'), pg_temp.x('01'), 6, 3);
+  select * into r from duel_results where duel_id = pg_temp.x('40');
+  assert r.status = 'pending' and r.score_a = 6 and r.score_b = 3, 'resultado pendente com o placar';
+  assert r.submitted_by = pg_temp.x('01') and r.submitted_side = 'A', 'quem lançou e o lado dele';
+  assert r.confirm_by = now() + interval '72 hours', 'confirmação em 72 h';
+  assert r.confirmed_by is null and r.resolved_at is null;
+  assert (select status from duels where id = pg_temp.x('40')) = 'awaiting_confirmation';
+end $$;
+-- segundo lançamento: o duelo não está mais agendado
+select pg_temp.expect_error(pg_temp.submit_sql('40', '02', 3, 6), 'DUEL_NOT_SCHEDULED');
+do $$ begin
+  assert (select (score_a, score_b, submitted_by) from duel_results where duel_id = pg_temp.x('40'))
+       = (6, 3, pg_temp.x('01')), 'o segundo lançamento não sobrescreve o primeiro';
+end $$;
+-- quem não está no duelo nem confirma nem contesta
+select pg_temp.expect_error(pg_temp.confirm_sql('40', '03', now()), 'DUEL_NOT_A_PLAYER');
+select pg_temp.expect_error(pg_temp.contest_sql('40', '03'), 'DUEL_NOT_A_PLAYER');
+select pg_temp.expect_error(pg_temp.confirm_sql('7f', '02', now()), 'DUEL_NOT_AWAITING');
+
+-- ---------- (a) vitória 12 e derrota 3, para os dois lados ----------
+-- 40: A (01) vence 6x3, confirmado por B (02) em fev/2027
+do $$
+declare n int; v_p int; v_c boolean;
+begin
+  update duel_results set confirm_by = '2027-02-10 16:00+00' where duel_id = pg_temp.x('40');
+  select count(*) into n from duel_confirm_result(pg_temp.x('40'), pg_temp.x('02'), '2027-02-10 15:00+00');
+  assert n = 2, 'devolve uma linha por jogador';
+  select c.points, c.capped into v_p, v_c from duel_confirm_result(pg_temp.x('40'), pg_temp.x('02'), '2027-02-10 15:00+00') c;
+  assert v_p is null, 'a segunda chamada devolve zero linhas';
+  assert pg_temp.pt('40', '01') = '12/win/false/2027-01-01', 'vencedor: ' || coalesce(pg_temp.pt('40', '01'), 'nada');
+  assert pg_temp.pt('40', '02') = '3/loss/false/2027-01-01', 'perdedor: ' || coalesce(pg_temp.pt('40', '02'), 'nada');
+  assert (select ends_on from duel_seasons where starts_on = '2027-01-01') = '2027-03-31', 'trimestre jan–mar';
+  assert pg_temp.st('01', 'padel', 'singles', '2027-01-01') = '12/1/0';
+  assert pg_temp.st('02', 'padel', 'singles', '2027-01-01') = '3/0/1';
+  assert (select (status, confirmed_by, resolved_at) from duel_results where duel_id = pg_temp.x('40'))
+       = ('confirmed'::text, pg_temp.x('02'), '2027-02-10 15:00+00'::timestamptz), 'resultado confirmado';
+  assert (select status from duels where id = pg_temp.x('40')) = 'finished';
+end $$;
+-- o lado B vence (placar 4x6), lançado por B e confirmado por A
+select pg_temp.mk_match('41', 'singles', true, 'padel', '03', null, '04', null);
+select pg_temp.submit_until('41', '04', 4, 6, '2027-02-10 15:00+00');
+do $$
+declare r record;
+begin
+  for r in select * from duel_confirm_result(pg_temp.x('41'), pg_temp.x('03'), '2027-02-10 15:00+00') loop
+    assert (r.profile_id, r.points, r.capped) in ((pg_temp.x('04'), 12, false), (pg_temp.x('03'), 3, false)),
+      'linha devolvida ' || r::text;
+  end loop;
+  assert pg_temp.pt('41', '04') = '12/win/false/2027-01-01';
+  assert pg_temp.pt('41', '03') = '3/loss/false/2027-01-01';
+end $$;
+
+-- ---------- (b) bônus +4 só sobre lado de média MAIOR ----------
+-- tênis simples no 1º tri de 2027: 05 tem 30 pontos, 06 tem 10
+insert into duel_standings (season_id, profile_id, sport, format, points, wins, losses)
+  select s.id, pg_temp.x(v.who), 'tenis', 'singles', v.pts, 1, 0
+    from duel_seasons s, (values ('05', 30), ('06', 10)) v(who, pts) where s.starts_on = '2027-01-01';
+select pg_temp.mk_match('42', 'singles', true, 'tenis', '05', null, '06', null);
+select pg_temp.submit_until('42', '06', 3, 6, '2027-02-11 15:00+00');
+select duel_confirm_result(pg_temp.x('42'), pg_temp.x('05'), '2027-02-11 15:00+00');
+do $$ begin
+  assert pg_temp.pt('42', '06') = '16/win/false/2027-01-01', '06 (10) venceu 05 (30): 12 + 4';
+  assert pg_temp.pt('42', '05') = '3/loss/false/2027-01-01', 'derrota não tem bônus';
+  assert pg_temp.st('06', 'tenis', 'singles', '2027-01-01') = '26/2/0';
+  assert pg_temp.st('05', 'tenis', 'singles', '2027-01-01') = '33/1/1';
+end $$;
+-- agora 05 (33) vence 06 (26): média do adversário MENOR, sem bônus
+select pg_temp.mk_match('43', 'singles', true, 'tenis', '05', null, '06', null);
+select pg_temp.submit_until('43', '05', 6, 1, '2027-02-11 16:00+00');
+select duel_confirm_result(pg_temp.x('43'), pg_temp.x('06'), '2027-02-11 16:00+00');
+do $$ begin
+  assert pg_temp.pt('43', '05') = '12/win/false/2027-01-01', 'sobre média menor: só os 12';
+  assert pg_temp.pt('43', '06') = '3/loss/false/2027-01-01';
+end $$;
+-- média IGUAL também não dá bônus (os dois sem linha = 0 x 0): já coberto em (a), 12 sem bônus
+
+-- ---------- (c) amistoso não pontua ----------
+select pg_temp.mk_match('44', 'singles', false, 'padel', '07', null, '08', null);
+select pg_temp.submit_until('44', '07', 6, 0, '2027-02-12 15:00+00');
+do $$
+declare n int;
+begin
+  select count(*) into n from duel_confirm_result(pg_temp.x('44'), pg_temp.x('08'), '2027-02-12 15:00+00');
+  assert n = 0, 'amistoso não devolve pontos';
+  assert not exists (select 1 from duel_points where duel_id = pg_temp.x('44')), 'amistoso não grava extrato';
+  assert not exists (select 1 from duel_standings where profile_id in (pg_temp.x('07'), pg_temp.x('08'))),
+    'amistoso não mexe no ranking';
+  assert (select status from duel_results where duel_id = pg_temp.x('44')) = 'confirmed';
+  assert (select status from duels where id = pg_temp.x('44')) = 'finished', 'mas o duelo vale no retrospecto';
+end $$;
+
+-- ---------- (d) teto por par: 3 duelos valendo no mês BRT, o 4º grava capped ----------
+-- 09 x 0a. Duelos anteriores, direto na tabela, com resolved_at explícito. Contam: os duelos
+-- `finished` + `ranked` + confirmados, com os dois em lados OPOSTOS, no mês de fevereiro em BRT.
+create function pg_temp.prior(d text, ranked boolean, dstatus text, rstatus text, resolved timestamptz,
+                              a1 text, a2 text, b1 text, b2 text) returns void language plpgsql as $$
+begin
+  perform pg_temp.mk_match(d, case when a2 is null then 'singles' else 'doubles' end, ranked, 'padel', a1, a2, b1, b2);
+  update duels set status = dstatus where id = pg_temp.x(d);
+  insert into duel_results (duel_id, submitted_by, submitted_side, score_a, score_b, status, confirm_by, resolved_at)
+    values (pg_temp.x(d), pg_temp.x(a1), 'A', 6, 2, rstatus, resolved + interval '1 day', resolved);
+end $$;
+select pg_temp.prior('48', true,  'finished',  'confirmed', '2027-02-05 12:00+00', '09', null, '0a', null); -- conta
+select pg_temp.prior('49', true,  'finished',  'confirmed', '2027-03-01 02:00+00', '0a', null, '09', null); -- conta: 28/02 23:00 BRT
+select pg_temp.prior('4a', true,  'finished',  'confirmed', '2027-02-01 02:00+00', '09', null, '0a', null); -- 31/01 23:00 BRT: janeiro
+select pg_temp.prior('4b', false, 'finished',  'confirmed', '2027-02-06 12:00+00', '09', null, '0a', null); -- amistoso
+select pg_temp.prior('4c', true,  'contested', 'contested', '2027-02-07 12:00+00', '09', null, '0a', null); -- contestado
+select pg_temp.prior('4d', true,  'finished',  'confirmed', '2027-02-08 12:00+00', '09', '0a', '0b', '0c'); -- mesmo lado
+select pg_temp.prior('4e', true,  'finished',  'confirmed', '2027-02-09 12:00+00', '09', null, '0b', null); -- outro adversário
+-- 2 anteriores que contam: o 3º ainda paga (28/02 23:30 BRT)
+select pg_temp.mk_match('4f', 'singles', true, 'padel', '09', null, '0a', null);
+select pg_temp.submit_until('4f', '09', 6, 4, '2027-03-01 02:30+00');
+select duel_confirm_result(pg_temp.x('4f'), pg_temp.x('0a'), '2027-03-01 02:30+00');
+do $$ begin
+  assert pg_temp.pt('4f', '09') = '12/win/false/2027-01-01', 'com 2 no mês ainda paga: ' || pg_temp.pt('4f', '09');
+  assert pg_temp.pt('4f', '0a') = '3/loss/false/2027-01-01';
+end $$;
+-- 3 anteriores no mês: o 4º vale, mas os DOIS gravam capped com 0, e o ranking conta o jogo
+select pg_temp.mk_match('50', 'singles', true, 'padel', '0a', null, '09', null);
+select pg_temp.submit_until('50', '0a', 6, 4, '2027-03-01 02:40+00');
+do $$
+declare r record; n int := 0;
+begin
+  for r in select * from duel_confirm_result(pg_temp.x('50'), pg_temp.x('09'), '2027-03-01 02:40+00') loop
+    assert r.points = 0 and r.capped, 'linha capped devolvida ' || r::text;
+    n := n + 1;
+  end loop;
+  assert n = 2;
+  assert pg_temp.pt('50', '0a') = '0/win/true/2027-01-01', 'vencedor no teto: ' || pg_temp.pt('50', '0a');
+  assert pg_temp.pt('50', '09') = '0/loss/true/2027-01-01';
+  assert pg_temp.st('0a', 'padel', 'singles', '2027-01-01') = '3/1/1', 'a vitória conta, os pontos não';
+  assert pg_temp.st('09', 'padel', 'singles', '2027-01-01') = '12/1/1';
+  assert (select status from duels where id = pg_temp.x('50')) = 'finished', 'o duelo continua válido';
+end $$;
+-- em dupla: 09 com 0d contra 0a com 0e. 09 e 0a estão no teto entre si; 0d e 0e não têm nada
+-- contra ninguém e recebem o valor cheio
+select pg_temp.mk_match('51', 'doubles', true, 'padel', '09', '0d', '0a', '0e');
+select pg_temp.submit_until('51', '0e', 6, 3, '2027-03-01 02:50+00');
+select duel_confirm_result(pg_temp.x('51'), pg_temp.x('0d'), '2027-03-01 02:50+00');
+do $$ begin
+  assert pg_temp.pt('51', '09') = '0/win/true/2027-01-01', 'teto vale em dupla';
+  assert pg_temp.pt('51', '0d') = '12/win/false/2027-01-01', 'o parceiro sem teto ganha cheio';
+  assert pg_temp.pt('51', '0a') = '0/loss/true/2027-01-01';
+  assert pg_temp.pt('51', '0e') = '3/loss/false/2027-01-01';
+end $$;
+-- em março (outro mês em BRT) o teto zera
+select pg_temp.mk_match('52', 'singles', true, 'padel', '09', null, '0a', null);
+select pg_temp.submit_until('52', '09', 6, 4, '2027-03-01 03:10+00');
+select duel_confirm_result(pg_temp.x('52'), pg_temp.x('0a'), '2027-03-01 03:10+00');
+do $$ begin
+  assert pg_temp.pt('52', '09') = '12/win/false/2027-01-01', 'mês novo em BRT, teto novo';
+end $$;
+
+-- ---------- (e) confirmar duas vezes não paga duas ----------
+do $$
+declare n int;
+begin
+  select count(*) into n from duel_confirm_result(pg_temp.x('40'), pg_temp.x('02'), '2027-02-10 15:30+00');
+  assert n = 0, 'confirmado: zero linhas';
+  -- qualquer chamada sobre o confirmado é inofensiva, até a de quem lançou
+  select count(*) into n from duel_confirm_result(pg_temp.x('40'), pg_temp.x('01'), '2027-02-10 15:30+00');
+  assert n = 0;
+  assert (select count(*) from duel_points where duel_id = pg_temp.x('40')) = 2, 'extrato sem duplicata';
+  assert pg_temp.st('01', 'padel', 'singles', '2027-01-01') = '12/1/0', 'cache contado uma vez';
+  assert pg_temp.st('02', 'padel', 'singles', '2027-01-01') = '3/0/1';
+  assert (select resolved_at from duel_results where duel_id = pg_temp.x('40')) = '2027-02-10 15:00+00', 'nada muda';
+end $$;
+-- contestar o que já foi confirmado: não aguarda mais nada
+select pg_temp.expect_error(pg_temp.contest_sql('40', '02'), 'DUEL_NOT_AWAITING');
+
+-- ---------- (f) quem lançou, e o parceiro dele, não confirmam nem contestam ----------
+select pg_temp.mk_match('53', 'singles', true, 'padel', '0b', null, '0c', null);
+select pg_temp.submit_until('53', '0b', 6, 4, '2027-02-13 15:00+00');
+select pg_temp.expect_error(pg_temp.confirm_sql('53', '0b', '2027-02-13 15:00+00'), 'DUEL_SAME_SIDE');
+select pg_temp.expect_error(pg_temp.contest_sql('53', '0b'), 'DUEL_SAME_SIDE');
+-- dupla (beach tennis): A = 0f (40 pontos) + 10 (sem linha); B = 11 (20) + 12 (30)
+insert into duel_standings (season_id, profile_id, sport, format, points, wins, losses)
+  select s.id, pg_temp.x(v.who), 'beach_tennis', 'doubles', v.pts, 1, 0
+    from duel_seasons s, (values ('0f', 40), ('11', 20), ('12', 30)) v(who, pts) where s.starts_on = '2027-01-01';
+select pg_temp.mk_match('54', 'doubles', true, 'beach_tennis', '0f', '10', '11', '12');
+select pg_temp.submit_until('54', '11', 2, 6, '2027-02-13 15:00+00');
+select pg_temp.expect_error(pg_temp.confirm_sql('54', '11', '2027-02-13 15:00+00'), 'DUEL_SAME_SIDE');
+select pg_temp.expect_error(pg_temp.confirm_sql('54', '12', '2027-02-13 15:00+00'), 'DUEL_SAME_SIDE');
+select pg_temp.expect_error(pg_temp.contest_sql('54', '12'), 'DUEL_SAME_SIDE');
+do $$
+declare n int;
+begin
+  assert (select status from duel_results where duel_id = pg_temp.x('54')) = 'pending', 'as recusas não mexeram';
+  -- o lado A confirma. B venceu; média de A = (40 + 0) / 2 = 20, menor que a de B = 25: sem bônus
+  -- (contando 10 como ausente a média de A seria 40 e daria bônus: "sem linha conta 0")
+  select count(*) into n from duel_confirm_result(pg_temp.x('54'), pg_temp.x('10'), '2027-02-13 15:00+00');
+  assert n = 4, 'os quatro pontuam';
+  assert pg_temp.pt('54', '11') = '12/win/false/2027-01-01', 'dupla não divide: ' || pg_temp.pt('54', '11');
+  assert pg_temp.pt('54', '12') = '12/win/false/2027-01-01';
+  assert pg_temp.pt('54', '0f') = '3/loss/false/2027-01-01';
+  assert pg_temp.pt('54', '10') = '3/loss/false/2027-01-01';
+  assert pg_temp.st('10', 'beach_tennis', 'doubles', '2027-01-01') = '3/0/1', 'quem não tinha linha ganha uma';
+  assert pg_temp.st('12', 'beach_tennis', 'doubles', '2027-01-01') = '42/2/0';
+end $$;
+-- dupla com bônus: 13 + 14 (sem linha, média 0) vencem 0f (43) + 10 (3), média 23: +4 a CADA um
+select pg_temp.mk_match('55', 'doubles', true, 'beach_tennis', '13', '14', '0f', '10');
+select pg_temp.submit_until('55', '0f', 6, 2, '2027-02-14 15:00+00');
+select duel_confirm_result(pg_temp.x('55'), pg_temp.x('14'), '2027-02-14 15:00+00');
+do $$ begin
+  assert pg_temp.pt('55', '13') = '16/win/false/2027-01-01', 'bônus de dupla para cada jogador';
+  assert pg_temp.pt('55', '14') = '16/win/false/2027-01-01';
+  assert pg_temp.pt('55', '0f') = '3/loss/false/2027-01-01';
+end $$;
+
+-- ---------- (g) 23:30 BRT do último dia do trimestre: temporada de BRT ----------
+select pg_temp.mk_match('56', 'singles', true, 'padel', '15', null, '16', null);
+select pg_temp.submit_until('56', '15', 6, 4, '2027-04-01 02:30+00');
+select duel_confirm_result(pg_temp.x('56'), pg_temp.x('16'), '2027-04-01 02:30+00');
+do $$ begin
+  assert pg_temp.pt('56', '15') = '12/win/false/2027-01-01', 'UTC já é abril, BRT ainda é 31/03: ' || pg_temp.pt('56', '15');
+  assert not exists (select 1 from duel_seasons where starts_on = '2027-04-01'), 'não abriu o trimestre seguinte';
+end $$;
+-- uma hora depois (00:30 BRT de 01/04) é o 2º trimestre, criado sob demanda
+select pg_temp.mk_match('57', 'singles', true, 'padel', '15', null, '16', null);
+select pg_temp.submit_until('57', '15', 6, 4, '2027-04-01 03:30+00');
+select duel_confirm_result(pg_temp.x('57'), pg_temp.x('16'), '2027-04-01 03:30+00');
+do $$ begin
+  assert pg_temp.pt('57', '15') = '12/win/false/2027-04-01';
+  assert (select (ends_on, status) from duel_seasons where starts_on = '2027-04-01') = ('2027-06-30'::date, 'active'::text);
+  assert pg_temp.st('15', 'padel', 'singles', '2027-04-01') = '12/1/0', 'ranking novo na temporada nova';
+  assert pg_temp.st('15', 'padel', 'singles', '2027-01-01') = '12/1/0', 'e o antigo fica';
+end $$;
+
+-- ---------- (h) confirmação vencida ----------
+select pg_temp.mk_match('58', 'singles', true, 'padel', '17', null, '18', null);
+select pg_temp.submit_until('58', '17', 6, 4, '2027-02-15 15:00+00');
+update duel_results set confirm_by = '2027-02-15 15:00+00' where duel_id = pg_temp.x('58');
+-- confirm_by = p_now já venceu (a janela é "antes de confirm_by")
+select pg_temp.expect_error(pg_temp.confirm_sql('58', '18', '2027-02-15 15:00+00'), 'DUEL_RESULT_EXPIRED');
+select pg_temp.expect_error(pg_temp.confirm_sql('58', '18', '2027-02-16 15:00+00'), 'DUEL_RESULT_EXPIRED');
+-- contestar também tem prazo (contra now(): a RPC de contestar não recebe p_now)
+update duel_results set confirm_by = now() - interval '1 minute' where duel_id = pg_temp.x('58');
+select pg_temp.expect_error(pg_temp.contest_sql('58', '18'), 'DUEL_RESULT_EXPIRED');
+do $$ begin
+  assert (select status from duel_results where duel_id = pg_temp.x('58')) = 'pending', 'quem expira é o cron';
+  assert (select status from duels where id = pg_temp.x('58')) = 'awaiting_confirmation';
+  assert not exists (select 1 from duel_points where duel_id = pg_temp.x('58')), 'vencido não pontua';
+end $$;
+-- e o que o cron expirou não se confirma mais
+update duel_results set status = 'expired', confirm_by = '2027-12-31' where duel_id = pg_temp.x('58');
+update duels set status = 'expired' where id = pg_temp.x('58');
+select pg_temp.expect_error(pg_temp.confirm_sql('58', '18', '2027-02-15 14:00+00'), 'DUEL_NOT_AWAITING');
+
+-- ---------- (i) contestar anula, sem pontos ----------
+select pg_temp.mk_match('59', 'singles', true, 'padel', '19', null, '1a', null);
+select duel_submit_result(pg_temp.x('59'), pg_temp.x('19'), 6, 4);
+do $$ begin
+  perform duel_contest_result(pg_temp.x('59'), pg_temp.x('1a'));
+  assert (select (status, resolved_at is not null, confirmed_by) from duel_results where duel_id = pg_temp.x('59'))
+       = ('contested'::text, true, null::uuid), 'resultado contestado';
+  assert (select status from duels where id = pg_temp.x('59')) = 'contested';
+  assert not exists (select 1 from duel_points where duel_id = pg_temp.x('59'));
+  assert not exists (select 1 from duel_standings where profile_id in (pg_temp.x('19'), pg_temp.x('1a')));
+  -- contestar de novo (duplo clique) não faz nada; confirmar o contestado não aguarda mais nada
+  perform duel_contest_result(pg_temp.x('59'), pg_temp.x('1a'));
+  assert (select status from duel_results where duel_id = pg_temp.x('59')) = 'contested';
+end $$;
+select pg_temp.expect_error(pg_temp.confirm_sql('59', '1a', now()), 'DUEL_NOT_AWAITING');
+
+-- ---------- jogador removido (conta apagada) ----------
+-- dupla: 1b + 1c contra 1d + 1e; 1d lança e APAGA a conta. submitted_by e a vaga dele viram
+-- nulos, mas o lado gravado no lançamento diz que o placar é do lado B
+select pg_temp.mk_match('5a', 'doubles', true, 'futevolei', '1b', '1c', '1d', '1e');
+select pg_temp.submit_until('5a', '1d', 3, 6, '2027-02-16 15:00+00');
+delete from profiles where id = pg_temp.x('1d');
+do $$ begin
+  assert (select submitted_by from duel_results where duel_id = pg_temp.x('5a')) is null;
+  assert (select (status, profile_id) from duel_seats where duel_id = pg_temp.x('5a') and side = 'B' and seat = 1)
+       = ('accepted'::text, null::uuid), 'vaga de jogador removido';
+end $$;
+-- o parceiro de quem lançou continua sendo do mesmo lado
+select pg_temp.expect_error(pg_temp.confirm_sql('5a', '1e', '2027-02-16 15:00+00'), 'DUEL_SAME_SIDE');
+do $$
+declare n int;
+begin
+  select count(*) into n from duel_confirm_result(pg_temp.x('5a'), pg_temp.x('1b'), '2027-02-16 15:00+00');
+  assert n = 3, 'só quem ainda existe pontua';
+  assert pg_temp.pt('5a', '1e') = '12/win/false/2027-01-01', 'o parceiro do removido ganha cheio';
+  assert pg_temp.pt('5a', '1b') = '3/loss/false/2027-01-01';
+  assert (select count(*) from duel_points where duel_id = pg_temp.x('5a')) = 3, 'sem linha para o removido';
+  assert (select status from duels where id = pg_temp.x('5a')) = 'finished';
+end $$;
+-- resultado SEM lado gravado (anterior à coluna): o lado sai da vaga de quem lançou...
+select pg_temp.mk_match('5b', 'singles', true, 'padel', '1f', null, '20', null);
+update duels set status = 'awaiting_confirmation' where id = pg_temp.x('5b');
+insert into duel_results (duel_id, submitted_by, score_a, score_b, confirm_by)
+  values (pg_temp.x('5b'), pg_temp.x('1f'), 6, 1, '2027-02-17 16:00+00');
+select pg_temp.expect_error(pg_temp.confirm_sql('5b', '1f', '2027-02-17 15:00+00'), 'DUEL_SAME_SIDE');
+select duel_confirm_result(pg_temp.x('5b'), pg_temp.x('20'), '2027-02-17 15:00+00');
+do $$ begin assert pg_temp.pt('5b', '1f') = '12/win/false/2027-01-01'; end $$;
+-- ...e sem lado nem autor (quem lançou apagou a conta), ninguém prova que é do outro lado: recusa
+select pg_temp.mk_match('5c', 'singles', true, 'padel', '21', null, '22', null);
+update duels set status = 'awaiting_confirmation' where id = pg_temp.x('5c');
+insert into duel_results (duel_id, submitted_by, score_a, score_b, confirm_by)
+  values (pg_temp.x('5c'), null, 6, 1, '2027-02-17 16:00+00');
+select pg_temp.expect_error(pg_temp.confirm_sql('5c', '21', '2027-02-17 15:00+00'), 'DUEL_SAME_SIDE');
+select pg_temp.expect_error(pg_temp.confirm_sql('5c', '22', '2027-02-17 15:00+00'), 'DUEL_SAME_SIDE');
+select pg_temp.expect_error(pg_temp.contest_sql('5c', '22'), 'DUEL_SAME_SIDE');
+do $$ begin
+  assert not exists (select 1 from duel_points where duel_id = pg_temp.x('5c'));
+end $$;
+
+-- ---------- segurança: security definer, search_path fixo, EXECUTE só do dono ----------
+do $$
+declare f text;
+begin
+  foreach f in array array['duel_submit_result(uuid, uuid, int, int)',
+                           'duel_confirm_result(uuid, uuid, timestamptz)',
+                           'duel_contest_result(uuid, uuid)',
+                           'duel_assert_opponent(uuid, uuid)'] loop
+    assert (select prosecdef from pg_proc where oid = f::regprocedure), f || ' não é security definer';
+    assert (select proconfig from pg_proc where oid = f::regprocedure) @> array['search_path=public'],
+      f || ' sem search_path = public';
+    assert not has_function_privilege('anon', f, 'execute'), 'anon executa ' || f;
+    assert not has_function_privilege('authenticated', f, 'execute'), 'authenticated executa ' || f;
+    assert not exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                        where p.oid = f::regprocedure and a.grantee = 0),
+      'PUBLIC executa ' || f;
+  end loop;
+end $$;
+select pg_temp.mk_match('5d', 'singles', true, 'padel', '23', null, '24', null);
+select duel_submit_result(pg_temp.x('5d'), pg_temp.x('23'), 6, 0);
+set role authenticated;
+do $$
+begin
+  begin
+    perform duel_submit_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024', 0, 6);
+    assert false, 'authenticated chamou duel_submit_result';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_confirm_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024');
+    assert false, 'authenticated chamou duel_confirm_result';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_contest_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024');
+    assert false, 'authenticated chamou duel_contest_result';
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+do $$
+begin
+  begin
+    perform duel_submit_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024', 0, 6);
+    assert false, 'anon chamou duel_submit_result';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_confirm_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024');
+    assert false, 'anon chamou duel_confirm_result';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_contest_result('00000000-0000-0000-0003-00000000005d', '00000000-0000-0000-0003-000000000024');
+    assert false, 'anon chamou duel_contest_result';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select status from duel_results where duel_id = pg_temp.x('5d')) = 'pending', 'as chamadas barradas não mexeram';
+  assert not exists (select 1 from duel_points where duel_id = pg_temp.x('5d'));
+end $$;
+
+-- ---------- CORRIDA: duas confirmações do MESMO placar ao mesmo tempo ----------
+-- Mesma técnica da corrida da vaga: dois `psql` de verdade em paralelo, largada conjunta, e quem
+-- ganha segura a transação 0,3 s (duelos.race-confirm.sql). Confere o estado FINAL: uma sessão
+-- paga as 4 linhas, a outra recebe zero linhas (o confirmado é idempotente, não erro), e o
+-- extrato e o cache contam o jogo uma vez só.
+create table race_ready (run text not null, profile_id uuid not null);
+create table race_log (run text not null, profile_id uuid not null, outcome text not null);
+create function race_wait_ready(p_run text, p_n int) returns void language plpgsql as $$
+declare t0 timestamptz := clock_timestamp();
+begin
+  while (select count(*) from race_ready where run = p_run) < p_n loop
+    if clock_timestamp() - t0 > interval '20 seconds' then
+      raise exception 'a outra sessão da corrida % não chegou', p_run;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+create function race_confirm(p_run text, p_duel uuid, p_profile uuid, p_at timestamptz) returns void language plpgsql as $$
+declare n int;
+begin
+  begin
+    select count(*) into n from duel_confirm_result(p_duel, p_profile, p_at);
+    perform pg_sleep(0.3);
+    insert into race_log values (p_run, p_profile, 'rows:' || n);
+  exception when others then
+    insert into race_log values (p_run, p_profile, sqlerrm);
+  end;
+end $$;
+
+-- 1) os dois do lado B confirmam juntos (dupla: 25 + 26 lançaram, 27 e 28 confirmam)
+select pg_temp.mk_match('5e', 'doubles', true, 'volei_praia', '25', '26', '27', '28');
+select pg_temp.submit_until('5e', '25', 6, 3, '2027-02-18 15:00+00');
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=dois-confirmam -v duel=00000000-0000-0000-0003-00000000005e -v who=00000000-0000-0000-0003-000000000027 -v at='2027-02-18 15:00+00' -f "$SQL_DIR/duelos.race-confirm.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=dois-confirmam -v duel=00000000-0000-0000-0003-00000000005e -v who=00000000-0000-0000-0003-000000000028 -v at='2027-02-18 15:00+00' -f "$SQL_DIR/duelos.race-confirm.sql" & wait
+-- 2) duplo clique: a MESMA pessoa duas vezes (simples: 29 lançou, 2a confirma)
+select pg_temp.mk_match('5f', 'singles', true, 'volei_praia', '29', null, '2a', null);
+select pg_temp.submit_until('5f', '29', 6, 3, '2027-02-18 15:00+00');
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=duplo-clique -v duel=00000000-0000-0000-0003-00000000005f -v who=00000000-0000-0000-0003-00000000002a -v at='2027-02-18 15:00+00' -f "$SQL_DIR/duelos.race-confirm.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=duplo-clique -v duel=00000000-0000-0000-0003-00000000005f -v who=00000000-0000-0000-0003-00000000002a -v at='2027-02-18 15:00+00' -f "$SQL_DIR/duelos.race-confirm.sql" & wait
+do $$
+declare r record;
+begin
+  for r in select * from (values ('dois-confirmam', '5e', 4), ('duplo-clique', '5f', 2)) v(run, d, players) loop
+    assert (select count(*) from race_ready where run = r.run) = 2, r.run || ': as duas sessões largaram';
+    assert (select count(*) from race_log where run = r.run) = 2, r.run || ': as duas sessões terminaram';
+    assert (select count(*) from race_log where run = r.run and outcome = 'rows:' || r.players) = 1,
+      r.run || ': exatamente uma pagou ' || (select string_agg(outcome, ',') from race_log where run = r.run);
+    assert (select count(*) from race_log where run = r.run and outcome = 'rows:0') = 1,
+      r.run || ': a outra recebeu zero linhas';
+    assert (select count(*) from duel_points where duel_id = pg_temp.x(r.d)) = r.players,
+      r.run || ': uma linha de extrato por jogador';
+    assert (select status from duels where id = pg_temp.x(r.d)) = 'finished';
+    assert (select confirmed_by from duel_results where duel_id = pg_temp.x(r.d))
+         = (select profile_id from race_log where run = r.run and outcome = 'rows:' || r.players),
+      r.run || ': quem pagou é quem ficou como confirmador (a perdedora não sobrescreve)';
+  end loop;
+  assert (select string_agg(pg_temp.st(w, 'volei_praia', 'doubles', '2027-01-01'), ',' order by w)
+            from unnest(array['25','26','27','28']) w) = '12/1/0,12/1/0,3/0/1,3/0/1', 'dupla: cache contado uma vez';
+  assert (select string_agg(pg_temp.st(w, 'volei_praia', 'singles', '2027-01-01'), ',' order by w)
+            from unnest(array['29','2a']) w) = '12/1/0,3/0/1', 'duplo clique: cache contado uma vez';
+end $$;
+drop function race_confirm(text, uuid, uuid, timestamptz);
+drop function race_wait_ready(text, int);
+drop table race_log, race_ready;
+
+-- rodar a migração de novo não muda nada (idempotente): coluna, check e privilégios intactos
+\ir ../../supabase/migrations/20261215120300_duelos_result_rpcs.sql
+do $$
+declare f text;
+begin
+  foreach f in array array['duel_submit_result(uuid, uuid, int, int)', 'duel_confirm_result(uuid, uuid, timestamptz)',
+                           'duel_contest_result(uuid, uuid)', 'duel_assert_opponent(uuid, uuid)'] loop
+    assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute'),
+      'revoke perdido ao reaplicar ' || f;
+  end loop;
+  assert (select count(*) from pg_constraint where conrelid = 'duel_results'::regclass and contype = 'c'
+            and pg_get_constraintdef(oid) like '%submitted_side%') = 1, 'um check só para submitted_side';
+  assert (select count(*) from duel_points where duel_id = pg_temp.x('40')) = 2;
+end $$;
+select pg_temp.expect_state(format('update duel_results set submitted_side = %L where duel_id = %L', 'C', pg_temp.x('40')), '23514');
