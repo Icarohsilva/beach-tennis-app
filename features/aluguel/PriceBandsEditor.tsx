@@ -68,9 +68,12 @@ export function PriceBandsEditor({
 
   function add(day: number) {
     const last = value.filter((b) => b.dayOfWeek === day).pop()
+    const start = last ? last.end : '08:00'
+    // Depois de uma faixa que já vai até 24:00 não cabe outra: o dia acabou.
+    if (start >= '24:00') return
     onChange([
       ...value,
-      { key: nextKey(), dayOfWeek: day, start: last ? last.end : '08:00', end: '22:00', price: '' },
+      { key: nextKey(), dayOfWeek: day, start, end: start < '22:00' ? '22:00' : '24:00', price: '' },
     ])
   }
 
@@ -105,7 +108,7 @@ export function PriceBandsEditor({
                     Copiar para os outros dias
                   </Button>
                 )}
-                <Button type="button" size="sm" variant="secondary" disabled={disabled} onClick={() => add(day)}>
+                <Button type="button" size="sm" variant="secondary" disabled={disabled || rows.some((b) => b.end >= '24:00')} onClick={() => add(day)}>
                   <Plus className="mr-1 h-4 w-4" aria-hidden /> Faixa
                 </Button>
               </div>

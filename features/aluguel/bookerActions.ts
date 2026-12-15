@@ -13,8 +13,7 @@ import { MAX_RECEIPT_BYTES, MIME_TO_EXT } from '@/lib/utils/receipt'
 import { sessionStartIso } from '@/lib/utils/sessionTime'
 import { openRefundForRental } from './refunds'
 import { rentalOwnerIds } from './owners'
-
-type Admin = ReturnType<typeof createAdminClient>
+import { releaseCouponUse } from './coupons'
 
 const NOT_FOUND = 'Reserva não encontrada.'
 const RECEIPT_TOO_LATE = 'O prazo para enviar o comprovante acabou.'
@@ -93,28 +92,6 @@ export async function uploadRentalReceipt(formData: FormData): Promise<{ error?:
 
   revalidateRental(one(rental.organizations)?.slug, rental.id)
   return {}
-}
-
-/**
- * Devolve um uso do cupom. Sem RPC de decremento, o update é otimista (só grava se o
- * contador não mudou desde a leitura) e tenta de novo algumas vezes. Best-effort: falhar
- * aqui custa um uso de cupom à arena, não dinheiro a ninguém.
- */
-async function releaseCouponUse(admin: Admin, couponId: string): Promise<void> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { data } = await admin.from('rental_coupons').select('id, uses').eq('id', couponId).maybeSingle()
-    const coupon = data as { id: string; uses: number } | null
-    if (!coupon || coupon.uses <= 0) return
-    const { data: done } = await admin
-      .from('rental_coupons')
-      .update({ uses: coupon.uses - 1 })
-      .eq('id', couponId)
-      .eq('uses', coupon.uses)
-      .select('id')
-      .maybeSingle()
-    if (done) return
-  }
-  console.error('[aluguel] não foi possível devolver o uso do cupom', { couponId })
 }
 
 function brDate(date: string): string {
@@ -198,6 +175,7 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
   if (payErr) console.error('[aluguel] pagamento pendente não foi marcado como falho', { rentalId, error: payErr.message })
 
   let refund = { amountCents: 0, walletRestoredCents: 0 }
+  let refundFailed = false
   try {
     const r = await openRefundForRental(admin, {
       orgId: rental.organization_id,
@@ -210,7 +188,9 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
       walletRestoredCents: r.walletRestoredCents,
     }
   } catch (e) {
-    // O horário já foi liberado; o estorno que faltou aparece no log para a arena acertar.
+    // O horário já foi liberado, mas o dinheiro devido NÃO ficou registrado: quem reservou
+    // e a dona precisam saber (a dona refaz o estorno pela ficha do aluguel, que é idempotente).
+    refundFailed = true
     console.error('[aluguel] estorno do cancelamento falhou', { rentalId, error: String(e) })
   }
 
@@ -223,7 +203,8 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
       type: 'rental_cancelled',
       title: 'Reserva de quadra cancelada',
       body: `${rental.customer_name} cancelou ${space?.name ?? 'a reserva'} em ${brDate(rental.date)}, `
-        + `das ${rental.start_time.slice(0, 5)} às ${rental.end_time.slice(0, 5)}. O horário está livre.`,
+        + `das ${rental.start_time.slice(0, 5)} às ${rental.end_time.slice(0, 5)}. O horário está livre.`
+        + (refundFailed ? ' Atenção: o estorno não foi registrado; refaça pela ficha do aluguel.' : ''),
       channels: ['inapp', 'push'],
     })
   } catch (e) {
@@ -232,6 +213,12 @@ export async function cancelRentalAsBooker(rentalId: string): Promise<{
 
   revalidateRental(one(rental.organizations)?.slug, rental.id)
   revalidatePath('/financeiro')
+  if (refundFailed) {
+    return {
+      error: 'Reserva cancelada, mas não conseguimos registrar o seu estorno. A arena foi avisada e vai refazer.',
+      refund,
+    }
+  }
   return { refund }
 }
 

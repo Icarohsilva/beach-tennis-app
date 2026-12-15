@@ -230,6 +230,17 @@ describe('cancelRentalAsBooker', () => {
     }))
   })
 
+  it('estorno devido que não grava aparece como erro (o aluguel já está cancelado)', async () => {
+    world.rental = rental({ status: 'confirmed', payment_method: 'mercadopago', hold_until: null })
+    vi.mocked(openRefundForRental).mockRejectedValue(new Error('insert falhou'))
+    const r = await cancelRentalAsBooker('r1')
+    expect(r.error).toMatch(/não conseguimos registrar o seu estorno/)
+    expect(updates.find((u) => u.table === 'rentals')?.row).toMatchObject({ status: 'cancelled' })
+    expect(notifyUsers).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      body: expect.stringContaining('refaça pela ficha'),
+    }))
+  })
+
   it('ainda em holding: devolve o uso do cupom e marca o pagamento pendente como failed', async () => {
     world.rental = rental({ coupon_id: 'c1', payment_method: 'mercadopago' })
     world.coupon = { id: 'c1', uses: 3 }
