@@ -7,17 +7,13 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
+import { safeNext as sharedSafeNext } from '@/lib/utils/safeNext'
 import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
 
-/**
- * Só caminho relativo desta origem. `//host` e `https://host` são recusados:
- * `next` vem da URL, e repassá-lo cru é redirect aberto — a mesma guarda de
- * app/(public)/t/[id]/cadastrar/page.tsx.
- */
+/** `next` vem da URL: só caminho desta origem (ver lib/utils/safeNext.ts). */
 function safeNext(raw: string | null): string | null {
-  if (!raw) return null
-  if (!raw.startsWith('/') || raw.startsWith('//')) return null
-  return raw
+  const v = sharedSafeNext(raw, '')
+  return v || null
 }
 
 function LoginInner() {

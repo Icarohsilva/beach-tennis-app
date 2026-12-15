@@ -105,7 +105,10 @@ export function middleware(request: NextRequest) {
     // convite não diz mais o que era.
     pathname.startsWith('/d/') ||
     // Página de um day use (o flyer com as datas dentro), divulgada no grupo.
-    pathname.startsWith('/dayuse/')
+    pathname.startsWith('/dayuse/') ||
+    // Reserva pública de quadra (/reservar/[slug]): o link que a arena divulga.
+    // Ver a página exige conta só na hora de pagar.
+    pathname.startsWith('/reservar/')
   ) {
     return finalizar(NextResponse.next())
   }
