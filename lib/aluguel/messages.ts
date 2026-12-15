@@ -90,7 +90,7 @@ export interface RentalWhatsAppInput {
   start: string
   end: string
   totalCents: number
-  kind: 'cobranca' | 'confirmacao' | 'cancelamento'
+  kind: 'cobranca' | 'confirmacao' | 'cancelamento' | 'comprovante_recebido'
   reason?: string
   link?: string
 }
@@ -100,6 +100,10 @@ export function rentalWhatsAppText(r: RentalWhatsAppInput): string {
   const quando = `${r.spaceName}, ${shortDay(r.date)}, ${r.start.slice(0, 5)}–${r.end.slice(0, 5)}`
   const valor = brl(r.totalCents)
   const first = r.customerName.trim().split(/\s+/)[0] || 'tudo bem'
+  if (r.kind === 'comprovante_recebido') {
+    return `Oi, ${first}! Recebemos o seu comprovante do aluguel de ${quando} e estamos conferindo. `
+      + 'O horário fica seu até a conferência.'
+  }
   if (r.kind === 'confirmacao') {
     return `Oi, ${first}! Seu aluguel está confirmado: ${quando} (${valor}). Até lá!`
   }

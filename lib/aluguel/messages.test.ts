@@ -118,6 +118,12 @@ describe('rentalWhatsAppText', () => {
   it('cancelamento leva o motivo', () => {
     expect(rentalWhatsAppText({ ...base, kind: 'cancelamento', reason: 'chuva' })).toContain('Motivo: chuva.')
   })
+  it('comprovante recebido não diz que está confirmado', () => {
+    const t = rentalWhatsAppText({ ...base, kind: 'comprovante_recebido' })
+    expect(t).toContain('conferindo')
+    expect(t).toContain('horário fica seu')
+    expect(t).not.toMatch(/confirmado/i)
+  })
   it('whatsAppUrl põe o DDI 55', () => {
     expect(whatsAppUrl('(31) 99999-0000', 'oi')).toBe('https://wa.me/5531999990000?text=oi')
   })

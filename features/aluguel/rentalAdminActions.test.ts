@@ -30,6 +30,7 @@ interface Op { table: string; kind: 'update'; row: Row; eqs: Array<[string, unkn
 let rental: Row | null
 let updateHit: boolean
 let payRows: boolean
+let payError: { message: string } | null
 let ops: Op[]
 let rentalSelectEqs: Array<[string, unknown]>
 
@@ -49,7 +50,7 @@ function fakeAdmin() {
         return Promise.resolve({ data: table === 'rentals' ? rental : null, error: null })
       }
       b.then = (ok: (v: unknown) => unknown) =>
-        Promise.resolve({ data: op && table === 'payments' && payRows ? [{ id: 'p1' }] : null, error: null }).then(ok)
+        Promise.resolve({ data: op && table === 'payments' && payRows ? [{ id: 'p1' }] : null, error: op && table === 'payments' ? payError : null }).then(ok)
       return b
     },
   }
@@ -69,6 +70,7 @@ beforeEach(() => {
   rental = base()
   updateHit = true
   payRows = true
+  payError = null
   ops = []
   rentalSelectEqs = []
   vi.clearAllMocks()
@@ -192,6 +194,12 @@ describe('markRentalPaidOnSite', () => {
     const r = await cancelRentalAsArena('r1', 'chuva')
     expect(r.offAppCents).toBe(12000)
     expect(r.refund?.amountCents).toBe(0)
+  })
+
+  it('falha ao atualizar a cobrança da arena aparece como erro', async () => {
+    rental = onSite()
+    payError = { message: 'db' }
+    expect((await markRentalPaidOnSite('r1', 'dinheiro')).error).toMatch(/cobrança na arena não foi atualizada/)
   })
 
   it('forma de pagamento inválida', async () => {

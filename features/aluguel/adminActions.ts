@@ -525,6 +525,8 @@ export async function markRentalPaidOnSite(
     .eq('status', 'pending')
   if (payErr) {
     console.error('[aluguel] cobrança na arena não foi marcada como paga', { rentalId, error: payErr.message })
+    refreshRental(rental.id, one(rental.organizations)?.slug ?? null)
+    return { error: 'Baixa registrada no aluguel, mas a cobrança na arena não foi atualizada. Avise o suporte.' }
   }
 
   refreshRental(rental.id, one(rental.organizations)?.slug ?? null)

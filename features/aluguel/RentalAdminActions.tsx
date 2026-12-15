@@ -104,7 +104,7 @@ export function RentalAdminActions({ rental, spaceName, hasRefund, orgSlug }: Pr
     if (ok) run(() => cancelRentalAsArena(r.id, text), 'Aluguel cancelado.')
   }
 
-  const wa = (kind: 'cobranca' | 'confirmacao' | 'cancelamento') =>
+  const wa = (kind: 'cobranca' | 'confirmacao' | 'cancelamento' | 'comprovante_recebido') =>
     r.customer_phone
       ? whatsAppUrl(
           r.customer_phone,
@@ -121,10 +121,10 @@ export function RentalAdminActions({ rental, spaceName, hasRefund, orgSlug }: Pr
           }),
         )
       : null
-  // Comprovante em análise não é cobrança (o cliente já pagou): só avisar da confirmação.
+  // Comprovante em análise não é cobrança (o cliente já pagou) nem confirmação (ainda não conferiu).
   const waKind =
     r.status === 'cancelled' ? 'cancelamento'
-      : receiptToCheck ? 'confirmacao'
+      : receiptToCheck ? 'comprovante_recebido'
       : payOnSite || r.status === 'holding' ? 'cobranca'
       : 'confirmacao'
   const waUrl = wa(waKind)
