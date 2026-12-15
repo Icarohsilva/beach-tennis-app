@@ -32,6 +32,9 @@ import { AgendaBench } from './AgendaBench'
 import { RetroCardView } from '@/features/retrospectiva/RetroCardView'
 import { OrgRetroView } from '@/features/retrospectiva/OrgRetroView'
 import { ShareCardButton } from '@/features/retrospectiva/ShareCardButton'
+import { AdminBottomNav } from '@/components/nav/AdminBottomNav'
+import { AdminSidebar } from '@/components/nav/AdminSidebar'
+import { buildAdminNav } from '@/lib/nav/adminNav'
 // Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
@@ -215,6 +218,31 @@ function MolduraDeck({ card }: { card: RetroCard }) {
 }
 
 /** Um bloco medido. O `data-rig` é o que o Playwright itera. */
+// Menu do admin no pior caso: o DONO vê o Mais mais cheio (10 atalhos na folha), e o nome da
+// academia tem 60 letras para apertar o cabeçalho da folha (nome truncado contra o Sair).
+const ADMIN_NAV = buildAdminNav({ isOwner: true, allowed: true })
+const ARENA_60 = 'Associação Esportiva e Recreativa de Beach Tennis Praia do S'
+
+/**
+ * A "tela do celular" da bancada. A barra e a folha do admin são `fixed`; o `transform` faz
+ * deste quadro o bloco de contenção delas, então `inset-x-0 bottom-0` resolve contra o quadro
+ * e não contra a página. Sem ele a barra grudaria no pé da janela do teste e ficaria fora de
+ * qualquer medição por bloco. Sem `mx` próprio: o pai desfaz o respiro do bloco (`-mx-4`) para o
+ * quadro ter a largura da tela, como o aparelho tem. A altura do quadro deve ser a do viewport
+ * do teste, porque a folha limita a própria altura em `100dvh`.
+ */
+function TelaDoCelular({ alturaPx, children }: { alturaPx: number; children: React.ReactNode }) {
+  return (
+    <div
+      data-rig-tela
+      className="relative overflow-hidden border-y border-surface-border bg-surface [transform:translateZ(0)]"
+      style={{ height: alturaPx }}
+    >
+      {children}
+    </div>
+  )
+}
+
 function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) {
   return (
     <section data-rig={nome} className="border-b border-surface-border p-4">
@@ -237,6 +265,25 @@ export default function BancadaResponsiva() {
   return (
     <div className="min-h-screen bg-surface text-white">
       <div className="mx-auto max-w-2xl">
+        {/* Menu lateral do admin (só md+). É o PRIMEIRO bloco para o teste medir o Sair sem rolar
+            a página, e o irmão de 2400px dá ao `sticky top-0 h-screen` o que rolar: sem ele a
+            bancada não distinguiria um menu fixo de um que sobe junto com a página. */}
+        <Bloco nome="admin-menu-lateral">
+          <div className="hidden md:flex">
+            <AdminSidebar
+              nav={ADMIN_NAV}
+              orgName={ARENA_60}
+              orgSlug="arena-sol"
+              logoUrl={null}
+              personName="Maria Fernanda Albuquerque Cavalcanti"
+              roleLabel="Dono"
+            />
+            <div className="h-[2400px] min-w-0 flex-1 border-l border-surface-border bg-surface-card/30 p-4 text-xs text-slate-500">
+              conteúdo da página (2400px) para o menu lateral ter o que rolar ao lado
+            </div>
+          </div>
+        </Bloco>
+
         <Bloco nome="hero-header">
           <HeroHeader
             name="Icaro"
@@ -349,6 +396,31 @@ export default function BancadaResponsiva() {
             de AgendaBench; a grade rola dentro do próprio contêiner, a página não. */}
         <Bloco nome="agenda-quadras">
           <AgendaBench />
+        </Bloco>
+
+        {/* Barra de baixo do admin (celular): quadro baixo, só a pílula. */}
+        <Bloco nome="admin-barra">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <AdminBottomNav nav={ADMIN_NAV} orgName={ARENA_60} orgSlug="arena-sol" roleLabel="Dono" />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* A folha "Mais" aberta, num quadro com a altura do iPhone SE (568px, a mesma que o
+            teste põe no viewport): é o celular mais baixo, onde a grade precisa rolar. */}
+        <Bloco nome="admin-mais">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={568}>
+              <AdminBottomNav
+                nav={ADMIN_NAV}
+                orgName={ARENA_60}
+                orgSlug="arena-sol"
+                roleLabel="Dono"
+                initialOpen
+              />
+            </TelaDoCelular>
+          </div>
         </Bloco>
 
         {/* Cartões do deck do aluno no pior caso, um por moldura de 100dvh (a altura do viewport). */}

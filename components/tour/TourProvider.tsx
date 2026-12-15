@@ -18,9 +18,10 @@ export function TourProvider({
   const pathname = usePathname()
   const startedRef = useRef(false)
 
-  // Resolve o alvo VISÍVEL. O mesmo data-tour existe no menu lateral (desktop,
-  // hidden no mobile) e na lista do menu hambúrguer (mobile). getClientRects()
-  // ignora elementos display:none e lida corretamente com position:fixed.
+  // Resolve o alvo VISÍVEL. O mesmo data-tour existe no menu lateral (desktop, hidden no
+  // celular) e na barra de baixo / folha "Mais" (celular, hidden no desktop). getClientRects()
+  // ignora elementos display:none e lida corretamente com position:fixed. Alvo ausente (o
+  // professor não tem Financeiro) devolve undefined e o driver.js mostra o aviso solto.
   function resolveVisible(selector: string): HTMLElement {
     const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector))
     return nodes.find((n) => n.getClientRects().length > 0) ?? nodes[0]
@@ -29,39 +30,38 @@ export function TourProvider({
   function runTour(markOnFinish: boolean) {
     const isMobile =
       typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-    // No mobile o menu admin fica no hambúrguer: abrimos a lista antes de guiar.
+    // No celular o menu do admin é a barra de baixo + a folha "Mais". Os alvos da barra estão
+    // sempre à vista; os da folha só existem com ela aberta. Por isso cada passo decide, ANTES
+    // de medir o alvo, se a folha abre ou fecha (a folha reage ao evento de forma síncrona).
     const needsMobileMenu = variant === 'admin' && isMobile
 
     const steps = getTourSteps(variant).map((s) => ({
-      element: s.element ? () => resolveVisible(s.element!) : undefined,
+      element: s.element
+        ? () => {
+            if (needsMobileMenu) {
+              window.dispatchEvent(new Event(s.menu === 'mais' ? 'tour:admin-menu-open' : 'tour:admin-menu-close'))
+            }
+            return resolveVisible(s.element!)
+          }
+        : undefined,
       popover: {
         title: s.popover.title,
         description: s.popover.description,
       },
     }))
 
-    const start = () => {
-      const d: Driver = driver({
-        showProgress: true,
-        nextBtnText: 'Próximo',
-        prevBtnText: 'Voltar',
-        doneBtnText: 'Concluir',
-        steps,
-        onDestroyed: () => {
-          if (needsMobileMenu) window.dispatchEvent(new Event('tour:admin-menu-close'))
-          if (markOnFinish) void markTourSeen(variant)
-        },
-      })
-      d.drive()
-    }
-
-    if (needsMobileMenu) {
-      window.dispatchEvent(new Event('tour:admin-menu-open'))
-      // dá um tick pro dropdown renderar antes de destacar o 1º item
-      setTimeout(start, 150)
-    } else {
-      start()
-    }
+    const d: Driver = driver({
+      showProgress: true,
+      nextBtnText: 'Próximo',
+      prevBtnText: 'Voltar',
+      doneBtnText: 'Concluir',
+      steps,
+      onDestroyed: () => {
+        if (needsMobileMenu) window.dispatchEvent(new Event('tour:admin-menu-close'))
+        if (markOnFinish) void markTourSeen(variant)
+      },
+    })
+    d.drive()
   }
 
   // Auto-start no primeiro login (uma vez por montagem).
