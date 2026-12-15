@@ -4,19 +4,15 @@ import { headers } from 'next/headers'
 import { Sparkles, Clock } from 'lucide-react'
 import { createAdminClient, getStaffContext, getAuthUser } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { LogoutButton } from '@/components/ui/LogoutButton'
 import { Logo } from '@/components/ui/Logo'
-import { AdminMobileNav } from '@/components/ui/AdminMobileNav'
+import { AdminSidebar } from '@/components/nav/AdminSidebar'
+import { AdminBottomNav } from '@/components/nav/AdminBottomNav'
 import { AuroraBackground } from '@/components/ui/AuroraBackground'
-import { canAccessArea, type AdminArea } from '@/lib/org/permissions'
+import { buildAdminNav } from '@/lib/nav/adminNav'
 import { getPlatformAccess } from '@/lib/billing/access'
 import { accentVars } from '@/lib/branding/theme'
-import { PoweredBy } from '@/components/ui/PoweredBy'
-import { LegalFooterLinks } from '@/components/ui/LegalFooterLinks'
 import { SuspendedNotice } from '@/components/ui/SuspendedNotice'
 import { TourProvider } from '@/components/tour/TourProvider'
-import { HelpButton } from '@/components/tour/HelpButton'
-import { ToolsLink } from '@/features/ferramentas/ToolsLink'
 import { InstallGate } from '@/components/pwa/InstallGate'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -53,7 +49,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const { data: tourProfile } = await adminClient
     .from('profiles')
-    .select('tour_admin_seen_at')
+    .select('tour_admin_seen_at, full_name')
     .eq('id', ctx.userId)
     .single()
 
@@ -78,35 +74,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const trialDaysLabel =
     access.daysLeft <= 0 ? 'hoje' : access.daysLeft === 1 ? 'em 1 dia' : `em ${access.daysLeft} dias`
 
-  // area = chave usada por canAccessArea pra decidir se professor vê o item.
-  const allNav: { href: string; label: string; area: AdminArea }[] = [
-    { href: '/admin/dashboard', label: 'Dashboard', area: 'dashboard' },
-    { href: '/admin/alunos', label: 'Alunos', area: 'alunos' },
-    { href: '/admin/grade', label: 'Grade de Aulas', area: 'aulas' },
-    { href: '/admin/agenda', label: 'Agenda de quadras', area: 'aulas' },
-    { href: '/admin/wellhub', label: 'Controle Wellhub', area: 'wellhub' },
-    { href: '/admin/relatorios', label: 'Relatórios', area: 'relatorios' },
-    { href: '/admin/retrospectiva', label: 'Retrospectiva', area: 'retrospectiva' },
-    { href: '/admin/financeiro', label: 'Financeiro', area: 'financeiro' },
-    { href: '/admin/notificacoes', label: 'Notificações', area: 'notificacoes' },
-    { href: '/admin/torneios', label: 'Torneios', area: 'torneios' },
-    { href: '/admin/liga', label: 'Liga', area: 'liga' },
-    { href: '/admin/integracoes', label: 'Integrações', area: 'integracoes' },
-    { href: '/admin/configuracoes', label: 'Configurações', area: 'configuracoes' },
-    { href: '/admin/equipe', label: 'Equipe', area: 'equipe' },
-  ]
-  // Academia bloqueada só enxerga a página de assinatura: sem menu, sem link para
-  // clicar. O gate por página (lib/billing/guard.ts) é quem garante o bloqueio de
-  // fato — esconder o menu é a parte visível, não a tranca.
-  const navLinks = access.allowed ? allNav.filter((l) => canAccessArea(l.area, isOwner)) : []
-
-  const tourTargets: Record<string, string> = {
-    '/admin/dashboard': 'tour-admin-dashboard',
-    '/admin/alunos': 'tour-admin-cadastro',
-    '/admin/torneios': 'tour-admin-torneios',
-    '/admin/financeiro': 'tour-admin-financeiro',
-    '/admin/configuracoes': 'tour-admin-config',
-  }
+  // O menu inteiro (itens, grupos, barra do celular, filtro por papel) vem de um modelo só,
+  // lib/nav/adminNav.ts, lido pelo menu lateral, pela barra de baixo e pelo tour. Academia
+  // bloqueada só enxerga a página de assinatura: o modelo devolve vazio, sem link para clicar.
+  // O gate por página (lib/billing/guard.ts) é quem garante o bloqueio de fato; esconder o menu
+  // é a parte visível, não a tranca.
+  const nav = buildAdminNav({ isOwner, allowed: access.allowed })
+  const roleLabel = isOwner ? 'Dono' : 'Professor'
+  const orgName = org?.name ?? 'Painel Admin'
+  const orgSlug = org?.slug ?? ''
 
   return (
     <div
@@ -114,49 +90,27 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       className="min-h-screen bg-surface text-white flex flex-col md:flex-row"
     >
       <AuroraBackground />
-      <aside className="glass w-64 border-r border-white/[0.07] min-h-screen hidden md:flex flex-col">
-        <div className="bg-gradient-to-br from-brand-600 to-brand-800 px-4 py-5 mb-2">
-          <div className="flex items-start justify-between">
-            <Logo variant="icon" size="sm" logoUrl={org?.logo_url ?? null} orgName={org?.name ?? undefined} />
-            <div className="flex items-center gap-1.5">
-              <ToolsLink area="admin" />
-              <HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />
-            </div>
-          </div>
-          <span className="text-sm font-bold text-white mt-1 block truncate">
-            {org?.name ?? 'Painel Admin'}
-          </span>
-          <span className="text-xs text-white/70 block">Painel Admin</span>
-        </div>
-        <div className="px-4 pb-4 flex flex-col flex-1">
-          <nav className="flex flex-col gap-1 text-sm text-slate-400 flex-1">
-            {navLinks.map(link => (
-              <Link key={link.href} href={link.href} data-tour={tourTargets[link.href]} className="px-3 py-2 rounded hover:bg-surface-border hover:text-white transition-colors">
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-          <LogoutButton className="mt-4 px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-900/20 rounded transition-colors text-left w-full">
-            Sair
-          </LogoutButton>
-          <PoweredBy className="mt-3" />
-          <LegalFooterLinks className="mt-2" />
-        </div>
-      </aside>
-      <AdminMobileNav
-        links={navLinks}
-        tourTargets={tourTargets}
-        helpSlot={
-          <>
-            <ToolsLink area="admin" />
-            <HelpButton variant="admin" inline orgName={org?.name} orgSlug={org?.slug} />
-          </>
-        }
+      <AdminSidebar
+        nav={nav}
+        orgName={orgName}
+        orgSlug={orgSlug}
+        logoUrl={org?.logo_url ?? null}
+        personName={tourProfile?.full_name ?? null}
+        roleLabel={roleLabel}
       />
+      {/* Topo do celular: só a marca. O admin não tem sino ("Notificações" é a tela de enviar
+          avisos), e Ajuda e Ferramentas moram na folha "Mais" da barra de baixo. */}
+      <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-surface-border bg-surface-card px-4 md:hidden">
+        <Logo variant="icon" size="sm" logoUrl={org?.logo_url ?? null} orgName={org?.name ?? undefined} />
+        <span className="min-w-0 truncate text-sm font-semibold text-white">{orgName}</span>
+      </header>
       {/* p-4 em celular: o p-6 fixo cobrava 48px de padding horizontal, sobrando
           272px de conteúdo em 320px — era um imposto sobre TODA tela do admin, e a
-          causa de metade dos estouros de tabela e de grade de 3 colunas. */}
-      <main className="min-w-0 flex-1 p-4 sm:p-6 mt-14 md:mt-0">
+          causa de metade dos estouros de tabela e de grade de 3 colunas.
+          O respiro de baixo (6rem + área segura) é da barra flutuante do celular, que não
+          ocupa espaço no fluxo. Por isso `sm:px-6 sm:pt-6` e não `sm:p-6`: este zeraria o
+          respiro entre 640 e 767px, onde a barra ainda aparece (o corte dela é o `md`). */}
+      <main className="min-w-0 flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-6">
         <InstallGate manual="academia" />
         {isTrialing && (
           <div
@@ -200,6 +154,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         )}
         {children}
       </main>
+      <AdminBottomNav nav={nav} orgName={orgName} orgSlug={orgSlug} roleLabel={roleLabel} />
       <TourProvider variant="admin" seenAt={tourProfile?.tour_admin_seen_at ?? null} />
     </div>
   )
