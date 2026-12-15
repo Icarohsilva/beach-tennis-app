@@ -331,15 +331,17 @@ export async function confirmRentalReceipt(rentalId: string): Promise<{ error?: 
   if (error) return { error: 'Não foi possível confirmar. Tente de novo.' }
   if (!updated) return { error: 'Esse aluguel mudou de estado. Recarregue a página.' }
 
-  const { error: payErr } = await admin
+  const { data: paidRows, error: payErr } = await admin
     .from('payments')
     .update({ status: 'paid', paid_at: nowIso, settled_by: g.userId, settled_method: 'pix' })
     .eq('rental_id', rental.id)
     .eq('type', 'court_rental')
     .eq('gateway', 'pix_manual')
     .eq('status', 'pending')
-  if (payErr) {
-    console.error('[aluguel] pagamento do PIX não foi marcado como pago', { rentalId, error: payErr.message })
+    .select('id')
+  // Nenhuma linha atualizada = o estorno não saberia que o PIX entrou: avisa como erro.
+  if (payErr || !paidRows || paidRows.length === 0) {
+    console.error('[aluguel] pagamento do PIX não foi marcado como pago', { rentalId, error: payErr?.message ?? 'nenhuma linha' })
     refreshRental(rental.id, one(rental.organizations)?.slug ?? null)
     return { error: 'Aluguel confirmado, mas o registro do pagamento falhou. Avise o suporte antes de cancelar.' }
   }
@@ -476,11 +478,12 @@ export async function rejectRentalReceipt(rentalId: string, reason: string): Pro
 /**
  * Baixa de aluguel pago NA ARENA (dinheiro, PIX na hora, maquininha).
  *
- * A liquidação fica no aluguel (`payment_status 'paid'` + `paid_method`). O `payments` do
- * aluguel NÃO vira `paid`: o estorno lê `payments` pagos como "o que entrou pelo app" e
- * abriria um PIX de devolução para dinheiro que a dona recebeu na mão — quem devolve o que
- * foi pago na arena é a arena (`offAppCents` no cancelamento). A fase 6 (caixa) lê as duas
- * fontes. Só `payment_status 'pending'` + `payment_method 'on_site'`.
+ * A liquidação fica no aluguel (`payment_status 'paid'` + `paid_method`) e a cobrança
+ * `gateway 'on_site'` do aluguel (quando existe) vira `paid` com `settled_by`/`settled_method`,
+ * para não sobrar cobrança pendente em /financeiro. `getRentalPayment` ignora
+ * `gateway 'on_site'`: dinheiro recebido na mão nunca abre PIX de estorno — quem devolve é a
+ * arena (`offAppCents` no cancelamento). Só `payment_status 'pending'` + `payment_method
+ * 'on_site'`.
  */
 export async function markRentalPaidOnSite(
   rentalId: string,
@@ -512,6 +515,17 @@ export async function markRentalPaidOnSite(
   )
   if (error) return { error: 'Não foi possível dar baixa. Tente de novo.' }
   if (!updated) return { error: 'Esse aluguel mudou de estado. Recarregue a página.' }
+
+  const { error: payErr } = await admin
+    .from('payments')
+    .update({ status: 'paid', paid_at: new Date().toISOString(), settled_by: g.userId, settled_method: method })
+    .eq('rental_id', rental.id)
+    .eq('type', 'court_rental')
+    .eq('gateway', 'on_site')
+    .eq('status', 'pending')
+  if (payErr) {
+    console.error('[aluguel] cobrança na arena não foi marcada como paga', { rentalId, error: payErr.message })
+  }
 
   refreshRental(rental.id, one(rental.organizations)?.slug ?? null)
   return {}

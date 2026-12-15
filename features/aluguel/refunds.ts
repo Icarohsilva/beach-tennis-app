@@ -49,7 +49,10 @@ export async function getRentalPayment(client: AdminClient, rentalId: string): P
       .from('payments')
       .select('amount, gateway_payment_id')
       .eq('rental_id', rentalId)
-      .eq('status', 'paid'),
+      .eq('status', 'paid')
+      // Dinheiro recebido NA ARENA (baixa da dona) não entrou pelo app: devolver é com a
+      // arena (offAppCents), nunca por um PIX de estorno.
+      .neq('gateway', 'on_site'),
     client
       .from('wallet_transactions')
       .select('amount_cents')

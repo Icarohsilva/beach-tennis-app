@@ -91,7 +91,7 @@ export async function getRentalForBooker(
   const byKey = new Map(((settings ?? []) as { key: string; value: string | null }[]).map((r) => [r.key, r.value?.trim() || null]))
 
   const refunds = await getStudentRefunds(client, { studentId: userId, orgId: rental.organization_id })
-  const refund = refunds[0] ?? null
+  const refund = refunds.find((r) => r.rental_id === rental.id) ?? null
 
   return {
     ...(rental as Rental),
@@ -139,6 +139,7 @@ export type RentalForAdmin = Rental & {
   refund: AdminRefund | null
   /** URL assinada (10 min) do comprovante no bucket privado. */
   receiptSignedUrl: string | null
+  orgSlug: string | null
 }
 
 /**
@@ -152,12 +153,12 @@ export async function getRentalForAdmin(
 ): Promise<RentalForAdmin | null> {
   const { data } = await client
     .from('rentals')
-    .select('*, spaces(name, number)')
+    .select('*, spaces(name, number), organizations(slug)')
     .eq('id', rentalId)
     .eq('organization_id', orgId)
     .maybeSingle()
   if (!data) return null
-  const { spaces, ...rental } = data as Rental & { spaces: unknown }
+  const { spaces, organizations, ...rental } = data as Rental & { spaces: unknown; organizations: unknown }
 
   const [prof, refunds, signed] = await Promise.all([
     rental.booker_id
@@ -171,8 +172,9 @@ export async function getRentalForAdmin(
   return {
     ...(rental as Rental),
     spaceName: spaceNameOf(spaces),
+    orgSlug: ((Array.isArray(organizations) ? organizations[0] : organizations) as { slug?: string } | null)?.slug ?? null,
     bookerName: (prof.data as { full_name: string } | null)?.full_name ?? null,
-    refund: refunds[0] ?? null,
+    refund: refunds.find((r) => r.rental_id === rental.id) ?? null,
     receiptSignedUrl: (signed.data as { signedUrl?: string } | null)?.signedUrl ?? null,
   }
 }

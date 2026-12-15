@@ -10,6 +10,7 @@ import { WhatsAppButton } from '@/components/ui/WhatsAppButton'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { formatBRL } from '@/lib/aluguel/reservarView'
 import { rentalWhatsAppText, whatsAppUrl } from '@/lib/aluguel/messages'
+import { getSiteUrl } from '@/lib/utils/siteUrl'
 import type { Rental } from '@/types'
 import {
   cancelRentalAsArena,
@@ -26,9 +27,11 @@ interface Props {
   spaceName: string
   /** Já existe estorno gravado para este aluguel. */
   hasRefund: boolean
+  /** Slug da arena, para o link da reserva na mensagem de cobrança. */
+  orgSlug?: string | null
 }
 
-export function RentalAdminActions({ rental, spaceName, hasRefund }: Props) {
+export function RentalAdminActions({ rental, spaceName, hasRefund, orgSlug }: Props) {
   const router = useRouter()
   const { confirm, dialog } = useConfirm()
   const [pending, startTransition] = useTransition()
@@ -39,7 +42,9 @@ export function RentalAdminActions({ rental, spaceName, hasRefund }: Props) {
   const open = r.status === 'holding' || r.status === 'confirmed'
   const receiptToCheck = r.status === 'holding' && r.payment_method === 'pix_manual' && !!r.receipt_uploaded_at
   const payOnSite = open && r.payment_status === 'pending' && r.payment_method === 'on_site'
-  const redoRefund = r.status === 'cancelled' && !!r.booker_id && !hasRefund
+  // Só há o que refazer quando houve dinheiro: pago, ou carteira usada.
+  const moneyInvolved = r.total_cents > 0 && (r.payment_status === 'paid' || r.wallet_cents > 0)
+  const redoRefund = r.status === 'cancelled' && !!r.booker_id && !hasRefund && moneyInvolved
 
   function run(fn: () => Promise<{ error?: string; offAppCents?: number }>, ok: string) {
     setError('')
@@ -112,10 +117,16 @@ export function RentalAdminActions({ rental, spaceName, hasRefund }: Props) {
             totalCents: r.total_cents,
             kind,
             reason: r.cancel_reason ?? undefined,
+            link: kind === 'cobranca' && orgSlug ? `${getSiteUrl()}/reservar/${orgSlug}/r/${r.id}` : undefined,
           }),
         )
       : null
-  const waKind = r.status === 'cancelled' ? 'cancelamento' : payOnSite || receiptToCheck || r.status === 'holding' ? 'cobranca' : 'confirmacao'
+  // Comprovante em análise não é cobrança (o cliente já pagou): só avisar da confirmação.
+  const waKind =
+    r.status === 'cancelled' ? 'cancelamento'
+      : receiptToCheck ? 'confirmacao'
+      : payOnSite || r.status === 'holding' ? 'cobranca'
+      : 'confirmacao'
   const waUrl = wa(waKind)
 
   return (

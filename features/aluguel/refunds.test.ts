@@ -68,6 +68,10 @@ function makeClient(opts: Opts = {}) {
       f[k] = v
       return b
     }
+    b.neq = (k: string, v: unknown) => {
+      f[`neq:${k}`] = v
+      return b
+    }
     if (table === 'rentals') {
       b.maybeSingle = () => Promise.resolve({
         data: opts.rental === null ? null : { ...RENTAL, ...(opts.rental ?? {}) },
@@ -142,7 +146,7 @@ describe('getRentalPayment', () => {
     })
     const r = await getRentalPayment(client, 'r1')
     expect(r).toMatchObject({ gatewayCents: 7990, walletCents: 2000 })
-    expect(filters.payments).toMatchObject({ rental_id: 'r1', status: 'paid' })
+    expect(filters.payments).toMatchObject({ rental_id: 'r1', status: 'paid', 'neq:gateway': 'on_site' })
     // O débito da reserva, não a devolução (que tem origem 'rentals:reversal').
     expect(filters.wallet_transactions).toMatchObject({
       source_table: 'rentals', source_id: 'r1', reason: 'rental_booking',

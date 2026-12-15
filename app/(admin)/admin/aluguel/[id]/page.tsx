@@ -68,7 +68,7 @@ export default async function AluguelFichaPage({ params }: { params: { id: strin
       </div>
 
       <Card>
-        <RentalAdminActions rental={r} spaceName={r.spaceName} hasRefund={!!r.refund} />
+        <RentalAdminActions rental={r} spaceName={r.spaceName} hasRefund={!!r.refund} orgSlug={r.orgSlug} />
       </Card>
 
       <Card>
@@ -83,7 +83,7 @@ export default async function AluguelFichaPage({ params }: { params: { id: strin
           )}
           {r.wallet_cents > 0 && <Row label="Pago com a carteira">{formatBRL(r.wallet_cents)}</Row>}
           <Row label="Total">{formatBRL(r.total_cents)}</Row>
-          <Row label="A pagar fora da carteira">{formatBRL(paidOnline)}</Row>
+          <Row label="Valor fora da carteira">{formatBRL(paidOnline)}</Row>
           <Row label="Forma de pagamento">{METHOD[r.payment_method] ?? r.payment_method}</Row>
           <Row label="Pagamento">
             {r.payment_status === 'paid'

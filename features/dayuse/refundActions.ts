@@ -141,6 +141,8 @@ export async function switchRefundToCredit(refundId: string): Promise<{ error?: 
   }
 
   revalidatePath('/financeiro')
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   return { balanceCents: r.balanceCents }
 }
 
@@ -215,6 +217,7 @@ export async function markRefundPaid(
 
   revalidatePath('/admin/financeiro/day-use')
   revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   revalidatePath('/financeiro')
   return {}
 }
@@ -239,5 +242,7 @@ export async function confirmRefundReceived(refundId: string): Promise<{ error?:
 
   revalidatePath('/financeiro')
   revalidatePath('/admin/financeiro/day-use')
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   return {}
 }

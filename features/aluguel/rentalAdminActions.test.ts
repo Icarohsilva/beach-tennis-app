@@ -29,6 +29,7 @@ interface Op { table: string; kind: 'update'; row: Row; eqs: Array<[string, unkn
 
 let rental: Row | null
 let updateHit: boolean
+let payRows: boolean
 let ops: Op[]
 let rentalSelectEqs: Array<[string, unknown]>
 
@@ -47,7 +48,8 @@ function fakeAdmin() {
         if (table === 'rentals') rentalSelectEqs = eqs
         return Promise.resolve({ data: table === 'rentals' ? rental : null, error: null })
       }
-      b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(ok)
+      b.then = (ok: (v: unknown) => unknown) =>
+        Promise.resolve({ data: op && table === 'payments' && payRows ? [{ id: 'p1' }] : null, error: null }).then(ok)
       return b
     },
   }
@@ -66,6 +68,7 @@ const base = (over: Row = {}): Row => ({
 beforeEach(() => {
   rental = base()
   updateHit = true
+  payRows = true
   ops = []
   rentalSelectEqs = []
   vi.clearAllMocks()
@@ -119,6 +122,11 @@ describe('confirmRentalReceipt', () => {
     expect(notifyUsers).toHaveBeenCalledOnce()
   })
 
+  it('PIX sem linha de pagamento para atualizar vira erro', async () => {
+    payRows = false
+    expect((await confirmRentalReceipt('r1')).error).toMatch(/registro do pagamento falhou/)
+  })
+
   it('perdeu a corrida: não mexe em payments', async () => {
     updateHit = false
     expect((await confirmRentalReceipt('r1')).error).toMatch(/mudou de estado/)
@@ -164,12 +172,26 @@ describe('markRentalPaidOnSite', () => {
     expect((await markRentalPaidOnSite('r1', 'dinheiro')).error).toMatch(/não é pago na arena/)
   })
 
-  it('liquida no aluguel e NÃO marca o payments como pago', async () => {
+  it('liquida no aluguel e marca a cobrança on_site como paga (settled_*)', async () => {
     rental = onSite()
     expect(await markRentalPaidOnSite('r1', 'maquininha')).toEqual({})
     const r = ops.find((o) => o.table === 'rentals')!
     expect(r.row).toMatchObject({ payment_status: 'paid', paid_method: 'maquininha', paid_by: 'owner' })
-    expect(ops.some((o) => o.table === 'payments')).toBe(false)
+    const p = ops.find((o) => o.table === 'payments')!
+    expect(p.row).toMatchObject({ status: 'paid', settled_by: 'owner', settled_method: 'maquininha' })
+    expect(p.eqs).toContainEqual(['gateway', 'on_site'])
+  })
+
+  it('baixa e depois cancelamento pela arena: devolve por fora, sem estorno PIX devido', async () => {
+    rental = onSite()
+    await markRentalPaidOnSite('r1', 'dinheiro')
+    rental = onSite({ payment_status: 'paid' })
+    vi.mocked(openRefundForRental).mockResolvedValue({
+      eligibility: { due: false, amountCents: 0, walletRestoreCents: 0 }, refundId: null, walletRestoredCents: 0,
+    })
+    const r = await cancelRentalAsArena('r1', 'chuva')
+    expect(r.offAppCents).toBe(12000)
+    expect(r.refund?.amountCents).toBe(0)
   })
 
   it('forma de pagamento inválida', async () => {
