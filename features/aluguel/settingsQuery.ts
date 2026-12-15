@@ -94,3 +94,57 @@ export async function listRentableSpaces(
   }
   return spaces.map((s) => ({ ...s, bands: bands.get(s.id) ?? [] }))
 }
+
+export type SpaceWithBands = Space & { bands: PriceBand[] }
+
+/**
+ * Todas as quadras ativas, alugáveis ou não, com as faixas: é o que o painel de preços
+ * precisa para LIGAR o aluguel (a vitrine usa `listRentableSpaces`, que só traz as ligadas).
+ */
+export async function listCourtSpacesWithBands(client: AdminClient, orgId: string): Promise<SpaceWithBands[]> {
+  const spaces = await fetchAllPages<Space>(
+    (a, b) => client.from('spaces').select('*')
+      .eq('organization_id', orgId).eq('kind', 'court').eq('is_active', true)
+      .order('sort_order').order('number').range(a, b),
+    { label: 'aluguel/courtSpaces' },
+  )
+  const bands = new Map<string, PriceBand[]>()
+  for (const ids of chunk(spaces.map((s) => s.id), IN_CHUNK_SIZE)) {
+    const rows = await fetchAllPages<PriceRow>(
+      (a, b) => client.from('space_prices')
+        .select('space_id, day_of_week, start_time, end_time, price_per_hour_cents')
+        .in('space_id', ids).order('id').range(a, b),
+      { label: 'aluguel/spacePricesAll' },
+    )
+    for (const r of rows) {
+      const list = bands.get(r.space_id) ?? []
+      list.push({
+        dayOfWeek: r.day_of_week, start: r.start_time.slice(0, 5), end: bandEnd(r.end_time),
+        pricePerHourCents: r.price_per_hour_cents,
+      })
+      bands.set(r.space_id, list)
+    }
+  }
+  return spaces.map((s) => ({ ...s, bands: bands.get(s.id) ?? [] }))
+}
+
+export interface RentalCouponRow {
+  id: string
+  code: string
+  kind: 'percent' | 'fixed'
+  value: number
+  valid_from: string | null
+  valid_until: string | null
+  max_uses: number | null
+  uses: number
+  is_active: boolean
+}
+
+export async function listRentalCoupons(client: AdminClient, orgId: string): Promise<RentalCouponRow[]> {
+  return fetchAllPages<RentalCouponRow>(
+    (a, b) => client.from('rental_coupons')
+      .select('id, code, kind, value, valid_from, valid_until, max_uses, uses, is_active')
+      .eq('organization_id', orgId).order('created_at', { ascending: false }).order('id').range(a, b),
+    { label: 'aluguel/coupons' },
+  )
+}

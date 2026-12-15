@@ -18,6 +18,7 @@ import { TourProvider } from '@/components/tour/TourProvider'
 import { HelpButton } from '@/components/tour/HelpButton'
 import { ToolsLink } from '@/features/ferramentas/ToolsLink'
 import { InstallGate } from '@/components/pwa/InstallGate'
+import { hasCourtsAddon } from '@/lib/billing/courtsAddonAccess'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getAuthUser()
@@ -78,12 +79,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const trialDaysLabel =
     access.daysLeft <= 0 ? 'hoje' : access.daysLeft === 1 ? 'em 1 dia' : `em ${access.daysLeft} dias`
 
+  // Item do aluguel só para quem tem o adicional (e só o dono o enxerga, via canAccessArea).
+  const hasCourts = isOwner && access.allowed && (await hasCourtsAddon(ctx.organizationId))
+
   // area = chave usada por canAccessArea pra decidir se professor vê o item.
   const allNav: { href: string; label: string; area: AdminArea }[] = [
     { href: '/admin/dashboard', label: 'Dashboard', area: 'dashboard' },
     { href: '/admin/alunos', label: 'Alunos', area: 'alunos' },
     { href: '/admin/grade', label: 'Grade de Aulas', area: 'aulas' },
     { href: '/admin/agenda', label: 'Agenda de quadras', area: 'aulas' },
+    ...(hasCourts ? [{ href: '/admin/aluguel', label: 'Aluguel de quadras', area: 'aluguel' as const }] : []),
     { href: '/admin/wellhub', label: 'Controle Wellhub', area: 'wellhub' },
     { href: '/admin/relatorios', label: 'Relatórios', area: 'relatorios' },
     { href: '/admin/retrospectiva', label: 'Retrospectiva', area: 'retrospectiva' },

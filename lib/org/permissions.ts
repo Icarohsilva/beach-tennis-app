@@ -14,8 +14,11 @@ export type AdminArea =
   // A Retrospectiva da arena é owner-only: o pedido foi "para o dono", e o professor não
   // precisa publicar o resultado da arena (nem ver os nomes dos alunos mais assíduos).
   | 'retrospectiva'
+  // Aluguel de quadras (preços, cupons, baixa, cancelamento): dinheiro da arena, só do dono.
+  // O professor vê os blocos de aluguel na agenda, sem tocar.
+  | 'aluguel'
 
-const OWNER_ONLY: AdminArea[] = ['financeiro', 'configuracoes', 'equipe', 'retrospectiva']
+const OWNER_ONLY: AdminArea[] = ['financeiro', 'configuracoes', 'equipe', 'retrospectiva', 'aluguel']
 
 export function canAccessArea(area: AdminArea, isOwner: boolean): boolean {
   return isOwner || !OWNER_ONLY.includes(area)
