@@ -410,3 +410,419 @@ begin
   end loop;
   assert (select count(*) from pg_policies where schemaname = 'public' and tablename = any(tabelas)) = 0;
 end $$;
+
+-- ===========================================================================================
+-- RPCs de vaga: duel_claim_seat, duel_respond_seat e a interna duel_refresh_status
+-- (supabase/migrations/20261215120200_duelos_seat_rpcs.sql, aplicada pelo harness)
+-- ===========================================================================================
+
+-- como expect_state, mas confere a MENSAGEM: as RPCs levantam `raise exception 'DUEL_...'`, e é
+-- esse texto que o app lê (o SQLSTATE é sempre P0001)
+create function pg_temp.expect_error(stmt text, want text) returns void language plpgsql as $$
+declare ok boolean := false;
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlerrm = want then
+      ok := true;
+    else
+      raise exception 'esperava a exceção %, veio % (SQLSTATE %): %', want, sqlerrm, sqlstate, stmt;
+    end if;
+  end;
+  if not ok then
+    raise exception 'deveria ter levantado %: %', want, stmt;
+  end if;
+end $$;
+
+create function pg_temp.claim_sql(tok text, who text) returns text language sql as
+  $$ select format('select * from duel_claim_seat(%L, %L)', tok, pg_temp.u(who)) $$;
+create function pg_temp.respond_sql(seat uuid, who text, accept text) returns text language sql as
+  $$ select format('select * from duel_respond_seat(%L, %L, %s)', seat, pg_temp.u(who), accept) $$;
+-- a vaga (side, seat) do duelo
+create function pg_temp.seat_id(d text, sd text, st int) returns uuid language sql as
+  $$ select id from duel_seats where duel_id = pg_temp.u(d) and side = sd and seat = st $$;
+
+-- duelo de `padel` com todas as vagas: a A1 é do criador (aceita, sem token) e as outras estão
+-- abertas, com token `tok-<duelo>-<lado><vaga>` válido por 72 h
+create function pg_temp.mk_duel(d text, fmt text, creator text) returns void language plpgsql as $$
+begin
+  insert into duels (id, sport, format, created_by) values (pg_temp.u(d), 'padel', fmt, pg_temp.u(creator));
+  insert into duel_seats (duel_id, side, seat, role, profile_id, invite_token, status, invited_by, invited_at, expires_at)
+  select pg_temp.u(d), x.side, x.seat, x.role,
+         case when x.side = 'A' and x.seat = 1 then pg_temp.u(creator) end,
+         case when x.side = 'A' and x.seat = 1 then null else 'tok-' || d || '-' || x.side || x.seat end,
+         case when x.side = 'A' and x.seat = 1 then 'accepted' else 'open' end,
+         case when x.side = 'A' and x.seat = 1 then null else pg_temp.u(creator) end,
+         now(),
+         case when x.side = 'A' and x.seat = 1 then null else now() + interval '72 hours' end
+    from (values ('A', 1, 'captain'), ('A', 2, 'partner'), ('B', 1, 'captain'), ('B', 2, 'partner')) x(side, seat, role)
+   where fmt <> 'singles' or x.seat = 1;
+end $$;
+
+-- 11 = criador; 12, 13, 14, 17, 18 = jogadores; 15 saiu dos Duelos (left_at); 16 nunca entrou
+insert into profiles (id, full_name)
+  select pg_temp.u(h), 'Jogador ' || h from unnest(array['11','12','13','14','15','16','17','18']) h;
+insert into duel_profiles (profile_id, sports, birth_date, consented_at, terms_version)
+  select pg_temp.u(h), array['padel'], '1990-01-01', now(), '2026-12-15'
+    from unnest(array['11','12','13','14','15','17','18']) h;
+update duel_profiles set left_at = now() where profile_id = pg_temp.u('15');
+
+-- (a) aceite normal: a vaga fica `accepted` e é de quem aceitou, o link morre, e com todas as
+-- vagas aceitas o duelo vira `scheduled`
+select pg_temp.mk_duel('10', 'singles', '11');
+do $$
+declare r record;
+begin
+  select * into r from duel_claim_seat('tok-10-B1', pg_temp.u('12'));
+  assert r.duel_id = pg_temp.u('10'), 'devolve o duelo';
+  assert r.seat_id = pg_temp.seat_id('10', 'B', 1), 'devolve a vaga';
+  assert r.scheduled, 'simples: criador + adversário = todas aceitas';
+  assert (select (status, profile_id) from duel_seats where id = r.seat_id) = ('accepted'::text, pg_temp.u('12')),
+    'vaga aceita e do jogador';
+  assert (select status from duels where id = pg_temp.u('10')) = 'scheduled', 'duelo agendado';
+  -- o token do aceite é invalidado: nenhuma vaga volta a responder a ele
+  assert not exists (select 1 from duel_seats where invite_token = 'tok-10-B1'), 'token do aceite invalidado';
+  assert (select invite_token from duel_seats where id = r.seat_id) is not null, 'o token invalidado continua único e não nulo';
+end $$;
+
+-- dupla: só a quarta vaga aceita agenda o duelo (a ordem do aceite não importa)
+select pg_temp.mk_duel('20', 'doubles', '11');
+do $$
+declare r record;
+begin
+  select * into r from duel_claim_seat('tok-20-A2', pg_temp.u('13'));
+  assert not r.scheduled and (select status from duels where id = pg_temp.u('20')) = 'pending_seats', 'falta 2';
+  select * into r from duel_claim_seat('tok-20-B1', pg_temp.u('12'));
+  assert not r.scheduled and (select status from duels where id = pg_temp.u('20')) = 'pending_seats', 'falta 1';
+  select * into r from duel_claim_seat('tok-20-B2', pg_temp.u('14'));
+  assert r.scheduled and (select status from duels where id = pg_temp.u('20')) = 'scheduled', 'as 4 aceitas agendam';
+  assert (select count(*) from duel_seats where duel_id = pg_temp.u('20') and status = 'accepted') = 4;
+end $$;
+
+-- (b) o segundo claim no mesmo token: vaga ocupada (e nada muda)
+select pg_temp.expect_error(pg_temp.claim_sql('tok-10-B1', '13'), 'DUEL_SEAT_TAKEN');
+do $$ begin
+  assert (select profile_id from duel_seats where id = pg_temp.seat_id('10', 'B', 1)) = pg_temp.u('12'),
+    'o segundo claim não tira a vaga do primeiro';
+end $$;
+-- quem aceitou e reabre o próprio link já está no duelo (a tela o leva para o duelo)
+select pg_temp.expect_error(pg_temp.claim_sql('tok-10-B1', '12'), 'DUEL_ALREADY_IN');
+
+-- (c) vencido: expires_at no passado, status `expired` ou sem prazo (sem prazo não vale)
+select pg_temp.mk_duel('31', 'doubles', '11');
+update duel_seats set expires_at = now() - interval '1 minute' where id = pg_temp.seat_id('31', 'A', 2);
+update duel_seats set status = 'expired' where id = pg_temp.seat_id('31', 'B', 1);
+update duel_seats set expires_at = null where id = pg_temp.seat_id('31', 'B', 2);
+select pg_temp.expect_error(pg_temp.claim_sql('tok-31-A2', '12'), 'DUEL_SEAT_EXPIRED');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-31-B1', '12'), 'DUEL_SEAT_EXPIRED');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-31-B2', '12'), 'DUEL_SEAT_EXPIRED');
+do $$ begin
+  assert (select count(*) from duel_seats where duel_id = pg_temp.u('31') and profile_id is null) = 3,
+    'vaga vencida segue sem dono';
+  assert (select status from duel_seats where id = pg_temp.seat_id('31', 'A', 2)) = 'open', 'e não é alterada';
+end $$;
+
+-- (d) quem já tem outra vaga do duelo: aceita antes OU convidada por busca (profile_id já gravado)
+select pg_temp.mk_duel('40', 'doubles', '11');
+do $$ begin perform duel_claim_seat('tok-40-A2', pg_temp.u('12')); end $$;
+select pg_temp.expect_error(pg_temp.claim_sql('tok-40-B1', '12'), 'DUEL_ALREADY_IN');
+update duel_seats set profile_id = pg_temp.u('13'), status = 'invited' where id = pg_temp.seat_id('40', 'B', 2);
+select pg_temp.expect_error(pg_temp.claim_sql('tok-40-B1', '13'), 'DUEL_ALREADY_IN');
+-- vaga convidada por busca tem dono: o token dela não serve a outra pessoa
+select pg_temp.expect_error(pg_temp.claim_sql('tok-40-B2', '14'), 'DUEL_SEAT_TAKEN');
+do $$ begin
+  assert (select profile_id from duel_seats where id = pg_temp.seat_id('40', 'B', 1)) is null, 'B1 segue aberta';
+  assert (select (profile_id, status) from duel_seats where id = pg_temp.seat_id('40', 'B', 2)) = (pg_temp.u('13'), 'invited'::text),
+    'o convite por busca não foi tomado';
+end $$;
+
+-- (e) o criador não aceita o próprio desafio, nem a vaga do próprio parceiro
+select pg_temp.mk_duel('50', 'singles', '11');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-50-B1', '11'), 'DUEL_SELF_CHALLENGE');
+select pg_temp.mk_duel('51', 'doubles', '11');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-51-A2', '11'), 'DUEL_SELF_CHALLENGE');
+do $$ begin
+  assert (select count(*) from duel_seats where duel_id in (pg_temp.u('50'), pg_temp.u('51')) and profile_id is null) = 4,
+    'nada foi ocupado';
+end $$;
+
+-- token que não existe (ou não veio)
+select pg_temp.expect_error(pg_temp.claim_sql('tok-nao-existe', '12'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(pg_temp.claim_sql('', '12'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(format('select * from duel_claim_seat(null, %L)', pg_temp.u('12')), 'DUEL_SEAT_NOT_FOUND');
+
+-- duelo cancelado ou expirado não aceita mais ninguém
+select pg_temp.mk_duel('60', 'singles', '11');
+update duels set status = 'cancelled' where id = pg_temp.u('60');
+select pg_temp.mk_duel('61', 'singles', '11');
+update duels set status = 'expired' where id = pg_temp.u('61');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-60-B1', '12'), 'DUEL_NOT_JOINABLE');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-61-B1', '12'), 'DUEL_NOT_JOINABLE');
+do $$ begin
+  assert (select count(*) from duel_seats where duel_id in (pg_temp.u('60'), pg_temp.u('61')) and profile_id is null) = 2;
+  assert (select status from duels where id = pg_temp.u('60')) = 'cancelled', 'cancelado segue cancelado';
+end $$;
+
+-- sem perfil ativo nos Duelos (nunca entrou, saiu, ou nem veio o perfil): PROFILE_REQUIRED
+select pg_temp.mk_duel('70', 'singles', '11');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-70-B1', '16'), 'DUEL_PROFILE_REQUIRED');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-70-B1', '15'), 'DUEL_PROFILE_REQUIRED');
+select pg_temp.expect_error('select * from duel_claim_seat(''tok-70-B1'', null)', 'DUEL_PROFILE_REQUIRED');
+do $$ begin
+  assert (select profile_id from duel_seats where id = pg_temp.seat_id('70', 'B', 1)) is null, 'nada foi ocupado';
+end $$;
+
+-- vaga `invited` sem dono (link já enviado) é tão aceitável quanto a `open`
+select pg_temp.mk_duel('71', 'singles', '11');
+update duel_seats set status = 'invited' where id = pg_temp.seat_id('71', 'B', 1);
+do $$
+declare r record;
+begin
+  select * into r from duel_claim_seat('tok-71-B1', pg_temp.u('12'));
+  assert r.scheduled and (select status from duel_seats where id = r.seat_id) = 'accepted';
+end $$;
+
+-- profile_id nulo significa "aberta" E "jogador removido" (`on delete set null`): a vaga aceita
+-- de quem apagou a conta NUNCA volta a ser reclamável, nem pelo token invalidado nem por um
+-- token que sobrou (o filtro de status sozinho já a protege)
+select pg_temp.mk_duel('80', 'doubles', '11');
+do $$ begin perform duel_claim_seat('tok-80-A2', pg_temp.u('17')); end $$;
+delete from profiles where id = pg_temp.u('17');
+do $$ begin
+  assert (select (profile_id is null, status) from duel_seats where id = pg_temp.seat_id('80', 'A', 2)) = (true, 'accepted'::text),
+    'vaga do jogador removido: sem perfil, aceita';
+end $$;
+select pg_temp.expect_error(pg_temp.claim_sql('tok-80-A2', '12'), 'DUEL_SEAT_TAKEN');
+update duel_seats set invite_token = 'tok-80-A2' where id = pg_temp.seat_id('80', 'A', 2);
+select pg_temp.expect_error(pg_temp.claim_sql('tok-80-A2', '12'), 'DUEL_SEAT_TAKEN');
+do $$ begin
+  assert (select (profile_id is null, status) from duel_seats where id = pg_temp.seat_id('80', 'A', 2)) = (true, 'accepted'::text),
+    'a vaga do removido não foi ocupada';
+  -- e com uma vaga aceita SEM jogador o duelo não agenda, mesmo com as outras três ocupadas
+  perform duel_claim_seat('tok-80-B1', pg_temp.u('12'));
+  assert not (select scheduled from duel_claim_seat('tok-80-B2', pg_temp.u('13'))), 'vaga de removido não conta como aceita';
+  assert (select status from duels where id = pg_temp.u('80')) = 'pending_seats';
+end $$;
+
+-- duel_refresh_status (interna): verdadeiro só quando o duelo está agendado depois da chamada
+do $$ begin
+  assert not duel_refresh_status(pg_temp.u('80')), 'com vaga de removido: não agenda';
+  assert duel_refresh_status(pg_temp.u('10')), 'duelo já agendado: verdadeiro';
+  assert not duel_refresh_status(pg_temp.u('60')), 'cancelado: falso';
+  assert (select status from duels where id = pg_temp.u('60')) = 'cancelled', 'e não muda o status';
+  assert not duel_refresh_status(pg_temp.u('50')), 'com vaga aberta: falso';
+  assert not duel_refresh_status(pg_temp.u('99')), 'duelo que não existe: falso';
+end $$;
+-- só agenda com o número de vagas do formato: uma dupla com duas vagas (montagem incompleta)
+-- não vira scheduled só porque as duas existentes foram aceitas
+insert into duels (id, sport, format, created_by) values (pg_temp.u('81'), 'padel', 'doubles', pg_temp.u('11'));
+insert into duel_seats (duel_id, side, seat, role, profile_id, status) values
+  (pg_temp.u('81'), 'A', 1, 'captain', pg_temp.u('11'), 'accepted'),
+  (pg_temp.u('81'), 'B', 1, 'captain', pg_temp.u('12'), 'accepted');
+do $$ begin
+  assert not duel_refresh_status(pg_temp.u('81')), 'dupla com 2 vagas não agenda';
+end $$;
+
+-- (g) duel_respond_seat: recusar deixa a vaga `declined` e o duelo em `pending_seats`
+select pg_temp.mk_duel('90', 'doubles', '11');
+update duel_seats set profile_id = pg_temp.u('12'), status = 'invited' where id = pg_temp.seat_id('90', 'B', 1);
+-- só a vaga CONVIDADA e DA PESSOA responde: outra pessoa e vaga que não existe são "não encontrada"
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('90', 'B', 1), '13', 'false'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.u('99'), '12', 'false'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('90', 'A', 2), '12', 'false'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('90', 'B', 1), '12', 'null'), 'DUEL_ANSWER_REQUIRED');
+do $$ begin
+  assert (select status from duel_seats where id = pg_temp.seat_id('90', 'B', 1)) = 'invited', 'tentativas inválidas não mexem na vaga';
+end $$;
+do $$
+declare r record;
+begin
+  select * into r from duel_respond_seat(pg_temp.seat_id('90', 'B', 1), pg_temp.u('12'), false);
+  assert r.duel_id = pg_temp.u('90') and not r.scheduled, 'recusa devolve o duelo e scheduled falso';
+  assert (select status from duel_seats where id = pg_temp.seat_id('90', 'B', 1)) = 'declined', 'vaga recusada';
+  assert (select status from duels where id = pg_temp.u('90')) = 'pending_seats', 'duelo segue esperando vagas';
+end $$;
+-- já respondida: não há mais convite pendente (nem por token, a vaga recusada não é reclamável)
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('90', 'B', 1), '12', 'true'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.expect_error(pg_temp.claim_sql('tok-90-B1', '13'), 'DUEL_SEAT_TAKEN');
+
+-- aceitar: com todas as vagas aceitas o duelo agenda; só o último aceite agenda
+select pg_temp.mk_duel('91', 'singles', '11');
+update duel_seats set profile_id = pg_temp.u('12'), status = 'invited' where id = pg_temp.seat_id('91', 'B', 1);
+do $$
+declare r record;
+begin
+  select * into r from duel_respond_seat(pg_temp.seat_id('91', 'B', 1), pg_temp.u('12'), true);
+  assert r.duel_id = pg_temp.u('91') and r.scheduled, 'aceite que completa o duelo agenda';
+  assert (select status from duel_seats where id = pg_temp.seat_id('91', 'B', 1)) = 'accepted';
+  assert (select status from duels where id = pg_temp.u('91')) = 'scheduled';
+  -- a vaga convidada por busca também carregava o token do link: o aceite o invalida
+  assert not exists (select 1 from duel_seats where invite_token = 'tok-91-B1'), 'token invalidado no aceite';
+end $$;
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('91', 'B', 1), '12', 'true'), 'DUEL_SEAT_NOT_FOUND');
+select pg_temp.mk_duel('92', 'doubles', '11');
+update duel_seats set profile_id = pg_temp.u('13'), status = 'invited' where id = pg_temp.seat_id('92', 'A', 2);
+do $$ begin
+  assert not (select scheduled from duel_respond_seat(pg_temp.seat_id('92', 'A', 2), pg_temp.u('13'), true)),
+    'faltam três vagas: não agenda';
+  assert (select status from duels where id = pg_temp.u('92')) = 'pending_seats';
+end $$;
+
+-- convite vencido (prazo ou status), duelo cancelado e quem saiu dos Duelos
+select pg_temp.mk_duel('93', 'doubles', '11');
+update duel_seats set profile_id = pg_temp.u('12'), status = 'invited', expires_at = now() - interval '1 minute'
+  where id = pg_temp.seat_id('93', 'B', 1);
+update duel_seats set profile_id = pg_temp.u('13'), status = 'expired' where id = pg_temp.seat_id('93', 'B', 2);
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('93', 'B', 1), '12', 'true'), 'DUEL_SEAT_EXPIRED');
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('93', 'B', 2), '13', 'true'), 'DUEL_SEAT_EXPIRED');
+select pg_temp.mk_duel('94', 'singles', '11');
+update duel_seats set profile_id = pg_temp.u('12'), status = 'invited' where id = pg_temp.seat_id('94', 'B', 1);
+update duels set status = 'cancelled' where id = pg_temp.u('94');
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('94', 'B', 1), '12', 'true'), 'DUEL_NOT_JOINABLE');
+select pg_temp.mk_duel('95', 'singles', '11');
+update duel_seats set profile_id = pg_temp.u('15'), status = 'invited' where id = pg_temp.seat_id('95', 'B', 1);
+select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('95', 'B', 1), '15', 'true'), 'DUEL_PROFILE_REQUIRED');
+do $$ begin
+  assert (select status from duel_seats where id = pg_temp.seat_id('93', 'B', 1)) = 'invited', 'vencido não é aceito';
+  assert (select status from duel_seats where id = pg_temp.seat_id('94', 'B', 1)) = 'invited', 'cancelado não é aceito';
+  assert (select status from duel_seats where id = pg_temp.seat_id('95', 'B', 1)) = 'invited', 'sem perfil não é aceito';
+  -- recusar não exige estar nos Duelos: quem saiu ainda pode dizer não
+  perform duel_respond_seat(pg_temp.seat_id('95', 'B', 1), pg_temp.u('15'), false);
+  assert (select status from duel_seats where id = pg_temp.seat_id('95', 'B', 1)) = 'declined';
+end $$;
+
+-- as três funções: security definer, search_path fixo e EXECUTE só do dono. O stub dá EXECUTE a
+-- anon/authenticated por padrão (como o Supabase), então um `revoke` que faltasse apareceria aqui.
+do $$
+declare f text;
+begin
+  foreach f in array array['duel_claim_seat(text, uuid)', 'duel_respond_seat(uuid, uuid, boolean)',
+                           'duel_refresh_status(uuid)'] loop
+    assert (select prosecdef from pg_proc where oid = f::regprocedure), f || ' não é security definer';
+    assert (select proconfig from pg_proc where oid = f::regprocedure) @> array['search_path=public'],
+      f || ' sem search_path = public';
+    assert not has_function_privilege('anon', f, 'execute'), 'anon executa ' || f;
+    assert not has_function_privilege('authenticated', f, 'execute'), 'authenticated executa ' || f;
+    assert not exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                        where p.oid = f::regprocedure and a.grantee = 0),
+      'PUBLIC executa ' || f;
+  end loop;
+end $$;
+set role authenticated;
+do $$
+begin
+  begin
+    perform duel_claim_seat('tok-50-B1', '00000000-0000-0000-0000-000000000012');
+    assert false, 'authenticated chamou duel_claim_seat';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_respond_seat('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000012', true);
+    assert false, 'authenticated chamou duel_respond_seat';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_refresh_status('00000000-0000-0000-0000-000000000050');
+    assert false, 'authenticated chamou duel_refresh_status';
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+do $$
+begin
+  begin
+    perform duel_claim_seat('tok-50-B1', '00000000-0000-0000-0000-000000000012');
+    assert false, 'anon chamou duel_claim_seat';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_respond_seat('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-000000000012', true);
+    assert false, 'anon chamou duel_respond_seat';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform duel_refresh_status('00000000-0000-0000-0000-000000000050');
+    assert false, 'anon chamou duel_refresh_status';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select profile_id from duel_seats where id = pg_temp.seat_id('50', 'B', 1)) is null, 'as chamadas barradas não ocuparam nada';
+end $$;
+
+-- (f) CORRIDAS. Um .test.sql não abre sessões, então `\!` dispara dois `psql` de verdade em
+-- paralelo (`&` + `wait` num único comando), cada um uma conexão própria, e o teste confere o
+-- estado FINAL, nunca o tempo: valer só um desfecho é verdade para qualquer intercalação.
+-- O roteiro de cada sessão é duelos.race.sql: as duas só tentam depois que AS DUAS chegaram
+-- (largada conjunta) e quem ganha segura a transação aberta por 0,3 s, então quem perde bate
+-- no bloqueio e espera, em vez de só rodar depois. Precisa do ambiente do tests/sql/run.sh.
+\getenv race_psql PSQL
+\if :{?race_psql}
+\else
+  do $$ begin raise exception 'rode pelo tests/sql/run.sh (PSQL, SQL_DIR e PGHOST/PGPORT/PGUSER/PGDATABASE exportados)'; end $$;
+\endif
+
+create table race_ready (run text not null, profile_id uuid not null);
+create table race_log (run text not null, profile_id uuid not null, outcome text not null);
+create function race_wait_ready(p_run text, p_n int) returns void language plpgsql as $$
+declare t0 timestamptz := clock_timestamp();
+begin
+  -- cada comando do laço enxerga o que a outra sessão já gravou (read committed)
+  while (select count(*) from race_ready where run = p_run) < p_n loop
+    if clock_timestamp() - t0 > interval '20 seconds' then
+      raise exception 'a outra sessão da corrida % não chegou', p_run;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+create function race_claim(p_run text, p_token text, p_profile uuid) returns void language plpgsql as $$
+begin
+  begin
+    perform duel_claim_seat(p_token, p_profile);
+    perform pg_sleep(0.3);
+    insert into race_log values (p_run, p_profile, 'ok');
+  exception when others then
+    insert into race_log values (p_run, p_profile, sqlerrm);
+  end;
+end $$;
+
+-- 1) o MESMO link ao mesmo tempo: exatamente uma pessoa fica com a vaga, a outra recebe TAKEN
+select pg_temp.mk_duel('a2', 'singles', '11');
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=mesmo-link -v token=tok-a2-B1 -v who=00000000-0000-0000-0000-000000000012 -f "$SQL_DIR/duelos.race.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=mesmo-link -v token=tok-a2-B1 -v who=00000000-0000-0000-0000-000000000013 -f "$SQL_DIR/duelos.race.sql" & wait
+do $$ begin
+  assert (select count(*) from race_ready where run = 'mesmo-link') = 2, 'as duas sessões largaram';
+  assert (select count(*) from race_log where run = 'mesmo-link') = 2, 'as duas sessões terminaram';
+  assert (select count(*) from race_log where run = 'mesmo-link' and outcome = 'ok') = 1, 'exatamente uma venceu';
+  assert (select count(*) from race_log where run = 'mesmo-link' and outcome = 'DUEL_SEAT_TAKEN') = 1, 'a outra recebeu TAKEN';
+  assert (select count(*) from duel_seats where duel_id = pg_temp.u('a2') and status = 'accepted'
+                                            and profile_id in (pg_temp.u('12'), pg_temp.u('13'))) = 1,
+    'exatamente uma vaga aceita entre os dois';
+  assert (select profile_id from race_log where run = 'mesmo-link' and outcome = 'ok')
+       = (select profile_id from duel_seats where duel_id = pg_temp.u('a2') and side = 'B'),
+    'quem a corrida diz que ganhou é o dono da vaga';
+  assert (select status from duels where id = pg_temp.u('a2')) = 'scheduled';
+end $$;
+
+-- 2) DUAS vagas diferentes do mesmo duelo ao mesmo tempo, as duas últimas: o duelo tem de acabar
+-- agendado. Sem o lock do duelo cada sessão não enxergaria a vaga da outra (ainda não gravada) e
+-- as duas deixariam o duelo em pending_seats com as quatro vagas aceitas.
+select pg_temp.mk_duel('a3', 'doubles', '11');
+do $$ begin perform duel_claim_seat('tok-a3-A2', pg_temp.u('13')); end $$;
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=ultimas-vagas -v token=tok-a3-B1 -v who=00000000-0000-0000-0000-000000000012 -f "$SQL_DIR/duelos.race.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=ultimas-vagas -v token=tok-a3-B2 -v who=00000000-0000-0000-0000-000000000014 -f "$SQL_DIR/duelos.race.sql" & wait
+do $$ begin
+  assert (select count(*) from race_log where run = 'ultimas-vagas' and outcome = 'ok') = 2, 'as duas aceitaram';
+  assert (select count(*) from duel_seats where duel_id = pg_temp.u('a3') and status = 'accepted') = 4;
+  assert (select status from duels where id = pg_temp.u('a3')) = 'scheduled', 'o último aceite agendou o duelo';
+end $$;
+drop function race_claim(text, text, uuid);
+drop function race_wait_ready(text, int);
+drop table race_log, race_ready;
+
+-- rodar a migração de novo não muda nada (idempotente): as RPCs seguem fechadas e funcionando
+\ir ../../supabase/migrations/20261215120200_duelos_seat_rpcs.sql
+do $$
+declare f text;
+begin
+  foreach f in array array['duel_claim_seat(text, uuid)', 'duel_respond_seat(uuid, uuid, boolean)',
+                           'duel_refresh_status(uuid)'] loop
+    assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute'),
+      'revoke perdido ao reaplicar ' || f;
+  end loop;
+end $$;
+select pg_temp.expect_error(pg_temp.claim_sql('tok-10-B1', '13'), 'DUEL_SEAT_TAKEN');

@@ -60,7 +60,14 @@ for t in "${tests[@]}"; do
       psql_db "$db" -f "$m" || { ok=0; echo "migração falhou: $m"; break; }
     done
   fi
-  if [ $ok = 1 ]; then psql_db "$db" -f "$t" || ok=0; fi
+  # O teste roda com a conexão exportada (PGHOST/PGPORT/PGUSER/PGDATABASE), o `psql` e a pasta dos
+  # scripts auxiliares: um .test.sql não abre sessões, mas pode disparar `\!` com dois `psql` em
+  # paralelo (a corrida da posse da vaga, em duelos.test.sql) contra a MESMA base de teste.
+  if [ $ok = 1 ]; then
+    PGHOST="$SOCK" PGPORT=$PORT PGUSER=postgres PGDATABASE="$db" \
+      PSQL="$PG_BIN/psql" SQL_DIR="$ROOT/tests/sql" \
+      psql_db "$db" -f "$t" || ok=0
+  fi
   if [ $ok = 1 ]; then echo "$name.test.sql ... ok"; else echo "$name.test.sql ... FAIL"; fail=1; fi
 done
 
