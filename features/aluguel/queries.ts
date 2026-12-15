@@ -4,6 +4,7 @@ import { brtToday } from '@/lib/utils/gridSchedule'
 import { fetchAllPages } from '@/lib/supabase/paginate'
 import type { AdminClient } from '@/features/espacos/queries'
 import type { Rental } from '@/types'
+import { getStudentRefunds, type StudentRefund } from '@/features/dayuse/refundQueries'
 
 export type BookerRental = Rental & { spaceName: string }
 
@@ -46,4 +47,59 @@ export async function isArenaPublic(client: AdminClient, orgId: string): Promise
   const { data } = await client.from('organizations').select('status, is_listed, city').eq('id', orgId).maybeSingle()
   const o = data as { status: string; is_listed: boolean; city: string | null } | null
   return !!o && o.status === 'active' && o.is_listed && !!o.city
+}
+
+export type RentalForBooker = Rental & {
+  spaceName: string
+  orgName: string
+  orgSlug: string
+  pixKey: string | null
+  pixOwner: string | null
+  refund: StudentRefund | null
+}
+
+/**
+ * A reserva de quem está logado, com o que a ficha precisa (espaço, arena, chave PIX da
+ * arena e o estorno dela). Devolve null quando o aluguel não é de `userId`: o filtro por
+ * `booker_id` é a autorização (service role não tem RLS), e quem tenta o id de outra
+ * pessoa recebe o mesmo 404 de um id que não existe.
+ */
+export async function getRentalForBooker(
+  client: AdminClient,
+  rentalId: string,
+  userId: string,
+): Promise<RentalForBooker | null> {
+  const { data } = await client
+    .from('rentals')
+    .select('*, spaces(name, number), organizations(name, slug)')
+    .eq('id', rentalId)
+    .eq('booker_id', userId)
+    .maybeSingle()
+  if (!data) return null
+  const { spaces, organizations, ...rental } = data as Rental & {
+    spaces: { name: string | null; number: number } | { name: string | null; number: number }[] | null
+    organizations: { name: string; slug: string } | { name: string; slug: string }[] | null
+  }
+  const sp = Array.isArray(spaces) ? spaces[0] : spaces
+  const org = Array.isArray(organizations) ? organizations[0] : organizations
+
+  const { data: settings } = await client
+    .from('system_settings')
+    .select('key, value')
+    .eq('organization_id', rental.organization_id)
+    .in('key', ['pix_key', 'pix_key_owner'])
+  const byKey = new Map(((settings ?? []) as { key: string; value: string | null }[]).map((r) => [r.key, r.value?.trim() || null]))
+
+  const refunds = await getStudentRefunds(client, { studentId: userId, orgId: rental.organization_id })
+  const refund = refunds.find((r) => r.rental_id === rental.id) ?? null
+
+  return {
+    ...(rental as Rental),
+    spaceName: sp?.name?.trim() || (sp ? `Espaço ${sp.number}` : 'Quadra'),
+    orgName: org?.name ?? '',
+    orgSlug: org?.slug ?? '',
+    pixKey: byKey.get('pix_key') ?? null,
+    pixOwner: byKey.get('pix_key_owner') ?? null,
+    refund,
+  }
 }
