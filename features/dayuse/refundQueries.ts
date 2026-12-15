@@ -157,7 +157,7 @@ export interface AdminRefund extends RefundRow, SourceFields {
 export async function getOrgRefunds(
   client: AdminClient,
   orgId: string,
-  opts: { kind?: RefundKind } = {},
+  opts: { kind?: RefundKind; rentalId?: string } = {},
 ): Promise<AdminRefund[]> {
   // O nome do aluno vem numa leitura SEPARADA, de propósito. `dayuse_refunds`
   // tem duas FKs para `profiles` (student_id e paid_by), e um embed
@@ -177,6 +177,7 @@ export async function getOrgRefunds(
         .eq('organization_id', orgId)
       if (opts.kind === 'dayuse') q = q.not('booking_id', 'is', null)
       if (opts.kind === 'rental') q = q.not('rental_id', 'is', null)
+      if (opts.rentalId) q = q.eq('rental_id', opts.rentalId)
       return q.order('created_at', { ascending: true }).range(from, to) as unknown as Page<Raw>
     },
     { label: 'dayuse/estornos-admin' },

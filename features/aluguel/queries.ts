@@ -4,7 +4,7 @@ import { brtToday } from '@/lib/utils/gridSchedule'
 import { fetchAllPages } from '@/lib/supabase/paginate'
 import type { AdminClient } from '@/features/espacos/queries'
 import type { Rental } from '@/types'
-import { getStudentRefunds, type StudentRefund } from '@/features/dayuse/refundQueries'
+import { getOrgRefunds, getStudentRefunds, type AdminRefund, type StudentRefund } from '@/features/dayuse/refundQueries'
 
 export type BookerRental = Rental & { spaceName: string }
 
@@ -91,7 +91,7 @@ export async function getRentalForBooker(
   const byKey = new Map(((settings ?? []) as { key: string; value: string | null }[]).map((r) => [r.key, r.value?.trim() || null]))
 
   const refunds = await getStudentRefunds(client, { studentId: userId, orgId: rental.organization_id })
-  const refund = refunds.find((r) => r.rental_id === rental.id) ?? null
+  const refund = refunds[0] ?? null
 
   return {
     ...(rental as Rental),
@@ -101,5 +101,78 @@ export async function getRentalForBooker(
     pixKey: byKey.get('pix_key') ?? null,
     pixOwner: byKey.get('pix_key_owner') ?? null,
     refund,
+  }
+}
+
+/** Nome do espaço para a tela: o cadastrado, ou "Espaço N" (nunca o número cru). */
+function spaceNameOf(spaces: unknown): string {
+  const sp = (Array.isArray(spaces) ? spaces[0] : spaces) as { name: string | null; number: number } | null | undefined
+  return sp?.name?.trim() || (sp ? `Espaço ${sp.number}` : 'Quadra')
+}
+
+/**
+ * Aluguéis da academia entre `from` e `to` (datas 'YYYY-MM-DD', inclusive), por data e
+ * hora. Inclui cancelados e expirados: a dona precisa ver o que aconteceu; quem filtra por
+ * estado é a tela. Paginado (`fetchAllPages`) e sempre escopado por `organization_id`.
+ */
+export async function listOrgRentals(
+  client: AdminClient,
+  orgId: string,
+  i: { from: string; to: string },
+): Promise<Array<Rental & { spaceName: string }>> {
+  const rows = await fetchAllPages<Rental & { spaces: unknown }>(
+    (a, b) => client.from('rentals')
+      .select('*, spaces(name, number)')
+      .eq('organization_id', orgId)
+      .gte('date', i.from)
+      .lte('date', i.to)
+      .order('date').order('start_time').order('id')
+      .range(a, b),
+    { label: 'aluguel/listOrgRentals' },
+  )
+  return rows.map(({ spaces, ...r }) => ({ ...(r as Rental), spaceName: spaceNameOf(spaces) }))
+}
+
+export type RentalForAdmin = Rental & {
+  spaceName: string
+  bookerName: string | null
+  refund: AdminRefund | null
+  /** URL assinada (10 min) do comprovante no bucket privado. */
+  receiptSignedUrl: string | null
+}
+
+/**
+ * A ficha do aluguel para a dona. Devolve null quando o aluguel não é DESTA academia: o
+ * filtro por `organization_id` é a autorização (service role não tem RLS).
+ */
+export async function getRentalForAdmin(
+  client: AdminClient,
+  orgId: string,
+  rentalId: string,
+): Promise<RentalForAdmin | null> {
+  const { data } = await client
+    .from('rentals')
+    .select('*, spaces(name, number)')
+    .eq('id', rentalId)
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (!data) return null
+  const { spaces, ...rental } = data as Rental & { spaces: unknown }
+
+  const [prof, refunds, signed] = await Promise.all([
+    rental.booker_id
+      ? client.from('profiles').select('full_name').eq('id', rental.booker_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    getOrgRefunds(client, orgId, { kind: 'rental', rentalId }),
+    rental.receipt_url
+      ? client.storage.from('payment-receipts').createSignedUrl(rental.receipt_url, 60 * 10)
+      : Promise.resolve({ data: null }),
+  ])
+  return {
+    ...(rental as Rental),
+    spaceName: spaceNameOf(spaces),
+    bookerName: (prof.data as { full_name: string } | null)?.full_name ?? null,
+    refund: refunds[0] ?? null,
+    receiptSignedUrl: (signed.data as { signedUrl?: string } | null)?.signedUrl ?? null,
   }
 }

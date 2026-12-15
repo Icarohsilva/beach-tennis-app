@@ -3,6 +3,7 @@
 // Puro, sem I/O.
 import type { Rental } from '@/types'
 import { cancelNoticeForStudent } from '@/lib/dayuse/refundRules'
+import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 
 export const RENTAL_SLOT_TAKEN_MESSAGE = 'Esse horário acabou de ser reservado. Escolha outro.'
 
@@ -67,4 +68,51 @@ export function rentalCancelNotice(
     paidCents,
     windowHours,
   })
+}
+
+const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+function brl(cents: number): string {
+  return `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`
+}
+
+/** "seg 14/12" a partir de 'YYYY-MM-DD' (sem fuso: é um dia do calendário). */
+function shortDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  return `${WEEKDAY[dow]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+}
+
+export interface RentalWhatsAppInput {
+  customerName: string
+  spaceName: string
+  date: string
+  start: string
+  end: string
+  totalCents: number
+  kind: 'cobranca' | 'confirmacao' | 'cancelamento'
+  reason?: string
+  link?: string
+}
+
+/** Mensagem pronta de WhatsApp da arena para quem alugou a quadra. */
+export function rentalWhatsAppText(r: RentalWhatsAppInput): string {
+  const quando = `${r.spaceName}, ${shortDay(r.date)}, ${r.start.slice(0, 5)}–${r.end.slice(0, 5)}`
+  const valor = brl(r.totalCents)
+  const first = r.customerName.trim().split(/\s+/)[0] || 'tudo bem'
+  if (r.kind === 'confirmacao') {
+    return `Oi, ${first}! Seu aluguel está confirmado: ${quando} (${valor}). Até lá!`
+  }
+  if (r.kind === 'cancelamento') {
+    return `Oi, ${first}. Precisamos cancelar o seu aluguel de ${quando}.`
+      + (r.reason?.trim() ? ` Motivo: ${r.reason.trim()}.` : '')
+      + ' Qualquer dúvida, é só responder aqui.'
+  }
+  return `Oi, ${first}! Passando para lembrar do pagamento do aluguel de ${quando}: ${valor}.`
+    + (r.link ? ` Link: ${r.link}` : '')
+}
+
+/** Link wa.me com a mensagem; o número ganha o DDI 55 quando falta. */
+export function whatsAppUrl(phone: string, text: string): string {
+  return buildWhatsAppUrl(phone, text)
 }

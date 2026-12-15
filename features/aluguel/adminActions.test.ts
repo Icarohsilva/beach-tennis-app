@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ getStaffContext: vi.fn(), createAdminClient: vi.fn() }))
 vi.mock('@/lib/billing/courtsAddonAccess', () => ({ courtsAddonError: vi.fn() }))
+vi.mock('@/lib/billing/access', () => ({ getPlatformAccess: vi.fn().mockResolvedValue({ allowed: true }) }))
+vi.mock('@/lib/notifications/dispatch', () => ({ notifyUsers: vi.fn() }))
+vi.mock('./refunds', () => ({ openRefundForRental: vi.fn() }))
 
 import {
   createRentalCoupon,
@@ -90,6 +93,14 @@ describe('autorização', () => {
     expect(await createRentalCoupon(coupon)).toEqual({ error: COURTS_ADDON_REQUIRED_MESSAGE })
     expect(await saveSpacePrices('s1', [])).toEqual({ error: COURTS_ADDON_REQUIRED_MESSAGE })
     expect(inserts).toEqual([])
+  })
+})
+
+describe('assinatura da plataforma', () => {
+  it('recusa quando o acesso do painel está bloqueado', async () => {
+    const { getPlatformAccess } = await import('@/lib/billing/access')
+    vi.mocked(getPlatformAccess).mockResolvedValueOnce({ allowed: false } as never)
+    expect(await createRentalCoupon(coupon)).toEqual({ error: 'A assinatura da plataforma não está ativa.' })
   })
 })
 

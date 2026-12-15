@@ -5,6 +5,8 @@ import {
   rentalErrorMessage,
   rentalStatusLabel,
   rentalCancelNotice,
+  rentalWhatsAppText,
+  whatsAppUrl,
 } from './messages'
 
 describe('rentalErrorMessage', () => {
@@ -97,5 +99,26 @@ describe('rentalCancelNotice', () => {
 
   it('pago e fora da janela (2h antes, janela de 5h, reserva antiga): avisa antes do clique', () => {
     expect(rentalCancelNotice(base, 8000, 5, '2026-12-20T19:00:00Z')).toContain('fora do prazo de 5h')
+  })
+})
+
+describe('rentalWhatsAppText', () => {
+  const base = {
+    customerName: 'Maria Souza', spaceName: 'Quadra 1', date: '2026-12-14',
+    start: '18:00:00', end: '19:30', totalCents: 12000,
+  }
+  it('cobrança traz nome, espaço, dia, horário e valor', () => {
+    const t = rentalWhatsAppText({ ...base, kind: 'cobranca' })
+    expect(t).toContain('Maria')
+    expect(t).toContain('Quadra 1')
+    expect(t).toContain('seg 14/12')
+    expect(t).toContain('18:00–19:30')
+    expect(t).toContain('R$ 120,00')
+  })
+  it('cancelamento leva o motivo', () => {
+    expect(rentalWhatsAppText({ ...base, kind: 'cancelamento', reason: 'chuva' })).toContain('Motivo: chuva.')
+  })
+  it('whatsAppUrl põe o DDI 55', () => {
+    expect(whatsAppUrl('(31) 99999-0000', 'oi')).toBe('https://wa.me/5531999990000?text=oi')
   })
 })
