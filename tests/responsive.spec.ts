@@ -39,6 +39,7 @@ const BLOCOS = [
   'aluno-barra',
   'aluno-barra-visitante',
   'aluno-mais',
+  'config-lista',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -418,6 +419,23 @@ for (const width of LARGURAS) {
       expect(r.chegouNoQuadro, 'a subida chegou ao quadro da bancada').toBe(true)
       expect(r.niveis, 'ancestrais medidos').toBeGreaterThanOrEqual(2)
       expect(r.presos, `ancestral do Ajuda prende elementos fixos @ ${width}px:\n${r.presos.join('\n')}`).toEqual([])
+    })
+
+    test('config-lista: linhas de 44px+, rótulo e dica em até 2 linhas, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="config-lista"] a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: (el.textContent ?? '').slice(0, 30), altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'linhas encontradas (6 seções + 5 avisos)').toBe(11)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="config-lista"] a span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
     })
 
     test('screenshot da bancada', async ({ page }, testInfo) => {

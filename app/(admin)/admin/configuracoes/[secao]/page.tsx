@@ -2,9 +2,11 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { isSettingsSlug, movedDestination } from '@/lib/admin/settingsNav'
+import { requirePlatformAccess } from '@/lib/billing/guard'
 import { renderSection } from '../sections'
 
 export default async function ConfiguracoesSecao({ params }: { params: { secao: string } }) {
+  await requirePlatformAccess() // gate de cobranca; ver lib/billing/guard.ts
   // Bloco que mudou de casa: link salvo ou PWA antigo segue para o lugar novo.
   const moved = movedDestination(params.secao)
   if (moved) redirect(moved)

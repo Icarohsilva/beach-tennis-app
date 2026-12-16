@@ -37,6 +37,8 @@ import { AdminSidebar } from '@/components/nav/AdminSidebar'
 import { buildAdminNav } from '@/lib/nav/adminNav'
 import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
 import { buildStudentNav } from '@/lib/nav/studentNav'
+import { SettingsNavList } from '@/app/(admin)/admin/configuracoes/SettingsNavList'
+import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
 // Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
@@ -452,6 +454,14 @@ export default function BancadaResponsiva() {
             <TelaDoCelular alturaPx={568}>
               <StudentBottomNav nav={ALUNO_NAV_PIOR_CASO} userName={NOME_LONGO} orgName={ARENA_60} initialOpen />
             </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Configurações em hub: a lista de seções e o aviso "Mudou de lugar", como no celular. */}
+        <Bloco nome="config-lista">
+          <div className="space-y-6">
+            <SettingsNavList />
+            <MovedNotice />
           </div>
         </Bloco>
 
