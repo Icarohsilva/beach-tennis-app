@@ -6,7 +6,7 @@
 > Cada seção traz o passo a passo, a tela real do app e um bloco **🔧 Nos bastidores** explicando o que o sistema faz por baixo dos panos.
 
 **Produção:** <https://www.arenahub.website>
-**Onde usar:** o app do aluno é feito para o **celular** (PWA instalável). A navegação fica na **barra inferior**: Home · Arena · (+) · Liga · Perfil.
+**Onde usar:** o app do aluno é feito para o **celular** (PWA instalável). A navegação fica na **barra inferior**: Home · Agenda · Arena · Liga · Mais (Perfil, Financeiro e Ajuda ficam no Mais).
 
 > 💡 Este manual também fica disponível **dentro do app**: toque no botão de ajuda **(?)** → **Documentação**.
 
@@ -120,7 +120,7 @@ Digite **Nova senha**, confirme e clique em **Salvar e continuar**. Pronto, daqu
 
 ## 2. Home: sua tela inicial
 
-A **Home** é o seu resumo: quanto falta para a próxima aula, sua agenda da semana e seus números.
+A **Home** é o seu resumo: quanto falta para a próxima aula, sua frequência e seus números. A agenda da semana e o calendário do mês ficam na aba **Agenda**.
 
 ![Home do aluno](images/aluno-home.png)
 
@@ -173,7 +173,7 @@ O professor **publica horários** de day use com antecedência. Quando houver ho
 
 ## 5. Arena: torneios e Day Use
 
-A aba **Arena** (barra inferior) reúne os **Torneios** da academia e o **Day Use** (aluguel de quadra avulsa). Suas **aulas** ficam na **Home** (agenda da semana, veja a seção [Home](#2-home-sua-tela-inicial)).
+A aba **Arena** (barra inferior) reúne os **Torneios** da academia e o **Day Use** (aluguel de quadra avulsa). Suas **aulas** ficam na aba **Agenda** (semana e mês).
 
 ![Aba Arena](images/aluno-arena.png)
 
@@ -300,7 +300,7 @@ Os torneios ficam na aba **Arena** (seção Torneios). Use os filtros de **níve
 
 ## 9. Perfil: dados, créditos e ficha
 
-A aba **Perfil** concentra seus dados pessoais, segurança, créditos, acesso de parceiro, dependentes, gênero e ficha médica.
+O **Perfil** (toque em **Mais** e depois em **Ver meu perfil**) concentra seus dados pessoais, segurança, créditos, acesso de parceiro, dependentes, gênero e ficha médica.
 
 ![Perfil do aluno](images/aluno-perfil.png)
 

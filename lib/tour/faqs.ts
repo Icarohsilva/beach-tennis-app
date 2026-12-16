@@ -8,7 +8,7 @@ export interface Faq {
 const ALUNO_FAQS: Faq[] = [
   {
     q: 'Como agendar uma aula?',
-    a: 'Toque no botão laranja "+" no centro da barra inferior, escolha o dia e a turma disponível e confirme a reserva.',
+    a: 'Toque em Agenda na barra de baixo, escolha o dia, toque na aula e confirme a reserva.',
   },
   {
     q: 'Como cancelar e recuperar meu crédito?',

@@ -571,6 +571,7 @@ export async function joinWaitlistAs(
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   return { position }
 }
 
@@ -623,6 +624,7 @@ export async function leaveWaitlistAs(
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   return {}
 }
 

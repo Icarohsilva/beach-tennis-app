@@ -291,6 +291,7 @@ export async function bookDayUse(
     }
     revalidatePath('/agendar/dayuse')
     revalidatePath('/home')
+    revalidatePath('/agenda')
     revalidatePath(`/d/${slotId}`)
     revalidatePath(`/admin/grade/dayuse/${slotId}`)
     return { partner }
@@ -398,6 +399,7 @@ export async function bookDayUse(
 
     revalidatePath('/agendar/dayuse')
     revalidatePath('/home')
+    revalidatePath('/agenda')
     revalidatePath(`/d/${slotId}`)
     return { payOnSiteCents: gatewayCents }
   }
@@ -460,6 +462,7 @@ export async function bookDayUse(
 
     revalidatePath('/agendar/dayuse')
     revalidatePath('/home')
+    revalidatePath('/agenda')
     revalidatePath('/financeiro')
     revalidatePath(`/d/${slotId}`)
     return { paidWithWalletCents: paidByWalletOnly ? split.walletCents : 0 }
@@ -606,6 +609,7 @@ export async function cancelDayUseBooking(bookingId: string): Promise<CancelDayU
 
   revalidatePath('/agendar/dayuse')
   revalidatePath('/home')
+  revalidatePath('/agenda')
   revalidatePath('/financeiro')
   // A página pública mostra vagas e "quem já vai": sem isto o cancelamento só
   // aparecia lá depois de o cache expirar.
