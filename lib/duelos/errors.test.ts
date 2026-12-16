@@ -27,11 +27,21 @@ describe('duelErrorMessage', () => {
 
   it('todo código que as RPCs levantam tem tradução', () => {
     const dir = join(__dirname, '../../supabase/migrations')
-    const sql = ['20261215120200_duelos_seat_rpcs.sql', '20261215120300_duelos_result_rpcs.sql']
+    const sql = [
+      '20261215120200_duelos_seat_rpcs.sql',
+      '20261215120300_duelos_result_rpcs.sql',
+      '20261215120400_duelos_blocked_check.sql',
+    ]
       .map((f) => readFileSync(join(dir, f), 'utf8'))
       .join('\n')
     const raised = new Set(Array.from(sql.matchAll(/raise exception '(DUEL_[A-Z_]+)'/g), (m) => m[1]))
     expect(raised.size).toBeGreaterThan(5)
     for (const code of Array.from(raised)) expect(Object.keys(DUEL_ERROR_MESSAGES)).toContain(code)
+  })
+
+  it('o bloqueio não diz quem bloqueou quem', () => {
+    const text = DUEL_ERROR_MESSAGES.DUEL_BLOCKED
+    expect(text).not.toMatch(/bloque/i)
+    expect(duelErrorMessage('DUEL_BLOCKED')).toBe(text)
   })
 })

@@ -80,6 +80,8 @@ function makeBuilder(table: string) {
     neq(col: string, v: unknown) { filters.push((r) => r[col] !== v); return b },
     in(col: string, vs: unknown[]) { filters.push((r) => vs.includes(r[col])); return b },
     is(col: string, v: unknown) { filters.push((r) => (r[col] ?? null) === v); return b },
+    // nulo nunca é maior que nada (como no Postgres): vaga sem prazo não passa
+    gt(col: string, v: string) { filters.push((r) => r[col] != null && String(r[col]) > v); return b },
     limit(n: number) { max = n; return b },
     maybeSingle() { maybe = true; return b },
     then(resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) {
@@ -360,12 +362,32 @@ describe('leaveDuelos', () => {
 
   it('convite pendente (invited) conta como vaga: o duelo cancela e o criador é avisado', async () => {
     db.duels = [duel('d3', 'pending_seats', OPP)]
-    db.duel_seats = [seat('d3', OPP, 'accepted', 1), seat('d3', ME, 'invited', 2)]
+    db.duel_seats = [
+      seat('d3', OPP, 'accepted', 1),
+      { ...seat('d3', ME, 'invited', 2), expires_at: '2026-12-16T15:00:00.000Z' },
+    ]
 
     await leaveDuelos()
 
     expect(statusOf('d3')).toBe('cancelled')
     expect(vi.mocked(notifyDuel).mock.calls[0][1].userIds).toEqual([OPP])
+  })
+
+  it('convite VENCIDO (invited fora do prazo, ou sem prazo) não é vaga: o duelo dos outros fica', async () => {
+    db.duels = [duel('d3', 'pending_seats', OPP), duel('d6', 'pending_seats', OTHER)]
+    db.duel_seats = [
+      seat('d3', OPP, 'accepted', 1),
+      { ...seat('d3', ME, 'invited', 2), expires_at: '2026-12-15T14:59:00.000Z' },
+      seat('d6', OTHER, 'accepted', 1),
+      { ...seat('d6', ME, 'invited', 2), expires_at: null },
+    ]
+
+    const r = await leaveDuelos()
+
+    expect(r).toEqual({})
+    expect(statusOf('d3')).toBe('pending_seats')
+    expect(statusOf('d6')).toBe('pending_seats')
+    expect(notifyDuel).not.toHaveBeenCalled()
   })
 
   it('duelo aguardando confirmação do placar fica como está (spec §7: sem cancelar depois do placar)', async () => {

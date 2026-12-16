@@ -1,7 +1,7 @@
 // lib/duelos/errors.ts
 // Tradução dos códigos que as RPCs dos Duelos levantam (`raise exception 'DUEL_...'`) para o texto
 // que a pessoa lê. Pura, sem I/O. A MENSAGEM da exceção é o código (ver os cabeçalhos de
-// `20261215120200_duelos_seat_rpcs.sql` e `20261215120300_duelos_result_rpcs.sql`); o PostgREST a
+// `20261215120200_duelos_seat_rpcs.sql`, `20261215120300_duelos_result_rpcs.sql` e `20261215120400_duelos_blocked_check.sql`); o PostgREST a
 // devolve em `error.message`. Código desconhecido nunca vaza para a tela: vira o texto genérico.
 
 export const DUEL_ERROR_MESSAGES = {
@@ -20,6 +20,10 @@ export const DUEL_ERROR_MESSAGES = {
   DUEL_NOT_AWAITING: 'Este placar não está mais aguardando confirmação.',
   DUEL_SAME_SIDE: 'Quem lançou o placar não pode confirmá-lo.',
   DUEL_RESULT_EXPIRED: 'O prazo para confirmar este placar acabou.',
+  // genérico de propósito: quem lê não fica sabendo quem bloqueou quem (spec §7)
+  DUEL_BLOCKED: 'Este desafio não está disponível para você.',
+  DUEL_SELF_BLOCK: 'Você não pode bloquear a si mesmo.',
+  DUEL_PLAYER_NOT_FOUND: 'Jogador não encontrado.',
 } as const
 
 export type DuelErrorCode = keyof typeof DUEL_ERROR_MESSAGES

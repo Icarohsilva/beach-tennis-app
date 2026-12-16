@@ -1402,3 +1402,278 @@ do $$ begin
              'duel_results_status_confirm_by_idx', 'duels_created_by_status_idx')) = 4,
     'os quatro índices, uma vez cada';
 end $$;
+
+-- ===========================================================================================
+-- Bloqueio: DUEL_BLOCKED no aceite e a RPC duel_block_player
+-- (supabase/migrations/20261215120400_duelos_blocked_check.sql). As seções acima reaplicam
+-- 20261215120200 para provar a idempotência, o que devolve as versões SEM a checagem de bloqueio:
+-- reaplicar a migração do bloqueio aqui também prova que ela roda de novo sem erro.
+-- ===========================================================================================
+\ir ../../supabase/migrations/20261215120400_duelos_blocked_check.sql
+
+-- Ids num espaço próprio (grupo 0004): `z('01')` a `z('2f')` pessoas, `z('40')` em diante duelos.
+create function pg_temp.z(h text) returns uuid language sql immutable as
+  $$ select ('00000000-0000-0000-0004-0000000000' || h)::uuid $$;
+insert into profiles (id, full_name)
+  select pg_temp.z(lpad(to_hex(i), 2, '0')), 'Bloqueio ' || i from generate_series(1, 32) i;
+insert into duel_profiles (profile_id, sports, birth_date, consented_at, terms_version)
+  select pg_temp.z(lpad(to_hex(i), 2, '0')), array['padel'], '1990-01-01', now(), '2026-12-15'
+    from generate_series(1, 32) i;
+
+-- duelo aberto: o criador na A1 (aceita), as outras vagas abertas com token `tok-z<d>-<lado><vaga>`
+create function pg_temp.mk_zduel(d text, fmt text, creator text) returns void language plpgsql as $$
+begin
+  insert into duels (id, sport, format, created_by) values (pg_temp.z(d), 'padel', fmt, pg_temp.z(creator));
+  insert into duel_seats (duel_id, side, seat, role, profile_id, invite_token, status, invited_by, invited_at, expires_at)
+  select pg_temp.z(d), x.side, x.seat, x.role,
+         case when x.side = 'A' and x.seat = 1 then pg_temp.z(creator) end,
+         case when x.side = 'A' and x.seat = 1 then null else 'tok-z' || d || '-' || x.side || x.seat end,
+         case when x.side = 'A' and x.seat = 1 then 'accepted' else 'open' end,
+         case when x.side = 'A' and x.seat = 1 then null else pg_temp.z(creator) end,
+         now(),
+         case when x.side = 'A' and x.seat = 1 then null else now() + interval '72 hours' end
+    from (values ('A', 1, 'captain'), ('A', 2, 'partner'), ('B', 1, 'captain'), ('B', 2, 'partner')) x(side, seat, role)
+   where fmt <> 'singles' or x.seat = 1;
+end $$;
+create function pg_temp.zseat(d text, sd text, st int) returns uuid language sql as
+  $$ select id from duel_seats where duel_id = pg_temp.z(d) and side = sd and seat = st $$;
+create function pg_temp.zclaim_sql(d text, sd text, st int, who text) returns text language sql as
+  $$ select format('select * from duel_claim_seat(%L, %L)', 'tok-z' || d || '-' || sd || st, pg_temp.z(who)) $$;
+create function pg_temp.zrespond_sql(d text, sd text, st int, who text, accept text) returns text language sql as
+  $$ select format('select * from duel_respond_seat(%L, %L, %s)', pg_temp.zseat(d, sd, st), pg_temp.z(who), accept) $$;
+
+-- ---------- DUEL_BLOCKED no claim e no respond, nos dois sentidos ----------
+-- 01 bloqueou 02. 03 e 04 não têm nada com ninguém.
+insert into duel_blocks (blocker_id, blocked_id) values (pg_temp.z('01'), pg_temp.z('02'));
+
+-- quem foi bloqueado não aceita o link de quem bloqueou...
+select pg_temp.mk_zduel('40', 'singles', '01');
+select pg_temp.expect_error(pg_temp.zclaim_sql('40', 'B', 1, '02'), 'DUEL_BLOCKED');
+-- ...nem quem bloqueou aceita o link de quem foi bloqueado
+select pg_temp.mk_zduel('41', 'singles', '02');
+select pg_temp.expect_error(pg_temp.zclaim_sql('41', 'B', 1, '01'), 'DUEL_BLOCKED');
+-- o bloqueio vale contra quem já ACEITOU uma vaga, não só contra o criador (dupla de um terceiro)
+select pg_temp.mk_zduel('42', 'doubles', '03');
+do $$ begin perform duel_claim_seat('tok-z42-A2', pg_temp.z('01')); end $$;
+select pg_temp.expect_error(pg_temp.zclaim_sql('42', 'B', 1, '02'), 'DUEL_BLOCKED');
+-- e no outro sentido: quem foi bloqueado já está dentro, quem bloqueou tenta entrar
+select pg_temp.mk_zduel('43', 'doubles', '03');
+do $$ begin perform duel_claim_seat('tok-z43-A2', pg_temp.z('02')); end $$;
+select pg_temp.expect_error(pg_temp.zclaim_sql('43', 'B', 1, '01'), 'DUEL_BLOCKED');
+-- quem não tem bloqueio com ninguém do duelo entra normalmente, nos mesmos duelos
+do $$
+declare r record;
+begin
+  select * into r from duel_claim_seat('tok-z40-B1', pg_temp.z('04'));
+  assert r.duel_id = pg_temp.z('40') and r.scheduled, 'sem bloqueio o aceite segue';
+  perform duel_claim_seat('tok-z42-B1', pg_temp.z('04'));
+  assert (select status from duel_seats where id = pg_temp.zseat('42', 'B', 1)) = 'accepted';
+  assert (select profile_id from duel_seats where id = pg_temp.zseat('41', 'B', 1)) is null, 'o bloqueado não levou a vaga';
+  assert (select profile_id from duel_seats where id = pg_temp.zseat('43', 'B', 1)) is null, 'o bloqueado não levou a vaga';
+end $$;
+
+-- respond: o convite por busca também esbarra no bloqueio, nos dois sentidos; RECUSAR continua livre
+select pg_temp.mk_zduel('44', 'singles', '01');
+update duel_seats set profile_id = pg_temp.z('02'), status = 'invited' where id = pg_temp.zseat('44', 'B', 1);
+select pg_temp.expect_error(pg_temp.zrespond_sql('44', 'B', 1, '02', 'true'), 'DUEL_BLOCKED');
+select pg_temp.mk_zduel('45', 'singles', '02');
+update duel_seats set profile_id = pg_temp.z('01'), status = 'invited' where id = pg_temp.zseat('45', 'B', 1);
+select pg_temp.expect_error(pg_temp.zrespond_sql('45', 'B', 1, '01', 'true'), 'DUEL_BLOCKED');
+select pg_temp.mk_zduel('46', 'singles', '01');
+update duel_seats set profile_id = pg_temp.z('03'), status = 'invited' where id = pg_temp.zseat('46', 'B', 1);
+do $$
+declare r record;
+begin
+  assert (select status from duel_seats where id = pg_temp.zseat('44', 'B', 1)) = 'invited', 'bloqueado não aceitou';
+  assert (select status from duel_seats where id = pg_temp.zseat('45', 'B', 1)) = 'invited', 'bloqueado não aceitou';
+  perform duel_respond_seat(pg_temp.zseat('44', 'B', 1), pg_temp.z('02'), false);
+  assert (select status from duel_seats where id = pg_temp.zseat('44', 'B', 1)) = 'declined', 'recusar não é barrado';
+  -- quem não tem bloqueio aceita o convite de quem bloqueou outra pessoa
+  select * into r from duel_respond_seat(pg_temp.zseat('46', 'B', 1), pg_temp.z('03'), true);
+  assert r.scheduled, 'sem bloqueio o convite aceito agenda';
+end $$;
+
+-- ---------- duel_block_player ----------
+create function pg_temp.block_sql(by_ text, target text) returns text language sql as
+  $$ select format('select * from duel_block_player(%L, %L)', pg_temp.z(by_), pg_temp.z(target)) $$;
+-- a si mesmo, alvo inexistente ou nulo
+select pg_temp.expect_error(pg_temp.block_sql('06', '06'), 'DUEL_SELF_BLOCK');
+select pg_temp.expect_error(format('select * from duel_block_player(%L, %L)', pg_temp.z('06'), pg_temp.z('ff')), 'DUEL_PLAYER_NOT_FOUND');
+select pg_temp.expect_error(format('select * from duel_block_player(%L, null)', pg_temp.z('06')), 'DUEL_PLAYER_NOT_FOUND');
+
+-- 06 bloqueia 07. 08 e 09 são terceiros.
+-- 50: agendado 06 x 07 -> cancela, avisa 07
+select pg_temp.mk_zduel('50', 'singles', '06');
+do $$ begin perform duel_claim_seat('tok-z50-B1', pg_temp.z('07')); end $$;
+-- 51: dupla aguardando vagas, criada por 07, com 09 aceito e 06 CONVIDADO no prazo -> cancela,
+--     avisa 07 e 09 (não 06, que bloqueou)
+select pg_temp.mk_zduel('51', 'doubles', '07');
+do $$ begin perform duel_claim_seat('tok-z51-A2', pg_temp.z('09')); end $$;
+update duel_seats set profile_id = pg_temp.z('06'), status = 'invited' where id = pg_temp.zseat('51', 'B', 1);
+-- 52: placar lançado (awaiting_confirmation) 06 x 07 -> fica: confirmar, contestar ou expirar
+select pg_temp.mk_zduel('52', 'singles', '06');
+do $$ begin perform duel_claim_seat('tok-z52-B1', pg_temp.z('07')); end $$;
+update duels set status = 'awaiting_confirmation' where id = pg_temp.z('52');
+-- 53: agendado 06 x 08 (terceiro) -> fica
+select pg_temp.mk_zduel('53', 'singles', '06');
+do $$ begin perform duel_claim_seat('tok-z53-B1', pg_temp.z('08')); end $$;
+-- 54: criado por 06, 07 convidado mas com o convite VENCIDO -> não é participação, fica
+select pg_temp.mk_zduel('54', 'singles', '06');
+update duel_seats set profile_id = pg_temp.z('07'), status = 'invited', expires_at = now() - interval '1 minute'
+  where id = pg_temp.zseat('54', 'B', 1);
+-- 55: agendado 08 x 09 (sem nenhum dos dois) -> fica
+select pg_temp.mk_zduel('55', 'singles', '08');
+do $$ begin perform duel_claim_seat('tok-z55-B1', pg_temp.z('09')); end $$;
+do $$
+declare
+  got text;
+begin
+  select string_agg(r.cancelled_duel::text || '=' ||
+           (select string_agg(u::text, '|' order by u) from unnest(r.notify_ids) u), ',' order by r.cancelled_duel)
+    into got from duel_block_player(pg_temp.z('06'), pg_temp.z('07')) r;
+  assert got = pg_temp.z('50')::text || '=' || pg_temp.z('07')::text || ','
+             || pg_temp.z('51')::text || '=' || pg_temp.z('07')::text || '|' || pg_temp.z('09')::text,
+    'cancela 50 e 51 e diz quem avisar: ' || coalesce(got, '(nada)');
+  assert exists (select 1 from duel_blocks where blocker_id = pg_temp.z('06') and blocked_id = pg_temp.z('07'));
+  assert (select status from duels where id = pg_temp.z('50')) = 'cancelled';
+  assert (select status from duels where id = pg_temp.z('51')) = 'cancelled';
+  assert (select status from duels where id = pg_temp.z('52')) = 'awaiting_confirmation', 'placar lançado fica';
+  assert (select status from duels where id = pg_temp.z('53')) = 'scheduled', 'duelo com terceiro fica';
+  assert (select status from duels where id = pg_temp.z('54')) = 'pending_seats', 'convite vencido não conta';
+  assert (select status from duels where id = pg_temp.z('55')) = 'scheduled', 'duelo de outros fica';
+  -- as vagas ficam como estavam (mesmo efeito de cancelDuel): o duelo cancelado é o registro
+  assert (select status from duel_seats where id = pg_temp.zseat('50', 'B', 1)) = 'accepted';
+  assert (select status from duel_seats where id = pg_temp.zseat('51', 'B', 1)) = 'invited';
+
+  -- repetir não duplica nem falha, e não há mais nada a cancelar
+  assert (select count(*) from duel_block_player(pg_temp.z('06'), pg_temp.z('07'))) = 0, 'segundo bloqueio: nada novo';
+  assert (select count(*) from duel_blocks where blocker_id = pg_temp.z('06') and blocked_id = pg_temp.z('07')) = 1;
+  -- o sentido inverso é outra linha (cada um pode ter bloqueado o outro)
+  perform duel_block_player(pg_temp.z('07'), pg_temp.z('06'));
+  assert (select count(*) from duel_blocks
+           where (blocker_id, blocked_id) in ((pg_temp.z('06'), pg_temp.z('07')), (pg_temp.z('07'), pg_temp.z('06')))) = 2;
+end $$;
+
+-- segurança: security definer, search_path fixo e EXECUTE só do dono, nas três funções
+do $$
+declare f text;
+begin
+  foreach f in array array['duel_claim_seat(text, uuid)', 'duel_respond_seat(uuid, uuid, boolean)',
+                           'duel_block_player(uuid, uuid)'] loop
+    assert (select prosecdef from pg_proc where oid = f::regprocedure), f || ' não é security definer';
+    assert (select proconfig from pg_proc where oid = f::regprocedure) @> array['search_path=public'],
+      f || ' sem search_path = public';
+    assert not has_function_privilege('anon', f, 'execute'), 'anon executa ' || f;
+    assert not has_function_privilege('authenticated', f, 'execute'), 'authenticated executa ' || f;
+    assert not exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                        where p.oid = f::regprocedure and a.grantee = 0),
+      'PUBLIC executa ' || f;
+  end loop;
+end $$;
+set role authenticated;
+do $$
+begin
+  perform duel_block_player('00000000-0000-0000-0004-000000000010', '00000000-0000-0000-0004-000000000011');
+  assert false, 'authenticated chamou duel_block_player';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- ---------- CORRIDA: aceite x bloqueio ----------
+-- Quem cria o duelo bloqueia a pessoa que está aceitando o link dele, ao mesmo tempo (dois `psql`
+-- de verdade, largada conjunta, quem ganha segura a transação 0,3 s). Qualquer ordem tem de acabar
+-- coerente: ou o aceite veio antes e o bloqueio cancelou o duelo, ou o bloqueio veio antes e o
+-- aceite levou DUEL_BLOCKED. Nunca os dois juntos num duelo aberto com o bloqueio gravado.
+create table race_ready (run text not null, profile_id uuid not null);
+create table race_log (run text not null, profile_id uuid not null, outcome text not null);
+create function race_wait_ready(p_run text, p_n int) returns void language plpgsql as $$
+declare t0 timestamptz := clock_timestamp();
+begin
+  while (select count(*) from race_ready where run = p_run) < p_n loop
+    if clock_timestamp() - t0 > interval '20 seconds' then
+      raise exception 'a outra sessão da corrida % não chegou', p_run;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+create function race_claim(p_run text, p_token text, p_profile uuid) returns void language plpgsql as $$
+begin
+  begin
+    perform duel_claim_seat(p_token, p_profile);
+    perform pg_sleep(0.3);
+    insert into race_log values (p_run, p_profile, 'ok');
+  exception when others then
+    insert into race_log values (p_run, p_profile, sqlerrm);
+  end;
+end $$;
+create function race_block(p_run text, p_by uuid, p_target uuid) returns void language plpgsql as $$
+declare n int;
+begin
+  begin
+    select count(*) into n from duel_block_player(p_by, p_target);
+    perform pg_sleep(0.3);
+    insert into race_log values (p_run, p_by, 'cancelled:' || n);
+  exception when others then
+    insert into race_log values (p_run, p_by, sqlerrm);
+  end;
+end $$;
+
+-- três rodadas, cada uma com um par e um duelo próprios (criador 1x bloqueia 2x no duelo 6x)
+select pg_temp.mk_zduel('60', 'singles', '10');
+select pg_temp.mk_zduel('61', 'singles', '12');
+select pg_temp.mk_zduel('62', 'singles', '14');
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-1 -v token=tok-z60-B1 -v who=00000000-0000-0000-0004-000000000011 -f "$SQL_DIR/duelos.race.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-1 -v by=00000000-0000-0000-0004-000000000010 -v target=00000000-0000-0000-0004-000000000011 -f "$SQL_DIR/duelos.race-block.sql" & wait
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-2 -v by=00000000-0000-0000-0004-000000000012 -v target=00000000-0000-0000-0004-000000000013 -f "$SQL_DIR/duelos.race-block.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-2 -v token=tok-z61-B1 -v who=00000000-0000-0000-0004-000000000013 -f "$SQL_DIR/duelos.race.sql" & wait
+\! "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-3 -v token=tok-z62-B1 -v who=00000000-0000-0000-0004-000000000015 -f "$SQL_DIR/duelos.race.sql" & "$PSQL" -X -q -o /dev/null -v ON_ERROR_STOP=1 -v run=bloq-3 -v by=00000000-0000-0000-0004-000000000014 -v target=00000000-0000-0000-0004-000000000015 -f "$SQL_DIR/duelos.race-block.sql" & wait
+do $$
+declare r record;
+begin
+  for r in select * from (values ('bloq-1', '60', '10', '11'), ('bloq-2', '61', '12', '13'), ('bloq-3', '62', '14', '15'))
+             v(run, d, by_, target) loop
+    assert (select count(*) from race_ready where run = r.run) = 2, r.run || ': as duas sessões largaram';
+    assert (select count(*) from race_log where run = r.run) = 2, r.run || ': as duas sessões terminaram';
+    assert exists (select 1 from duel_blocks where blocker_id = pg_temp.z(r.by_) and blocked_id = pg_temp.z(r.target)),
+      r.run || ': o bloqueio foi gravado';
+    -- nunca: o bloqueado com vaga aceita num duelo que segue aberto
+    assert not exists (select 1 from duels d join duel_seats s on s.duel_id = d.id
+                        where d.id = pg_temp.z(r.d) and d.status in ('pending_seats', 'scheduled')
+                          and s.profile_id = pg_temp.z(r.target) and s.status = 'accepted'),
+      r.run || ': bloqueado ficou num duelo aberto: ' || (select string_agg(outcome, ',') from race_log where run = r.run);
+    -- e os desfechos batem com o estado: aceitou -> o bloqueio cancelou; barrado -> nada a cancelar
+    if exists (select 1 from race_log where run = r.run and profile_id = pg_temp.z(r.target) and outcome = 'ok') then
+      assert (select status from duels where id = pg_temp.z(r.d)) = 'cancelled', r.run || ': aceitou e não foi cancelado';
+      assert exists (select 1 from race_log where run = r.run and outcome = 'cancelled:1'), r.run || ': o bloqueio cancelou um';
+    else
+      assert exists (select 1 from race_log where run = r.run and outcome = 'DUEL_BLOCKED'),
+        r.run || ': desfecho inesperado ' || (select string_agg(outcome, ',') from race_log where run = r.run);
+      assert (select status from duels where id = pg_temp.z(r.d)) = 'pending_seats', r.run || ': a vaga segue aberta';
+    end if;
+  end loop;
+end $$;
+drop function race_block(text, uuid, uuid);
+drop function race_claim(text, text, uuid);
+drop function race_wait_ready(text, int);
+drop table race_log, race_ready;
+
+-- a auditoria da plataforma aceita `remove_from_duelos` (o stub não tem a tabela: a migração a
+-- guarda com to_regclass). Aqui ela existe como na produção, com a constraint antiga.
+create table platform_admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid not null references profiles(id),
+  organization_id uuid,
+  action text not null constraint platform_admin_audit_log_action_check
+    check (action in ('suspend_org','reactivate_org','extend_trial','grant_comp','revoke_comp','message_org','delete_org')),
+  details jsonb not null default '{}'::jsonb,
+  note text,
+  created_at timestamptz not null default now()
+);
+select pg_temp.expect_state(format('insert into platform_admin_audit_log (actor_id, action) values (%L, %L)',
+  pg_temp.z('01'), 'remove_from_duelos'), '23514');
+\ir ../../supabase/migrations/20261215120400_duelos_blocked_check.sql
+do $$ begin
+  insert into platform_admin_audit_log (actor_id, action, details)
+    values (pg_temp.z('01'), 'remove_from_duelos', jsonb_build_object('target_id', pg_temp.z('02')));
+  insert into platform_admin_audit_log (actor_id, action) values (pg_temp.z('01'), 'delete_org');
+end $$;
+select pg_temp.expect_state(format('insert into platform_admin_audit_log (actor_id, action) values (%L, %L)',
+  pg_temp.z('01'), 'outra_coisa'), '23514');
