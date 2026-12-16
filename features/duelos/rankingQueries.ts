@@ -208,6 +208,7 @@ export async function getDuelHistory(userId: string): Promise<{
   const duelIds = seats.map((s) => s.duel_id)
   const results = new Map<string, ResultRow>()
   const others: OpponentSeat[] = []
+  const othersByDuel = new Map<string, OpponentSeat[]>()
   for (const batch of chunk(duelIds, IN_CHUNK_SIZE)) {
     const [res, opp] = await Promise.all([
       fetchAllPages<ResultRow>(
@@ -236,6 +237,7 @@ export async function getDuelHistory(userId: string): Promise<{
     for (const r of res) results.set(r.duel_id, r)
     others.push(...opp)
   }
+  for (const o of others) othersByDuel.set(o.duel_id, [...(othersByDuel.get(o.duel_id) ?? []), o])
 
   // Quem entre os adversários ainda está nos Duelos: leva o nome; o resto vira "removido".
   const opponentIdsRaw = new Set<string>()
@@ -269,11 +271,14 @@ export async function getDuelHistory(userId: string): Promise<{
     else out.losses += 1
     if (duel?.ranked) out.ranked += 1
     else out.friendly += 1
-    for (const o of others) {
-      if (o.duel_id !== s.duel_id || o.side === s.side) continue
+    // "Removido" conta UMA vez por duelo, mesmo que os dois adversários da dupla tenham saído.
+    let removedCounted = false
+    for (const o of othersByDuel.get(s.duel_id) ?? []) {
+      if (o.side === s.side) continue
       if (o.profile_id && names.has(o.profile_id)) {
         tally(o.profile_id, () => ({ opponentId: o.profile_id, name: names.get(o.profile_id!)!, wins: 0, losses: 0 }), won)
-      } else {
+      } else if (!removedCounted) {
+        removedCounted = true
         tally(REMOVED, () => ({ opponentId: null, name: REMOVED_PLAYER_NAME, wins: 0, losses: 0 }), won)
       }
     }

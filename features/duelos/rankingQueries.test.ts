@@ -488,3 +488,64 @@ describe('privacidade', () => {
     }
   })
 })
+
+describe('dependentes ficam fora do ranking', () => {
+  const dep = (id: string) =>
+    db.memberships.push({ id: `m-${db.memberships.length}`, user_id: id, organization_id: 'org-x', archived_at: null, is_dependent: true })
+
+  it('não aparece na tabela, não ocupa posição nem entra no total dos outros', async () => {
+    addPlayer('p-dep', 'Dependente')
+    addPlayer('p-a', 'Ana')
+    addPlayer('p-me', 'Eu')
+    addStanding('p-dep', 500, 9, 0)
+    addStanding('p-a', 30, 2, 0)
+    addStanding('p-me', 12, 1, 0)
+    dep('p-dep')
+    const table = await getDuelStandings({ sport: 'beach_tennis', format: 'singles', scope: { kind: 'br' } })
+    expect(table.map((c) => c.id)).toEqual(['p-a', 'p-me'])
+    const mine = await getMyDuelSeason('p-me', 'beach_tennis', 'singles')
+    expect(mine.position).toBe(2)
+    expect(mine.total).toBe(2)
+    expect(mine.pointsToNext).toBe(19)
+  })
+
+  it('não é campeão, mesmo com mais pontos e com 5 ou mais duelos', async () => {
+    addPlayer('p-dep', 'Dependente')
+    addPlayer('p-a', 'Ana')
+    addStanding('p-dep', 500, 9, 0)
+    addStanding('p-a', 60, 5, 0)
+    dep('p-dep')
+    expect((await getSeasonChampions(SEASON)).map((c) => c.player.id)).toEqual(['p-a'])
+  })
+
+  it('adversário dependente no retrospecto vira "Jogador removido"', async () => {
+    addPlayer('me', 'Eu')
+    addPlayer('p-dep', 'Nome Dependente')
+    addDuel('me', 'p-dep', 6, 1)
+    dep('p-dep')
+    const h = await getDuelHistory('me')
+    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', wins: 1, losses: 0 }])
+  })
+
+  it('erro ao ler dependentes lança (falha fechada)', async () => {
+    addPlayer('p-1', 'Um')
+    addStanding('p-1', 60, 5, 0)
+    failTables.add('memberships')
+    await expect(getDuelStandings({ sport: 'beach_tennis', format: 'singles', scope: { kind: 'br' } })).rejects.toThrow()
+    await expect(getMyDuelSeason('p-1', 'beach_tennis', 'singles')).rejects.toThrow()
+    await expect(getSeasonChampions(SEASON)).rejects.toThrow()
+  })
+})
+
+describe('getDuelHistory: dupla com dois adversários removidos', () => {
+  it('o duelo conta UMA vez na linha "Jogador removido"', async () => {
+    addPlayer('me', 'Eu')
+    addPlayer('s1', 'Saiu 1', { left: true })
+    addPlayer('s2', 'Saiu 2', { left: true })
+    const id = addDuel('me', 's1', 6, 2)
+    db.duel_seats.push({ id: `${id}-b2`, duel_id: id, side: 'B', seat: 2, profile_id: 's2', status: 'accepted' })
+    const h = await getDuelHistory('me')
+    expect(h.wins).toBe(1)
+    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', wins: 1, losses: 0 }])
+  })
+})

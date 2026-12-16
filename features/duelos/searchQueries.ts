@@ -35,7 +35,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { chunk, fetchAllPages, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { DUEL_LIMITS, isDuelSport, type DuelFormat, type DuelSport } from '@/lib/duelos/rules'
-import { one, readRankedField, resolveSeasonId, type Admin, type PageResult } from '@/features/duelos/standingsField'
+import { one, readDependentIds, readRankedField, resolveSeasonId, type Admin, type PageResult } from '@/features/duelos/standingsField'
 import {
   excludeBlocked,
   normalizeSearchTerm,
@@ -133,22 +133,6 @@ async function readCandidates(
     })
   }
   return cards
-}
-
-/** Quem, entre `ids`, tem vínculo de dependente em qualquer academia (ativo ou arquivado). */
-async function readDependentIds(admin: Admin, ids: string[]): Promise<Set<string>> {
-  const rows = await fetchAllPages<{ user_id: string }>(
-    (from, to) =>
-      admin
-        .from('memberships')
-        .select('user_id')
-        .eq('is_dependent', true)
-        .in('user_id', ids)
-        .order('id', { ascending: true })
-        .range(from, to) as unknown as PageResult<{ user_id: string }>,
-    { label: 'duelos/search.dependents' },
-  )
-  return new Set(rows.map((r) => r.user_id))
 }
 
 /**

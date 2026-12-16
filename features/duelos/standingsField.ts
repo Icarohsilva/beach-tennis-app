@@ -12,6 +12,7 @@
 // FALHA FECHADO: qualquer erro de leitura lança. Tabela sem o filtro de quem saiu vazaria gente.
 import { createAdminClient } from '@/lib/supabase/server'
 import { chunk, fetchAllPages, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
+import { mapWithConcurrency } from '@/lib/utils/concurrency'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { isDuelSport, type DuelFormat, type DuelSport } from '@/lib/duelos/rules'
 import { quarterBounds } from '@/lib/duelos/season'
@@ -90,26 +91,55 @@ interface ActiveRow {
     | null
 }
 
-/** Mantém só as linhas de quem está ativo nos Duelos hoje, juntando o que o cartão mostra. */
+/** Quem, entre `ids`, tem vínculo de dependente em qualquer academia (ativo ou arquivado). Lança se a leitura falhar. */
+export async function readDependentIds(admin: Admin, ids: string[]): Promise<Set<string>> {
+  const rows = await fetchAllPages<{ user_id: string }>(
+    (from, to) =>
+      admin
+        .from('memberships')
+        .select('user_id')
+        .eq('is_dependent', true)
+        .in('user_id', ids)
+        .order('id', { ascending: true })
+        .range(from, to) as unknown as PageResult<{ user_id: string }>,
+    { label: 'duelos/search.dependents' },
+  )
+  return new Set(rows.map((r) => r.user_id))
+}
+
+/**
+ * Mantém só as linhas de quem está ativo nos Duelos hoje, juntando o que o cartão mostra.
+ * Dependente (`is_dependent` em qualquer vínculo) NUNCA entra, mesmo que tenha perfil: é a mesma
+ * trava de defesa da busca, para quem ganhou o vínculo depois de entrar. Os lotes rodam em
+ * paralelo limitado (ordem preservada) e qualquer erro lança.
+ */
 export async function keepActivePlayers(admin: Admin, rows: StandingRow[]): Promise<FieldRow[]> {
   const ids = Array.from(new Set(rows.map((r) => r.profile_id)))
   const active = new Map<string, ActiveRow>()
-  for (const batch of chunk(ids, IN_CHUNK_SIZE)) {
-    const found = await fetchAllPages<ActiveRow>(
-      (from, to) =>
-        admin
-          .from('duel_profiles')
-          .select('profile_id, sports, profiles!inner(full_name, avatar_url, city)')
-          .in('profile_id', batch)
-          .is('left_at', null)
-          .eq('terms_version', DUEL_TERMS_VERSION)
-          .is('profiles.deleted_at', null)
-          .order('profile_id', { ascending: true })
-          .range(from, to) as unknown as PageResult<ActiveRow>,
-      { label: 'duelos/ranking.active' },
-    )
-    for (const f of found) active.set(f.profile_id, f)
-  }
+  const { results } = await mapWithConcurrency(
+    chunk(ids, IN_CHUNK_SIZE),
+    async (batch) => {
+      const [found, dependents] = await Promise.all([
+        fetchAllPages<ActiveRow>(
+          (from, to) =>
+            admin
+              .from('duel_profiles')
+              .select('profile_id, sports, profiles!inner(full_name, avatar_url, city)')
+              .in('profile_id', batch)
+              .is('left_at', null)
+              .eq('terms_version', DUEL_TERMS_VERSION)
+              .is('profiles.deleted_at', null)
+              .order('profile_id', { ascending: true })
+              .range(from, to) as unknown as PageResult<ActiveRow>,
+          { label: 'duelos/ranking.active' },
+        ),
+        readDependentIds(admin, batch),
+      ])
+      return found.filter((f) => !dependents.has(f.profile_id))
+    },
+    { concurrency: 4 },
+  )
+  for (const found of results) for (const f of found) active.set(f.profile_id, f)
   const out: FieldRow[] = []
   for (const r of rows) {
     const a = active.get(r.profile_id)
