@@ -125,7 +125,7 @@ export default async function AdminDayUseSlotPage({ params }: PageProps) {
               Conecte o Mercado Pago
             </Link>
             {' ou '}
-            <Link href="/admin/configuracoes" className="text-brand-400 hover:text-brand-300">
+            <Link href="/admin/financeiro/cobranca" className="text-brand-400 hover:text-brand-300">
               cadastre a chave PIX
             </Link>.
           </p>
