@@ -521,13 +521,9 @@ describe('createSeatLink', () => {
     expect(r.url).toMatch(/\/duelo\/[0-9a-f]{64}$/)
     const token = r.url!.split('/').pop()
     expect(seat).toMatchObject({ invite_token: token, invited_by: ME, invited_at: NOW.toISOString(), expires_at: IN_72H, status: 'open', profile_id: null })
-    expect(r.whatsappUrl!.startsWith('https://wa.me/?text=')).toBe(true)
-    const text = decodeURIComponent(r.whatsappUrl!.slice('https://wa.me/?text='.length))
-    expect(r.whatsappUrl).toContain(encodeURIComponent(text))
-    expect(text).toContain(r.url!)
-    expect(text).toMatch(/Carla/)
-    expect(text).not.toMatch(/Souza|Lima/) // só o primeiro nome
-    expect(text).toMatch(/Beach Tennis/i)
+    // só o primeiro nome de quem desafia, o esporte e o link
+    const expected = `Carla te desafiou para um duelo de Beach Tennis no ArenaOrbi. Aceite pelo link (vale por 72 horas): ${r.url}`
+    expect(r.whatsappUrl).toBe('https://wa.me/?text=' + encodeURIComponent(expected))
   })
 
   it('reenviar gera token novo e conta uma vez só no dia', async () => {
@@ -606,6 +602,120 @@ describe('createSeatLink', () => {
     const tokens = vi.mocked(randomBytes).mock.results.map((x) => (x.value as Buffer).toString('hex'))
     expect(tokens.length).toBeGreaterThan(0)
     for (const t of tokens) expect(logged).not.toContain(t)
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+describe('vaga recusada reabre', () => {
+  beforeEach(() => addProfile(OPP))
+
+  /** Duelo pendente meu com B1 recusada por OTHER, convidada ontem com link antigo. */
+  function declinedDuel() {
+    const seat = openDuel()
+    Object.assign(seat, {
+      profile_id: OTHER,
+      status: 'declined',
+      invite_token: 'c'.repeat(64),
+      invited_by: ME,
+      invited_at: '2026-12-14T12:00:00Z',
+      expires_at: '2026-12-17T12:00:00Z',
+    })
+    return seat
+  }
+
+  it('createSeatLink reabre a vaga recusada: aberta, sem dono, token novo e prazo novo', async () => {
+    const seat = declinedDuel()
+    const r = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+    expect(r.error).toBeUndefined()
+    const token = r.url!.match(/\/duelo\/([0-9a-f]{64})$/)![1]
+    expect(token).not.toBe('c'.repeat(64))
+    expect(seat).toMatchObject({
+      status: 'open',
+      profile_id: null,
+      invite_token: token,
+      invited_by: ME,
+      invited_at: NOW.toISOString(),
+      expires_at: IN_72H,
+    })
+    expect(r.whatsappUrl).toContain(encodeURIComponent(r.url!))
+  })
+
+  it('inviteSeatBySearch reabre a vaga recusada para o novo alvo e o avisa', async () => {
+    const seat = declinedDuel()
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+    expect(r.error).toBeUndefined()
+    expect(seat).toMatchObject({
+      status: 'invited',
+      profile_id: OPP,
+      invited_by: ME,
+      invited_at: NOW.toISOString(),
+      expires_at: IN_72H,
+    })
+    expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [OPP], kind: 'challenge_received', duelId: 'duel-1' })
+  })
+
+  it('reabrir vale como convite novo: limite de 20 no dia e perfil do criador', async () => {
+    const seat = declinedDuel()
+    invitesToday(20)
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toMatch(/20 convites/)
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toMatch(/20 convites/)
+    db.duel_seats = db.duel_seats.filter((x) => !String(x.id).startsWith('old-'))
+    db.duel_profiles.find((p) => p.profile_id === ME)!.left_at = '2026-12-10T00:00:00Z'
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toMatch(/Entre nos Duelos/)
+    expect(seat.status).toBe('declined')
+    expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('vaga aceita continua recusada nos dois caminhos', async () => {
+    const seat = openDuel()
+    seat.profile_id = OTHER
+    seat.status = 'accepted'
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBeTruthy()
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toBeTruthy()
+    expect(seat).toMatchObject({ status: 'accepted', profile_id: OTHER })
+    expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('vaga expirada continua recusada nos dois caminhos', async () => {
+    const seat = openDuel()
+    seat.status = 'expired'
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBeTruthy()
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toBeTruthy()
+    expect(seat.status).toBe('expired')
+  })
+
+  it('corrida perdida (a vaga mudou entre ler e gravar): erro em português e nenhum aviso', async () => {
+    const seat = declinedDuel()
+    // outra escrita tira a vaga do estado lido no meio do caminho: o update guardado acha 0 linhas
+    const realFrom = fakeAdmin.from
+    let reads = 0
+    fakeAdmin.from = (table: string) => {
+      const b = realFrom(table)
+      if (table === 'duel_seats') {
+        const update = b.update.bind(b)
+        b.update = (p: Row) => {
+          seat.status = 'accepted'
+          seat.profile_id = 'user-quem-pegou'
+          return update(p)
+        }
+        reads++
+      }
+      return b
+    }
+    try {
+      const viaSearch = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+      expect(viaSearch.error).toMatch(/ocupada/)
+      Object.assign(seat, { status: 'declined', profile_id: OTHER })
+      const viaLink = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+      expect(viaLink.error).toMatch(/ocupada/)
+      expect(viaLink.url).toBeUndefined()
+    } finally {
+      fakeAdmin.from = realFrom
+    }
+    expect(reads).toBeGreaterThan(0)
+    expect(seat).toMatchObject({ status: 'accepted', profile_id: 'user-quem-pegou' })
+    expect(notifyDuel).not.toHaveBeenCalled()
   })
 })
 

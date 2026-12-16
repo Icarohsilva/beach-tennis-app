@@ -647,6 +647,31 @@ end $$;
 select pg_temp.expect_error(pg_temp.respond_sql(pg_temp.seat_id('90', 'B', 1), '12', 'true'), 'DUEL_SEAT_NOT_FOUND');
 select pg_temp.expect_error(pg_temp.claim_sql('tok-90-B1', '13'), 'DUEL_SEAT_TAKEN');
 
+-- a vaga recusada REABRE pelo app (features/duelos/duelActions.ts, createSeatLink): um update guardado
+-- pelo estado lido (`declined` + quem recusou) a devolve aberta, sem dono, com token e prazo novos.
+-- As RPCs aceitam a vaga reaberta como qualquer outra: outra pessoa reclama pelo link novo, e o
+-- token antigo continua morto.
+do $$
+declare n int;
+begin
+  update duel_seats
+     set status = 'open', profile_id = null, invite_token = 'tok-90-B1-novo',
+         invited_by = pg_temp.u('11'), invited_at = now(), expires_at = now() + interval '72 hours'
+   where id = pg_temp.seat_id('90', 'B', 1) and duel_id = pg_temp.u('90')
+     and status = 'declined' and profile_id = pg_temp.u('12');
+  get diagnostics n = row_count;
+  assert n = 1, 'reabre a vaga recusada';
+end $$;
+select pg_temp.expect_error(pg_temp.claim_sql('tok-90-B1', '13'), 'DUEL_SEAT_NOT_FOUND');
+do $$
+declare r record;
+begin
+  select * into r from duel_claim_seat('tok-90-B1-novo', pg_temp.u('13'));
+  assert r.seat_id = pg_temp.seat_id('90', 'B', 1) and not r.scheduled, 'terceiro jogador fica com a vaga reaberta';
+  assert (select profile_id from duel_seats where id = pg_temp.seat_id('90', 'B', 1)) = pg_temp.u('13');
+  assert (select status from duel_seats where id = pg_temp.seat_id('90', 'B', 1)) = 'accepted';
+end $$;
+
 -- aceitar: com todas as vagas aceitas o duelo agenda; só o último aceite agenda
 select pg_temp.mk_duel('91', 'singles', '11');
 update duel_seats set profile_id = pg_temp.u('12'), status = 'invited' where id = pg_temp.seat_id('91', 'B', 1);
@@ -690,6 +715,18 @@ do $$ begin
   -- recusar não exige estar nos Duelos: quem saiu ainda pode dizer não
   perform duel_respond_seat(pg_temp.seat_id('95', 'B', 1), pg_temp.u('15'), false);
   assert (select status from duel_seats where id = pg_temp.seat_id('95', 'B', 1)) = 'declined';
+end $$;
+-- reabrir por BUSCA (inviteSeatBySearch): a recusada vira `invited` com o novo alvo e prazo novo,
+-- e o novo alvo aceita pela RPC de sempre (singles: o duelo agenda)
+do $$
+declare r record;
+begin
+  update duel_seats
+     set status = 'invited', profile_id = pg_temp.u('12'), invited_by = pg_temp.u('11'),
+         invited_at = now(), expires_at = now() + interval '72 hours'
+   where id = pg_temp.seat_id('95', 'B', 1) and status = 'declined' and profile_id = pg_temp.u('15');
+  select * into r from duel_respond_seat(pg_temp.seat_id('95', 'B', 1), pg_temp.u('12'), true);
+  assert r.duel_id = pg_temp.u('95') and r.scheduled, 'vaga reaberta por busca aceita e agenda';
 end $$;
 
 -- as três funções: security definer, search_path fixo e EXECUTE só do dono. O stub dá EXECUTE a

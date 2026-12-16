@@ -183,6 +183,25 @@ async function loadInvitable(
   return { userId: user.id, admin, duel, seat }
 }
 
+/**
+ * A trava do `update` de convite: a vaga tem de estar como foi lida. Aberta (status em `free` e sem
+ * dono) ou RECUSADA pelo mesmo `profile_id` lido: a recusa não é beco sem saída, o criador reabre a
+ * vaga por busca ou por link. Se alguém mexeu na vaga no meio do caminho, o `update` não acha linha
+ * e quem chamou devolve "vaga ocupada". O estado do duelo (`pending_seats`) é conferido antes, na
+ * leitura: o PostgREST não junta a linha do duelo no mesmo `update`.
+ */
+function guardSeat<Q extends { eq(c: string, v: unknown): Q; is(c: string, v: null): Q; in(c: string, v: unknown[]): Q }>(
+  q: Q,
+  seat: SeatRow,
+  free: string[],
+): Q {
+  if (seat.status === 'declined') {
+    const g = q.eq('status', 'declined')
+    return seat.profile_id === null ? g.is('profile_id', null) : g.eq('profile_id', seat.profile_id)
+  }
+  return q.in('status', free).is('profile_id', null)
+}
+
 // ---------------------------------------------------------------------------
 // createDuel
 // ---------------------------------------------------------------------------
@@ -315,7 +334,10 @@ export async function inviteSeatBySearch(input: {
   const playerId = (input as { playerId?: unknown }).playerId
   if (!isText(playerId)) return { error: PLAYER_UNAVAILABLE }
   if (playerId === userId) return { error: 'Você não pode desafiar a si mesmo.' }
-  if (seat.status !== 'open' || seat.profile_id !== null) return { error: SEAT_TAKEN }
+  // Vaga aberta (sem dono) ou recusada (reabre para outra pessoa); qualquer outra está ocupada.
+  if (!(seat.status === 'open' && seat.profile_id === null) && seat.status !== 'declined') {
+    return { error: SEAT_TAKEN }
+  }
 
   // O alvo, conferido na hora de gravar. Qualquer falha de leitura recusa (falha fechada).
   const [target, person, dependents, blocks] = await Promise.all([
@@ -358,20 +380,21 @@ export async function inviteSeatBySearch(input: {
   if (limitError) return { error: limitError }
 
   // O link que a vaga tinha (se tinha) fica: com dono, quem o abrir recebe "vaga ocupada".
-  const { data: updated, error } = await admin
-    .from('duel_seats')
-    .update({
-      profile_id: playerId,
-      status: 'invited',
-      invited_by: userId,
-      invited_at: now.toISOString(),
-      expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
-    })
-    .eq('id', seat.id)
-    .eq('duel_id', duel.id)
-    .eq('status', 'open')
-    .is('profile_id', null)
-    .select('id')
+  const { data: updated, error } = await guardSeat(
+    admin
+      .from('duel_seats')
+      .update({
+        profile_id: playerId,
+        status: 'invited',
+        invited_by: userId,
+        invited_at: now.toISOString(),
+        expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
+      })
+      .eq('id', seat.id)
+      .eq('duel_id', duel.id),
+    seat,
+    ['open'],
+  ).select('id')
   if (error) {
     // (duel_id, profile_id) único: o alvo já tem outra vaga neste duelo
     if ((error as { code?: string }).code === '23505') return { error: 'Este jogador já está no duelo.' }
@@ -416,7 +439,8 @@ export async function createSeatLink(input: {
   const loaded = await loadInvitable(input)
   if ('error' in loaded) return { error: loaded.error }
   const { userId, admin, duel, seat } = loaded
-  if (seat.profile_id !== null || (seat.status !== 'open' && seat.status !== 'invited')) {
+  const reopening = seat.status === 'declined'
+  if (!reopening && (seat.profile_id !== null || (seat.status !== 'open' && seat.status !== 'invited'))) {
     return { error: 'Esta vaga já tem jogador. O link só vale para vaga aberta.' }
   }
 
@@ -427,19 +451,22 @@ export async function createSeatLink(input: {
   let token: string | null = null
   for (let attempt = 0; attempt < 2 && !token; attempt++) {
     const candidate = newInviteToken()
-    const { data: updated, error } = await admin
-      .from('duel_seats')
-      .update({
-        invite_token: candidate,
-        invited_by: userId,
-        invited_at: now.toISOString(),
-        expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
-      })
-      .eq('id', seat.id)
-      .eq('duel_id', duel.id)
-      .in('status', ['open', 'invited'])
-      .is('profile_id', null)
-      .select('id')
+    const { data: updated, error } = await guardSeat(
+      admin
+        .from('duel_seats')
+        .update({
+          invite_token: candidate,
+          invited_by: userId,
+          invited_at: now.toISOString(),
+          expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
+          // a vaga recusada volta a ser aberta e sem dono; as outras já são
+          ...(reopening ? { status: 'open', profile_id: null } : {}),
+        })
+        .eq('id', seat.id)
+        .eq('duel_id', duel.id),
+      seat,
+      ['open', 'invited'],
+    ).select('id')
     if (error) {
       if ((error as { code?: string }).code === '23505' && attempt === 0) continue // token repetido: outro
       // Só o código e a mensagem do banco; o token nunca entra no log.
