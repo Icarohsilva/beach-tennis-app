@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { formatWhatsApp, parseWhatsApp } from '@/lib/utils/phone'
-import { DUEL_PUBLIC_FIELDS, DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
+import { birthDateError, DUEL_PUBLIC_FIELDS, DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { acceptInvite } from '@/features/duelos/inviteActions'
 
 function Consent({
@@ -61,11 +61,23 @@ async function accept(token: string, sport: string, birthDate: string) {
 }
 
 /** Quem já está logado: "Aceitar". Sem perfil de duelo ainda, pede a data e o aceite antes. */
-export function DuelAcceptForm({ token, sport, needsProfile }: { token: string; sport: string; needsProfile: boolean }) {
+export function DuelAcceptForm({
+  token,
+  sport,
+  needsProfile,
+  initialError = '',
+  initialBirthDate = '',
+}: {
+  token: string
+  sport: string
+  needsProfile: boolean
+  initialError?: string
+  initialBirthDate?: string
+}) {
   const router = useRouter()
-  const [birthDate, setBirthDate] = useState('')
-  const [accepted, setAccepted] = useState(false)
-  const [error, setError] = useState('')
+  const [birthDate, setBirthDate] = useState(initialBirthDate)
+  const [accepted, setAccepted] = useState(initialBirthDate !== '')
+  const [error, setError] = useState(initialError)
   const [loading, setLoading] = useState(false)
 
   async function handle(e: React.FormEvent) {
@@ -98,6 +110,9 @@ export function DuelSignupForm({ token, sport }: { token: string; sport: string 
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [confirmEmail, setConfirmEmail] = useState(false)
+  // Conta criada e logada, mas o aceite falhou: o passo seguinte mora AQUI (um refresh trocaria o
+  // componente e o erro sumiria), com o motivo à vista e um botão para tentar de novo.
+  const [afterSignup, setAfterSignup] = useState<string | null>(null)
 
   const set = (field: 'full_name' | 'email' | 'password') => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }))
@@ -109,6 +124,9 @@ export function DuelSignupForm({ token, sport }: { token: string; sport: string 
     if (!phone.ok) { setError(phone.error); return }
     if (form.gender !== 'M' && form.gender !== 'F') { setError('Escolha o sexo.'); return }
     if (!accepted) { setError('Aceite para entrar nos Duelos.'); return }
+    // Antes de criar a conta: a falha comum (data futura) não pode deixar conta sem aceite.
+    const birthError = birthDateError(birthDate)
+    if (birthError) { setError(birthError); return }
     setLoading(true)
     setError('')
     const supabase = createClient()
@@ -137,14 +155,18 @@ export function DuelSignupForm({ token, sport }: { token: string; sport: string 
     }
     const r = await accept(token, sport, birthDate)
     if (r.error) {
-      // A conta já existe e está logada: recarregar mostra o "Aceitar" com o erro dito.
-      setError(r.error)
+      setAfterSignup(r.error)
       setLoading(false)
-      router.refresh()
       return
     }
     router.push(r.duelId ? `/liga/duelos/${r.duelId}` : '/liga/duelos')
     router.refresh()
+  }
+
+  if (afterSignup !== null) {
+    return (
+      <DuelAcceptForm token={token} sport={sport} needsProfile initialError={afterSignup} initialBirthDate={birthDate} />
+    )
   }
 
   if (confirmEmail) {

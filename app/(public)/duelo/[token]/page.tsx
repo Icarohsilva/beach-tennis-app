@@ -6,6 +6,8 @@
 import { getAuthUser } from '@/lib/supabase/server'
 import { getInvitePreview } from '@/features/duelos/inviteActions'
 import { getMyDuelProfile } from '@/features/duelos/profileActions'
+import Link from 'next/link'
+import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { sportLabel } from '@/lib/arenas/sports'
 import type { DuelFormat } from '@/lib/duelos/rules'
@@ -18,11 +20,13 @@ const FORMAT_LABEL: Record<DuelFormat, string> = { singles: 'Simples (1 contra 1
 const STATE_MESSAGE = {
   expired: { title: 'Este convite venceu', body: 'O prazo do link acabou. Peça um link novo a quem desafiou você.' },
   taken: { title: 'Desafio já aceito', body: 'Outra pessoa já aceitou este desafio.' },
+  unavailable: { title: 'Convite indisponível', body: 'Este convite não está mais disponível.' },
   not_found: { title: 'Convite não encontrado', body: 'Confira o link ou peça a quem desafiou que mande de novo.' },
 } as const
 
 export default async function DueloConvitePage({ params }: { params: { token: string } }) {
-  const preview = await getInvitePreview(params.token)
+  const user = await getAuthUser()
+  const preview = await getInvitePreview(params.token, user?.id)
 
   if (!preview) {
     return (
@@ -32,8 +36,19 @@ export default async function DueloConvitePage({ params }: { params: { token: st
       </Shell>
     )
   }
+  if (preview.state === 'already_in' && preview.duelId) {
+    return (
+      <Shell>
+        <h1 className="text-lg font-semibold text-white">Você já aceitou este desafio</h1>
+        <p className="mt-2 text-sm text-slate-400">Veja o duelo, o horário combinado e o placar.</p>
+        <Link href={`/liga/duelos/${preview.duelId}`} className="mt-4 block">
+          <Button size="lg" className="w-full">Abrir o duelo</Button>
+        </Link>
+      </Shell>
+    )
+  }
   if (preview.state !== 'ok' || !preview.sport || !preview.format) {
-    const m = STATE_MESSAGE[preview.state === 'ok' ? 'not_found' : preview.state]
+    const m = STATE_MESSAGE[preview.state === 'ok' || preview.state === 'already_in' ? 'not_found' : preview.state]
     return (
       <Shell>
         <h1 className="text-lg font-semibold text-white">{m.title}</h1>
@@ -43,7 +58,6 @@ export default async function DueloConvitePage({ params }: { params: { token: st
   }
 
   const sport = preview.sport
-  const user = await getAuthUser()
   const hasProfile = user ? !!(await getMyDuelProfile(user.id)) : false
 
   return (

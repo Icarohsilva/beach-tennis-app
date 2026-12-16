@@ -13,13 +13,18 @@
 // para log nem Sentry.
 import * as Sentry from '@sentry/nextjs'
 import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
-import { duelErrorMessage, DUEL_GENERIC_ERROR } from '@/lib/duelos/errors'
+import { duelErrorCode, duelErrorMessage, DUEL_GENERIC_ERROR } from '@/lib/duelos/errors'
 import { isDuelSport, seatState, type DuelFormat, type DuelSport } from '@/lib/duelos/rules'
 import { enterDuelos, getMyDuelProfile } from '@/features/duelos/profileActions'
 import { notifyDuel } from '@/features/duelos/notify'
 
 export interface InvitePreview {
-  state: 'ok' | 'expired' | 'taken' | 'not_found'
+  /**
+   * `already_in`: quem ABRE o link (e só ele) já está neste duelo; `duelId` leva à tela dele.
+   * `unavailable`: vaga recusada ou fora de estado aceitável; texto neutro, nunca diz quem a tomou.
+   */
+  state: 'ok' | 'expired' | 'taken' | 'not_found' | 'already_in' | 'unavailable'
+  duelId?: string
   challengerName?: string
   sport?: DuelSport
   format?: DuelFormat
@@ -67,7 +72,7 @@ type DuelRow = {
  * "não encontrado" para um erro nosso mandaria a pessoa pedir um link novo à toa). Token
  * desconhecido ou que não é texto é `not_found`, nunca exceção.
  */
-export async function getInvitePreview(token: string): Promise<InvitePreview | null> {
+export async function getInvitePreview(token: string, viewerId?: string | null): Promise<InvitePreview | null> {
   const t = cleanToken(token)
   if (!t) return { state: 'not_found' }
 
@@ -84,9 +89,26 @@ export async function getInvitePreview(token: string): Promise<InvitePreview | n
   const seat = seatData as SeatRow | null
   if (!seat) return { state: 'not_found' }
 
-  if (seat.invite_token !== t || seat.profile_id !== null || seat.status === 'accepted' || seat.status === 'declined') {
+  // Quem já está no duelo (reabriu o próprio link) é levado a ele, em vez de ouvir "outra pessoa".
+  if (viewerId) {
+    const { data: mine, error: mineError } = await admin
+      .from('duel_seats')
+      .select('id')
+      .eq('duel_id', seat.duel_id)
+      .eq('profile_id', viewerId)
+      .eq('status', 'accepted')
+      .maybeSingle()
+    if (mineError) {
+      logFailure('invite.preview.mine', mineError)
+      return null
+    }
+    if (mine) return { state: 'already_in', duelId: seat.duel_id }
+  }
+
+  if (seat.invite_token !== t || seat.profile_id !== null || seat.status === 'accepted') {
     return { state: 'taken' }
   }
+  if (seat.status === 'declined') return { state: 'unavailable' }
 
   const { data: duelData, error: duelError } = await admin
     .from('duels')
@@ -101,7 +123,8 @@ export async function getInvitePreview(token: string): Promise<InvitePreview | n
   if (!duel) return { state: 'not_found' }
 
   // Vaga vencida (ou sem prazo: falha fechada) e duelo que não espera mais ninguém são "vencido".
-  if (seatState({ status: seat.status as never, expires_at: seat.expires_at }, new Date()) !== seat.status || duel.status !== 'pending_seats') {
+  const live = seatState({ status: seat.status as never, expires_at: seat.expires_at }, new Date())
+  if ((live !== 'open' && live !== 'invited') || duel.status !== 'pending_seats') {
     return { state: 'expired' }
   }
   if (!isDuelSport(duel.sport) || (duel.format !== 'singles' && duel.format !== 'doubles' && duel.format !== 'mixed')) {
@@ -127,6 +150,25 @@ export async function getInvitePreview(token: string): Promise<InvitePreview | n
     ranked: duel.ranked !== false,
     whenWhere: duel.when_where ?? null,
   }
+}
+
+/** O duelo do token em que `userId` tem vaga aceita, ou `null`. */
+async function findMyDuelByToken(admin: ReturnType<typeof createAdminClient>, token: string, userId: string) {
+  const { data: seat } = await admin
+    .from('duel_seats')
+    .select('duel_id')
+    .in('invite_token', [token, USED_PREFIX + token])
+    .maybeSingle()
+  const duelId = (seat as { duel_id?: string } | null)?.duel_id
+  if (!duelId) return null
+  const { data: mine } = await admin
+    .from('duel_seats')
+    .select('id')
+    .eq('duel_id', duelId)
+    .eq('profile_id', userId)
+    .eq('status', 'accepted')
+    .maybeSingle()
+  return mine ? duelId : null
 }
 
 /**
@@ -159,6 +201,11 @@ export async function acceptInvite(input: {
   const admin = createAdminClient()
   const { data, error } = await admin.rpc('duel_claim_seat', { p_token: token, p_profile: user.id })
   if (error) {
+    if (duelErrorCode(error.message) === 'DUEL_ALREADY_IN') {
+      // Reabriu o link do duelo em que já está: não é erro, é levado a ele.
+      const mine = await findMyDuelByToken(admin, token, user.id)
+      if (mine) return { duelId: mine }
+    }
     const known = /DUEL_[A-Z_]+/.test(error.message ?? '')
     if (!known) logFailure('invite.claim', error)
     return { error: known ? duelErrorMessage(error.message) : DUEL_GENERIC_ERROR }

@@ -113,13 +113,30 @@ describe('getInvitePreview', () => {
   it('token já usado (used:<token>) ou vaga aceita/recusada → taken', async () => {
     seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: 'someone' })
     expect(await getInvitePreview(TOKEN)).toEqual({ state: 'taken' })
-    seed({ status: 'declined' })
+    seed({ status: 'accepted', profile_id: 'someone' })
     expect((await getInvitePreview(TOKEN))?.state).toBe('taken')
   })
 
   it('o próprio prefixo used: digitado na URL não abre nada', async () => {
     seed({ invite_token: 'used:' + TOKEN })
     expect(await getInvitePreview('used:' + TOKEN)).toEqual({ state: 'not_found' })
+  })
+
+  it('quem tomou a vaga reabrindo o link: already_in com o duelo; outra pessoa: taken', async () => {
+    seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: ME })
+    expect(await getInvitePreview(TOKEN, ME)).toEqual({ state: 'already_in', duelId: 'd1' })
+    expect(await getInvitePreview(TOKEN, 'user-other')).toEqual({ state: 'taken' })
+    expect(await getInvitePreview(TOKEN)).toEqual({ state: 'taken' })
+  })
+
+  it('vaga recusada → unavailable (texto neutro, nunca "outra pessoa aceitou")', async () => {
+    seed({ status: 'declined' })
+    expect(await getInvitePreview(TOKEN)).toEqual({ state: 'unavailable' })
+  })
+
+  it('vaga gravada como expired num duelo ainda pendente não vira ok (m1)', async () => {
+    seed({ status: 'expired', expires_at: FUTURE })
+    expect((await getInvitePreview(TOKEN))?.state).toBe('expired')
   })
 
   it('falha de leitura → null (e vai para o log)', async () => {
@@ -175,6 +192,18 @@ describe('acceptInvite', () => {
     const r = await acceptInvite(input)
     expect(r.error).not.toMatch(/10\.0\.0\.1/)
     expect(r.error).toBeTruthy()
+  })
+
+  it('DUEL_ALREADY_IN de quem já está no duelo devolve o duelId (reabriu o link)', async () => {
+    seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: ME })
+    rpcResult = { data: null, error: { message: 'DUEL_ALREADY_IN' } }
+    expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
+    expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('DUEL_ALREADY_IN de quem NÃO está aceito no duelo segue como erro', async () => {
+    rpcResult = { data: null, error: { message: 'DUEL_ALREADY_IN' } }
+    expect(await acceptInvite(input)).toEqual({ error: 'Você já está neste duelo.' })
   })
 
   it('falha no aviso NÃO derruba o aceite já gravado', async () => {
