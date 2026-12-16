@@ -18,7 +18,7 @@ export const DUEL_ERROR_MESSAGES = {
   DUEL_NOT_SCHEDULED: 'O placar só pode ser lançado em duelo agendado, e uma vez só.',
   DUEL_SCORE_TIE: 'Duelo não termina empatado. Confira o placar.',
   DUEL_NOT_AWAITING: 'Este placar não está mais aguardando confirmação.',
-  DUEL_SAME_SIDE: 'Quem confirma o placar é um jogador do outro lado.',
+  DUEL_SAME_SIDE: 'Quem lançou o placar não pode confirmá-lo.',
   DUEL_RESULT_EXPIRED: 'O prazo para confirmar este placar acabou.',
 } as const
 
