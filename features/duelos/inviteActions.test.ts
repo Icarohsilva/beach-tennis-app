@@ -1,0 +1,191 @@
+// features/duelos/inviteActions.test.ts
+// Página pública do convite: prévia (sem expor dado pessoal) e aceite. O Supabase é um banco em
+// memória mínimo (eq/in/maybeSingle) e a RPC `duel_claim_seat` é falsa; o que se prova é a leitura
+// do token (inclusive a marca `used:`), o que a prévia devolve, a ordem enterDuelos → RPC, a
+// tradução dos erros e que falha de aviso não derruba um aceite já gravado.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+type Row = Record<string, unknown>
+const db: Record<string, Row[]> = {}
+let dbError: string | null
+let rpcCalls: Array<{ fn: string; args: Row }>
+let rpcResult: { data: unknown; error: { message: string } | null }
+const order: string[] = []
+
+function builder(table: string) {
+  const filters: Array<(r: Row) => boolean> = []
+  const b = {
+    select() { return b },
+    eq(c: string, v: unknown) { filters.push((r) => r[c] === v); return b },
+    in(c: string, vs: unknown[]) { filters.push((r) => vs.includes(r[c])); return b },
+    limit() { return b },
+    maybeSingle() {
+      if (dbError) return Promise.resolve({ data: null, error: { message: dbError } })
+      const hit = (db[table] ?? []).filter((r) => filters.every((f) => f(r)))
+      return Promise.resolve({ data: hit[0] ?? null, error: null })
+    },
+  }
+  return b
+}
+
+vi.mock('@/lib/supabase/server', () => ({
+  createAdminClient: () => ({
+    from: (t: string) => builder(t),
+    rpc: (fn: string, args: Row) => {
+      order.push('rpc')
+      rpcCalls.push({ fn, args })
+      return Promise.resolve(rpcResult)
+    },
+  }),
+  getAuthUser: vi.fn(),
+}))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
+vi.mock('@/features/duelos/notify', () => ({ notifyDuel: vi.fn() }))
+vi.mock('@/features/duelos/profileActions', () => ({ enterDuelos: vi.fn(), getMyDuelProfile: vi.fn() }))
+
+import * as Sentry from '@sentry/nextjs'
+import { getInvitePreview, acceptInvite } from './inviteActions'
+import { getAuthUser } from '@/lib/supabase/server'
+import { notifyDuel } from '@/features/duelos/notify'
+import { enterDuelos, getMyDuelProfile } from '@/features/duelos/profileActions'
+import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
+
+const NOW = new Date('2026-12-15T15:00:00Z')
+const FUTURE = new Date(NOW.getTime() + 3600_000).toISOString()
+const PAST = new Date(NOW.getTime() - 3600_000).toISOString()
+const TOKEN = 'a'.repeat(64)
+const ME = 'user-me'
+const CREATOR = 'user-creator'
+
+function seed(seat: Row = {}, duel: Row = {}) {
+  db.duel_seats = [{ id: 's1', duel_id: 'd1', profile_id: null, status: 'open', invite_token: TOKEN, expires_at: FUTURE, ...seat }]
+  db.duels = [{ id: 'd1', sport: 'beach_tennis', format: 'singles', ranked: true, when_where: 'Sábado, 9h', status: 'pending_seats', created_by: CREATOR, ...duel }]
+  db.profiles = [{ id: CREATOR, full_name: 'Maria Souza Lima', phone: '31999990000', email: 'm@x.com' }]
+}
+
+const input = { token: TOKEN, sports: ['beach_tennis'], birthDate: '1990-01-01', acceptedTermsVersion: DUEL_TERMS_VERSION }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  for (const k of Object.keys(db)) delete db[k]
+  dbError = null
+  rpcCalls = []
+  order.length = 0
+  rpcResult = { data: [{ duel_id: 'd1', seat_id: 's1', scheduled: true }], error: null }
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  seed()
+  vi.mocked(getAuthUser).mockResolvedValue({ id: ME } as never)
+  vi.mocked(getMyDuelProfile).mockResolvedValue({ sports: ['beach_tennis'], consentedAt: 'x' })
+  vi.mocked(enterDuelos).mockImplementation(async () => { order.push('enter'); return {} })
+  vi.mocked(notifyDuel).mockResolvedValue(undefined)
+})
+afterEach(() => vi.useRealTimers())
+
+describe('getInvitePreview', () => {
+  it('token válido: ok, só com nome curto, esporte, formato, valendo e quando/onde', async () => {
+    const p = await getInvitePreview(TOKEN)
+    expect(p).toEqual({
+      state: 'ok', challengerName: 'Maria L.', sport: 'beach_tennis', format: 'singles', ranked: true, whenWhere: 'Sábado, 9h',
+    })
+    expect(JSON.stringify(p)).not.toMatch(/31999990000|m@x\.com|birth/)
+  })
+
+  it.each([['lixo'], [''], ['   '], [null], [undefined], [42], [{}], ['x'.repeat(500)]])('entrada %j → not_found sem lançar', async (t) => {
+    expect(await getInvitePreview(t as never)).toEqual({ state: 'not_found' })
+  })
+
+  it('token que não existe → not_found', async () => {
+    expect(await getInvitePreview('b'.repeat(64))).toEqual({ state: 'not_found' })
+  })
+
+  it('vaga vencida, sem prazo ou duelo morto → expired', async () => {
+    seed({ expires_at: PAST })
+    expect((await getInvitePreview(TOKEN))?.state).toBe('expired')
+    seed({ expires_at: null })
+    expect((await getInvitePreview(TOKEN))?.state).toBe('expired')
+    seed({}, { status: 'cancelled' })
+    expect((await getInvitePreview(TOKEN))?.state).toBe('expired')
+  })
+
+  it('token já usado (used:<token>) ou vaga aceita/recusada → taken', async () => {
+    seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: 'someone' })
+    expect(await getInvitePreview(TOKEN)).toEqual({ state: 'taken' })
+    seed({ status: 'declined' })
+    expect((await getInvitePreview(TOKEN))?.state).toBe('taken')
+  })
+
+  it('o próprio prefixo used: digitado na URL não abre nada', async () => {
+    seed({ invite_token: 'used:' + TOKEN })
+    expect(await getInvitePreview('used:' + TOKEN)).toEqual({ state: 'not_found' })
+  })
+
+  it('falha de leitura → null (e vai para o log)', async () => {
+    dbError = 'boom'
+    expect(await getInvitePreview(TOKEN)).toBeNull()
+    expect(Sentry.captureException).toHaveBeenCalled()
+  })
+})
+
+describe('acceptInvite', () => {
+  it('sem sessão: pede login e não toca no banco', async () => {
+    vi.mocked(getAuthUser).mockResolvedValue(null as never)
+    const r = await acceptInvite(input)
+    expect(r.error).toMatch(/login|conta/i)
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('aceita pela RPC com o token e a identidade da sessão, devolve o duelo e avisa o criador', async () => {
+    const r = await acceptInvite(input)
+    expect(r).toEqual({ duelId: 'd1' })
+    expect(rpcCalls).toEqual([{ fn: 'duel_claim_seat', args: { p_token: TOKEN, p_profile: ME } }])
+    expect(enterDuelos).not.toHaveBeenCalled()
+    expect(notifyDuel).toHaveBeenCalledWith(expect.anything(), { userIds: [CREATOR], kind: 'seat_accepted', duelId: 'd1' })
+  })
+
+  it('sem perfil de duelo: entra nos Duelos ANTES da RPC', async () => {
+    vi.mocked(getMyDuelProfile).mockResolvedValue(null)
+    await acceptInvite(input)
+    expect(enterDuelos).toHaveBeenCalledWith({ sports: input.sports, birthDate: input.birthDate, acceptedTermsVersion: input.acceptedTermsVersion })
+    expect(order).toEqual(['enter', 'rpc'])
+  })
+
+  it('entrada recusada (ex.: data inválida) devolve o erro e não chama a RPC', async () => {
+    vi.mocked(getMyDuelProfile).mockResolvedValue(null)
+    vi.mocked(enterDuelos).mockResolvedValue({ error: 'Informe uma data de nascimento válida.' })
+    expect(await acceptInvite(input)).toEqual({ error: 'Informe uma data de nascimento válida.' })
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('DUEL_SEAT_TAKEN → "Outra pessoa já aceitou este desafio."', async () => {
+    rpcResult = { data: null, error: { message: 'DUEL_SEAT_TAKEN' } }
+    expect(await acceptInvite(input)).toEqual({ error: 'Outra pessoa já aceitou este desafio.' })
+    expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('o criador abrindo o próprio link recebe a mensagem de DUEL_SELF_CHALLENGE', async () => {
+    rpcResult = { data: null, error: { message: 'DUEL_SELF_CHALLENGE' } }
+    expect(await acceptInvite(input)).toEqual({ error: 'Você não pode aceitar o próprio desafio.' })
+  })
+
+  it('erro desconhecido vira o texto genérico, sem vazar a mensagem', async () => {
+    rpcResult = { data: null, error: { message: 'connection reset at 10.0.0.1' } }
+    const r = await acceptInvite(input)
+    expect(r.error).not.toMatch(/10\.0\.0\.1/)
+    expect(r.error).toBeTruthy()
+  })
+
+  it('falha no aviso NÃO derruba o aceite já gravado', async () => {
+    vi.mocked(notifyDuel).mockRejectedValue(new Error('push fora do ar'))
+    expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
+    expect(Sentry.captureException).toHaveBeenCalled()
+  })
+
+  it('token vazio ou não-texto: erro sem chamar a RPC', async () => {
+    expect((await acceptInvite({ ...input, token: '' })).error).toBeTruthy()
+    expect((await acceptInvite({ ...input, token: 7 as never })).error).toBeTruthy()
+    expect(rpcCalls).toHaveLength(0)
+  })
+})

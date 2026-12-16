@@ -6,7 +6,7 @@
 
 export const DUEL_ERROR_MESSAGES = {
   DUEL_SEAT_NOT_FOUND: 'Convite não encontrado. Ele pode ter sido respondido ou trocado por um link novo.',
-  DUEL_SEAT_TAKEN: 'Esta vaga já foi ocupada por outra pessoa.',
+  DUEL_SEAT_TAKEN: 'Outra pessoa já aceitou este desafio.',
   DUEL_SEAT_EXPIRED: 'Este convite venceu. Peça um link novo a quem desafiou.',
   DUEL_ALREADY_IN: 'Você já está neste duelo.',
   DUEL_SELF_CHALLENGE: 'Você não pode aceitar o próprio desafio.',
