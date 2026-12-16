@@ -35,7 +35,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { chunk, fetchAllPages, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { DUEL_LIMITS, isDuelSport, type DuelFormat, type DuelSport } from '@/lib/duelos/rules'
-import { quarterBounds } from '@/lib/duelos/season'
+import { one, readRankedField, resolveSeasonId, type Admin, type PageResult } from '@/features/duelos/standingsField'
 import {
   excludeBlocked,
   normalizeSearchTerm,
@@ -44,15 +44,6 @@ import {
   type DuelPlayerCard,
 } from '@/lib/duelos/search'
 import type { Gender } from '@/types'
-
-type Admin = ReturnType<typeof createAdminClient>
-type PageResult<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-
-/** O embed to-one do PostgREST vem como objeto; aceita lista de um por segurança. */
-function one<T>(v: T | T[] | null | undefined): T | null {
-  if (Array.isArray(v)) return v[0] ?? null
-  return v ?? null
-}
 
 function logFailure(scope: string, error: unknown, extra?: Record<string, unknown>) {
   const err = error instanceof Error ? error : new Error(String((error as { message?: string })?.message ?? error))
@@ -166,7 +157,7 @@ async function readDependentIds(admin: Admin, ids: string[]): Promise<Set<string
  * suspensa nunca sai (a promessa do aceite é "só as listadas no Explorar"). Sem repetição e em ordem
  * alfabética. Chamada só com os escolhidos (no máximo `searchMaxResults`), então vai numa consulta.
  */
-async function readArenas(admin: Admin, ids: string[]): Promise<Map<string, string[]>> {
+export async function readArenas(admin: Admin, ids: string[]): Promise<Map<string, string[]>> {
   type Row = { user_id: string; organizations: { name: string | null } | Array<{ name: string | null }> | null }
   const rows = await fetchAllPages<Row>(
     (from, to) =>
@@ -196,13 +187,10 @@ async function readArenas(admin: Admin, ids: string[]): Promise<Map<string, stri
 
 /**
  * Posição e pontos de cada pessoa na temporada CORRENTE (o trimestre de hoje em BRT, o mesmo que a
- * RPC de confirmação grava) para o esporte e o formato do duelo. Barato: uma leitura da temporada,
- * uma das linhas dos escolhidos e um `count` por valor DISTINTO de pontos (nunca `select` + `length`).
- *
- * `position` = 1 + quantas linhas do cache (`duel_standings`) daquele esporte e formato têm MAIS
- * pontos. Duas ressalvas conhecidas: empate divide a posição, e a conta é sobre o cache, então quem
- * saiu dos Duelos e ainda tem linha ocupa posição até a tela de ranking e esta conta passarem a
- * compartilhar o mesmo recorte (ver `rankingQueries.ts`, Task 12).
+ * RPC de confirmação grava) para o esporte e o formato do duelo. Sai do MESMO campo e da MESMA ordem
+ * da tela de ranking (`readRankedField`, `features/duelos/standingsField.ts`): pontos, vitórias e
+ * derrotas, empate só quando os três empatam, e quem saiu dos Duelos fora da conta. Custo: uma
+ * leitura paginada do esporte × formato por busca.
  */
 async function readRanks(
   admin: Admin,
@@ -211,45 +199,12 @@ async function readRanks(
   format: DuelFormat,
 ): Promise<Map<string, { position: number | null; points: number }>> {
   const ranks = new Map<string, { position: number | null; points: number }>()
-
-  const { data: season, error: seasonError } = await admin
-    .from('duel_seasons')
-    .select('id')
-    .eq('starts_on', quarterBounds(new Date()).startsOn)
-    .maybeSingle()
-  if (seasonError) throw new Error(`[duelos/search.season] ${seasonError.message}`)
-  if (!season) return ranks // trimestre ainda sem temporada: nada pontuou
-
-  const seasonId = (season as { id: string }).id
-  const { data: rows, error } = await admin
-    .from('duel_standings')
-    .select('profile_id, points')
-    .eq('season_id', seasonId)
-    .eq('sport', sport)
-    .eq('format', format)
-    .in('profile_id', ids)
-  if (error) throw new Error(`[duelos/search.standings] ${error.message}`)
-  const mine = (rows ?? []) as Array<{ profile_id: string; points: number }>
-  if (mine.length === 0) return ranks
-
-  const distinct = Array.from(new Set(mine.map((r) => r.points)))
-  const ahead = new Map<number, number>()
-  await Promise.all(
-    distinct.map(async (points) => {
-      const { count, error: countError } = await admin
-        .from('duel_standings')
-        .select('profile_id', { count: 'exact', head: true })
-        .eq('season_id', seasonId)
-        .eq('sport', sport)
-        .eq('format', format)
-        .gt('points', points)
-      if (countError || count === null) {
-        throw new Error(`[duelos/search.position] ${countError?.message ?? 'contagem vazia'}`)
-      }
-      ahead.set(points, count)
-    }),
-  )
-  for (const r of mine) ranks.set(r.profile_id, { position: (ahead.get(r.points) ?? 0) + 1, points: r.points })
+  const seasonId = await resolveSeasonId(admin)
+  if (!seasonId) return ranks // trimestre ainda sem temporada: nada pontuou
+  const wanted = new Set(ids)
+  for (const r of await readRankedField(admin, seasonId, sport, format)) {
+    if (wanted.has(r.profile_id)) ranks.set(r.profile_id, { position: r.position, points: r.points })
+  }
   return ranks
 }
 
