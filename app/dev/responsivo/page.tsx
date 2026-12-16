@@ -35,6 +35,8 @@ import { ShareCardButton } from '@/features/retrospectiva/ShareCardButton'
 import { AdminBottomNav } from '@/components/nav/AdminBottomNav'
 import { AdminSidebar } from '@/components/nav/AdminSidebar'
 import { buildAdminNav } from '@/lib/nav/adminNav'
+import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
+import { buildStudentNav } from '@/lib/nav/studentNav'
 // Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
@@ -221,6 +223,10 @@ function MolduraDeck({ card }: { card: RetroCard }) {
 // Menu do admin no pior caso: o DONO vê o Mais mais cheio (10 atalhos na folha), e o nome da
 // academia tem 60 letras para apertar o cabeçalho da folha (nome truncado contra o Sair).
 const ADMIN_NAV = buildAdminNav({ isOwner: true, allowed: true })
+const ALUNO_NAV = buildStudentNav({ isStudent: true, isStaff: false, isPlatformAdmin: false })
+const ALUNO_NAV_VISITANTE = buildStudentNav({ isStudent: false, isStaff: false, isPlatformAdmin: false })
+// Pior caso da folha: professor E admin da plataforma (6 atalhos).
+const ALUNO_NAV_PIOR_CASO = buildStudentNav({ isStudent: true, isStaff: true, isPlatformAdmin: true })
 const ARENA_60 = 'Associação Esportiva e Recreativa de Beach Tennis Praia do S'
 
 /**
@@ -419,6 +425,32 @@ export default function BancadaResponsiva() {
                 roleLabel="Dono"
                 initialOpen
               />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Barra de baixo do aluno: 5 alvos (aluno) e 3 (visitante, sem Mais). */}
+        <Bloco nome="aluno-barra">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <StudentBottomNav nav={ALUNO_NAV} userName={NOME_LONGO} orgName={ARENA_60} />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        <Bloco nome="aluno-barra-visitante">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <StudentBottomNav nav={ALUNO_NAV_VISITANTE} userName={NOME_LONGO} orgName={ARENA_60} />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Folha "Mais" do aluno aberta no pior caso, no quadro de 568px (iPhone SE). */}
+        <Bloco nome="aluno-mais">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={568}>
+              <StudentBottomNav nav={ALUNO_NAV_PIOR_CASO} userName={NOME_LONGO} orgName={ARENA_60} initialOpen />
             </TelaDoCelular>
           </div>
         </Bloco>
