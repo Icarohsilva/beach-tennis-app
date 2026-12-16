@@ -2,8 +2,21 @@ import { describe, it, expect } from 'vitest'
 import { getTourSteps } from './steps'
 
 describe('getTourSteps', () => {
-  it('aluno tem 4 passos', () => {
-    expect(getTourSteps('aluno')).toHaveLength(4)
+  it('aluno tem 5 passos: Agenda, Arena, progresso e Mais depois das boas-vindas', () => {
+    const steps = getTourSteps('aluno')
+    expect(steps).toHaveLength(5)
+    expect(steps.filter((s) => s.element).map((s) => s.element)).toEqual([
+      '[data-tour="tour-aluno-agenda"]',
+      '[data-tour="tour-aluno-arena"]',
+      '[data-tour="tour-aluno-progresso"]',
+      '[data-tour="tour-aluno-mais"]',
+    ])
+    expect(JSON.stringify(steps)).not.toContain('tour-aluno-perfil')
+  })
+
+  it('aluno: o passo da Arena não cita o botão "+" que não existe mais', () => {
+    const arena = getTourSteps('aluno').find((s) => s.element === '[data-tour="tour-aluno-arena"]')!
+    expect(arena.popover.description).not.toMatch(/\+|laranja/)
   })
 
   it('admin tem 5 passos (inclui torneios)', () => {
