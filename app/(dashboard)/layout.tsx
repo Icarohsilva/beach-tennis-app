@@ -2,7 +2,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient, createAdminClient, getCurrentOrg, getMemberships, getActiveOrgId, resolveActiveOrgForUser, getAuthUser } from '@/lib/supabase/server'
-import { BottomNav } from '@/components/ui/BottomNav'
+import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
+import { buildStudentNav } from '@/lib/nav/studentNav'
 import { AuroraBackground } from '@/components/ui/AuroraBackground'
 import { NotificationBell } from '@/components/ui/NotificationBell'
 import { OrgSwitcher } from '@/components/ui/OrgSwitcher'
@@ -79,7 +80,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const { data: tourProfile } = await supabase
     .from('profiles')
-    .select('tour_aluno_seen_at, is_platform_admin')
+    .select('tour_aluno_seen_at, is_platform_admin, full_name')
     .eq('id', user.id)
     .single()
 
@@ -108,31 +109,28 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </span>
         )}
         <div className="flex items-center gap-1">
-          {/* shrink-0 + whitespace-nowrap: divide a barra de 44px com o nome da
-              academia, que é truncado — sem isso o rótulo quebraria antes dele. */}
-          {isStaff && (
-            <Link
-              href="/admin/dashboard"
-              className="shrink-0 whitespace-nowrap rounded-lg border border-brand-500/40 bg-brand-500/10 px-2 py-1 text-xs font-semibold text-brand-300 transition-colors hover:bg-brand-500/20"
-            >
-              Painel
-            </Link>
+          {/* Aluno: só o sino. Painel, Plataforma, ferramentas e ajuda moram no "Mais" da barra
+              de baixo. Quem não é aluno não tem Mais (a barra dele tem 3 itens), então para ele
+              o topo segue com esses atalhos. */}
+          {!isStudent && (
+            <>
+              {isPlatformAdmin && (
+                <Link
+                  href="/super-admin"
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-brand-500/40 bg-brand-500/10 px-2 py-1 text-xs font-semibold text-brand-300 transition-colors hover:bg-brand-500/20"
+                >
+                  Plataforma
+                </Link>
+              )}
+              <ToolsLink area="aluno" />
+              <HelpButton variant="aluno" inline />
+            </>
           )}
-          {isPlatformAdmin && (
-            <Link
-              href="/super-admin"
-              className="shrink-0 whitespace-nowrap rounded-lg border border-brand-500/40 bg-brand-500/10 px-2 py-1 text-xs font-semibold text-brand-300 transition-colors hover:bg-brand-500/20"
-            >
-              Plataforma
-            </Link>
-          )}
-          <ToolsLink area="aluno" />
-          <HelpButton variant="aluno" inline />
           <NotificationBell initialNotifications={notifications} orgName={org?.name ?? null} />
         </div>
         {unreadCount > 0 && <span className="sr-only">{unreadCount} notificações não lidas</span>}
       </header>
-      <main className="pt-11 pb-24">
+      <main className="pt-11 pb-[calc(6rem+env(safe-area-inset-bottom))]">
         <PullToRefresh>
           {/* px-4 aqui, e não no componente: o layout admin já tem p-6 próprio. */}
           <div className="px-4">
@@ -145,7 +143,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </PullToRefresh>
       </main>
-      <BottomNav isStudent={isStudent} />
+      {/* Depois do <main>, fora do PullToRefresh: o `transform` dele prenderia o `fixed` da barra
+          e da folha Mais. Por isso dispensa portal. */}
+      <StudentBottomNav
+        nav={buildStudentNav({ isStudent, isStaff, isPlatformAdmin })}
+        userName={tourProfile?.full_name ?? ''}
+        orgName={org?.name ?? null}
+      />
       {/* O tour explica agenda, chamada e créditos — nada disso existe para
           quem ainda não é aluno de uma academia. */}
       {isStudent && <TourProvider variant="aluno" seenAt={tourProfile?.tour_aluno_seen_at ?? null} />}
