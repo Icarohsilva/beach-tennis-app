@@ -1657,6 +1657,7 @@ drop table race_log, race_ready;
 
 -- a auditoria da plataforma aceita `remove_from_duelos` (o stub não tem a tabela: a migração a
 -- guarda com to_regclass). Aqui ela existe como na produção, com a constraint antiga.
+drop table if exists platform_admin_audit_log;  -- o stub do aluguel traz uma versão reduzida
 create table platform_admin_audit_log (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid not null references profiles(id),

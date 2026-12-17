@@ -106,6 +106,9 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/d/') ||
     // Página de um day use (o flyer com as datas dentro), divulgada no grupo.
     pathname.startsWith('/dayuse/') ||
+    // Reserva pública de quadra (/reservar/[slug]): o link que a arena divulga.
+    // Ver a página exige conta só na hora de pagar.
+    pathname.startsWith('/reservar/') ||
     // Convite de duelo (/duelo/[token]): o link que um jogador manda no WhatsApp. Quem recebe
     // ainda não tem conta, então ler o desafio e criar a conta têm de abrir sem sessão.
     pathname.startsWith('/duelo/')

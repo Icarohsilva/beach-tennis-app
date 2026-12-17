@@ -11,6 +11,8 @@ const SELECT_CLS =
 
 interface Props {
   name: string
+  /** Para o `<label htmlFor>` do formulário. */
+  id?: string
   /**
    * O cadastro INTEIRO da academia (`listSpaces(..., { includeInactive: true })`): o seletor
    * filtra sozinho, e precisa dos inativos para saber que números já estão tomados.
@@ -27,6 +29,7 @@ interface Props {
 
 export function SpaceSelect({
   name,
+  id,
   spaces,
   defaultValue,
   allowInherit,
@@ -49,6 +52,7 @@ export function SpaceSelect({
   return (
     <>
       <select
+        id={id}
         name={name}
         required={required && !allowInherit}
         className={SELECT_CLS}

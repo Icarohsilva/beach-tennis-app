@@ -10,6 +10,9 @@ import { verifyCronSecret } from '@/lib/auth/cronAuth'
 import { createAdminClient } from '@/lib/supabase/server'
 
 vi.mock('@/lib/supabase/server', () => ({ createAdminClient: vi.fn() }))
+vi.mock('@/features/aluguel/expire', () => ({ expireStaleRentals: vi.fn() }))
+import { expireStaleRentals } from '@/features/aluguel/expire'
+import * as Sentry from '@sentry/nextjs'
 
 /**
  * Fake client: só o encadeamento update().eq().lt().select() que a rota usa.
@@ -58,7 +61,7 @@ describe('GET /api/cron/complete-past-sessions', () => {
     expect(filters.payload).toEqual({ status: 'completed' })
     expect(filters.status).toBe('scheduled')
     expect(filters.session_date).toBe('2026-08-19')
-    expect(body).toEqual({ completed: 2 })
+    expect(body).toMatchObject({ completed: 2 })
   })
 
   it('sem nada para fechar, devolve zero', async () => {
@@ -66,7 +69,7 @@ describe('GET /api/cron/complete-past-sessions', () => {
     const { client } = makeClient([])
     vi.mocked(createAdminClient).mockReturnValue(client)
 
-    expect(await (await GET(req)).json()).toEqual({ completed: 0 })
+    expect(await (await GET(req)).json()).toMatchObject({ completed: 0 })
   })
 
   it('erro do banco devolve 500 sem lançar', async () => {
@@ -76,5 +79,32 @@ describe('GET /api/cron/complete-past-sessions', () => {
 
     const res = await GET(req)
     expect(res.status).toBe(500)
+  })
+
+  it('vence os holds de aluguel da base inteira antes de fechar as sessões', async () => {
+    vi.mocked(verifyCronSecret).mockReturnValue(true)
+    vi.mocked(expireStaleRentals).mockReset()
+    vi.mocked(expireStaleRentals).mockResolvedValue(4)
+    const { client } = makeClient([{ id: 's1' }])
+    vi.mocked(createAdminClient).mockReturnValue(client)
+
+    const body = await (await GET(req)).json()
+    expect(expireStaleRentals).toHaveBeenCalledWith(client, {})
+    expect(body).toEqual({ completed: 1, rentalsExpired: 4 })
+  })
+
+  it('falha no vencimento dos aluguéis é registrada e o resto do cron segue', async () => {
+    vi.mocked(verifyCronSecret).mockReturnValue(true)
+    vi.mocked(expireStaleRentals).mockReset()
+    vi.mocked(expireStaleRentals).mockRejectedValue(new Error('rpc caiu'))
+    vi.mocked(Sentry.captureException).mockClear()
+    const { client, filters } = makeClient([{ id: 's1' }])
+    vi.mocked(createAdminClient).mockReturnValue(client)
+
+    const res = await GET(req)
+    expect(res.status).toBe(200)
+    expect(filters.payload).toEqual({ status: 'completed' })
+    expect(await res.json()).toEqual({ completed: 1, rentalsExpired: null })
+    expect(Sentry.captureException).toHaveBeenCalled()
   })
 })

@@ -593,6 +593,82 @@ export interface Space {
   sort_order: number
   is_active: boolean
   created_at: string
+  rental_enabled: boolean
+  rental_durations: number[]
+  rental_step_minutes: 30 | 60
+  rental_payment_timing: 'on_booking' | 'on_site'
+}
+
+/** Faixa de preço do aluguel (`space_prices`). `end_time` pode ser '24:00:00'. */
+export interface SpacePriceRow {
+  id: string
+  organization_id: string
+  space_id: string
+  day_of_week: number
+  start_time: string
+  end_time: string
+  price_per_hour_cents: number
+}
+
+export interface RentalCoupon {
+  id: string
+  organization_id: string
+  code: string
+  kind: 'percent' | 'fixed'
+  value: number
+  valid_from: string | null
+  valid_until: string | null
+  max_uses: number | null
+  uses: number
+  is_active: boolean
+  created_at: string
+}
+
+export type RentalStatus = 'holding' | 'confirmed' | 'cancelled' | 'expired'
+export type RentalPaymentMethod = 'free' | 'wallet' | 'mercadopago' | 'pix_manual' | 'on_site'
+export type RentalPaymentStatus = 'pending' | 'paid' | 'not_required'
+
+/**
+ * Aluguel avulso de um horário de espaço (`rentals`). A ocupação na agenda é gravada pelo
+ * trigger da tabela; a reserva passa por `book_rental_atomic`. Valores em centavos.
+ * `end_time` pode ser '24:00:00'. `paid_by`/`cancelled_by`/`created_by` não têm FK de
+ * propósito (só `booker_id` aponta para `profiles`).
+ */
+export interface Rental {
+  id: string
+  organization_id: string
+  space_id: string
+  date: string
+  start_time: string
+  end_time: string
+  status: RentalStatus
+  origin: 'online' | 'counter'
+  booker_id: string | null
+  customer_name: string
+  customer_phone: string | null
+  base_cents: number
+  discount_cents: number
+  discount_source: 'student' | 'coupon' | 'admin' | null
+  discount_reason: string | null
+  coupon_id: string | null
+  total_cents: number
+  wallet_cents: number
+  payment_method: RentalPaymentMethod
+  payment_status: RentalPaymentStatus
+  paid_at: string | null
+  paid_method: 'dinheiro' | 'pix' | 'maquininha' | 'online' | 'carteira' | null
+  paid_by: string | null
+  hold_until: string | null
+  receipt_url: string | null
+  receipt_uploaded_at: string | null
+  refund_pix_key: string | null
+  refund_pix_owner: string | null
+  cancelled_at: string | null
+  cancelled_by: string | null
+  cancel_cause: 'arena_cancelou' | 'aluno_cancelou' | null
+  cancel_reason: string | null
+  created_by: string | null
+  created_at: string
 }
 
 export type OccupancySource = 'class_session' | 'dayuse_slot' | 'tournament' | 'rental' | 'event' | 'block'

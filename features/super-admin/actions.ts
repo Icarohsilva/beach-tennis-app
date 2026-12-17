@@ -42,6 +42,8 @@ export type PlatformAuditAction =
   | 'revoke_comp'
   | 'message_org'
   | 'delete_org'
+  | 'grant_courts_addon'
+  | 'revoke_courts_addon'
   // gravada por features/duelos/safetyActions.ts (sem academia)
   | 'remove_from_duelos'
 
@@ -411,4 +413,57 @@ export async function deleteAcademyCompletely(
     deletedProfiles: result?.deleted_profiles ?? 0,
     orphanedStoragePaths: result?.orphaned_storage_paths ?? [],
   }
+}
+
+/**
+ * Liga/desliga o adicional de quadras (aluguel) como cortesia. Desligar grava
+ * 'cancelled' e nunca volta a 'none': a fase de cobrança lê 'none' como "nunca teve"
+ * e oferece o teste grátis. O acesso em si é lido por hasCourtsAddon().
+ */
+export async function setCourtsAddonComped(
+  orgId: string,
+  on: boolean,
+  note?: string,
+): Promise<{ error?: string }> {
+  const gate = await requirePlatformAdmin()
+  if ('error' in gate) return { error: gate.error }
+  const admin = createAdminClient()
+
+  const { data: sub } = await admin
+    .from('platform_subscriptions')
+    .select('courts_addon_status')
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (!sub) return { error: 'Academia sem assinatura registrada.' }
+
+  const from = sub.courts_addon_status as string
+  // Cortesia não sobrescreve adicional contratado (trial/ativo): a cobrança manda.
+  if (from === 'trial' || from === 'active') {
+    return { error: 'Esta academia tem o adicional contratado; a cortesia não se aplica.' }
+  }
+  // 'none' = nunca teve; 'cancelled' = teve. Revogar quem nunca teve não faz sentido.
+  if (!on && from === 'none') return { error: 'Esta academia não tem o adicional liberado.' }
+  const to = on ? 'comped' : 'cancelled'
+  // O filtro por status fecha a corrida: se a assinatura virou trial/ativo entre a
+  // leitura e a escrita, nenhuma linha é atualizada.
+  const { data: updated, error } = await admin
+    .from('platform_subscriptions')
+    .update({ courts_addon_status: to, updated_at: new Date().toISOString() })
+    .eq('organization_id', orgId)
+    .in('courts_addon_status', ['none', 'comped', 'cancelled'])
+    .select('organization_id')
+  if (error) return { error: 'Não foi possível atualizar o adicional de quadras.' }
+  if (!updated || updated.length === 0) {
+    return { error: 'O estado do adicional mudou. Recarregue a página.' }
+  }
+
+  await recordAudit(
+    gate.userId,
+    orgId,
+    on ? 'grant_courts_addon' : 'revoke_courts_addon',
+    { from, to },
+    note,
+  )
+  revalidateOrg(orgId)
+  return {}
 }

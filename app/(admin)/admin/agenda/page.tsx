@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { createAdminClient, getStaffContext } from '@/lib/supabase/server'
 import { requirePlatformAccess } from '@/lib/billing/guard'
+import { courtsAddonError } from '@/lib/billing/courtsAddonAccess'
 import { Button } from '@/components/ui/Button'
 import { addDaysStr, brtToday } from '@/lib/utils/gridSchedule'
 import { shortDate } from '@/lib/espacos/conflictText'
@@ -13,6 +14,8 @@ import { getAgendaDay, listConflictsAhead } from '@/features/espacos/agendaQuery
 import { AgendaGrid } from '@/features/espacos/AgendaGrid'
 import { LivePlan } from '@/features/espacos/LivePlan'
 import { ConflictList } from '@/features/espacos/ConflictList'
+import { CounterRentalLayer } from '@/features/aluguel/CounterRentalLayer'
+import { listCourtSpacesWithBands } from '@/features/aluguel/settingsQuery'
 
 function validDate(s: string | undefined): string | null {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null
@@ -34,13 +37,26 @@ export default async function AgendaPage({
   const client = createAdminClient()
   const showConflicts = searchParams.conflitos === '1'
 
-  const [{ spaces, blocks, range, conflictsAhead }, conflictItems] = await Promise.all([
+  // Aluguel de balcão: só o dono, e só com o adicional de quadras ligado.
+  const canRent = staff.isOwner && (await courtsAddonError(staff.organizationId)) === null
+
+  const [{ spaces, blocks, range, conflictsAhead }, conflictItems, rentSpaces] = await Promise.all([
     getAgendaDay(client, staff.organizationId, date),
     showConflicts ? listConflictsAhead(client, staff.organizationId) : Promise.resolve(null),
+    canRent ? listCourtSpacesWithBands(client, staff.organizationId) : Promise.resolve([]),
   ])
 
   const href = (d: string, extra = '') => `/admin/agenda?data=${d}${extra}`
-  const plainSpaces = spaces.map((s) => ({ number: s.number, name: s.name }))
+  // `tappable`: só espaço real, ativo e quadra. A coluna `legacy-N` é sintética e nunca vira
+  // alvo de aluguel (o id dela não existe no banco).
+  const rentable = new Set(rentSpaces.map((s) => s.number))
+  const plainSpaces = spaces.map((s) => ({
+    number: s.number,
+    name: s.name,
+    tappable: !s.id.startsWith('legacy-') && rentable.has(s.number),
+  }))
+  const nowDate = new Date()
+  const nowMinutes = (((nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes() - 180) % 1440) + 1440) % 1440
 
   return (
     <div className="mx-auto min-w-0 max-w-6xl space-y-4">
@@ -90,10 +106,24 @@ export default async function AgendaPage({
           Nenhum espaço cadastrado ainda.
         </p>
       ) : (
-        <>
-          <LivePlan spaces={plainSpaces} blocks={blocks} range={range} date={date} />
-          <AgendaGrid spaces={plainSpaces} blocks={blocks} range={range} canDrag={staff.isOwner} />
-        </>
+        canRent && rentSpaces.length > 0 ? (
+          <CounterRentalLayer
+            spaces={plainSpaces}
+            blocks={blocks}
+            range={range}
+            date={date}
+            rentSpaces={rentSpaces}
+            todayBrt={today}
+            nowMinutes={nowMinutes}
+          >
+            <LivePlan spaces={plainSpaces} blocks={blocks} range={range} date={date} />
+          </CounterRentalLayer>
+        ) : (
+          <>
+            <LivePlan spaces={plainSpaces} blocks={blocks} range={range} date={date} />
+            <AgendaGrid spaces={plainSpaces} blocks={blocks} range={range} canDrag={staff.isOwner} />
+          </>
+        )
       )}
     </div>
   )

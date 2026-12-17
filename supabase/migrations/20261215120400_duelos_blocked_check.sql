@@ -334,6 +334,8 @@ begin
         'revoke_comp',
         'message_org',
         'delete_org',
+        'grant_courts_addon',
+        'revoke_courts_addon',
         'remove_from_duelos'
       ));
   end if;

@@ -318,6 +318,54 @@ Tela única por mês, **só com o que passou pelo app**:
   vencido acontece no RPC que grava uma nova ocupação no mesmo espaço e numa passada do cron
   diário, para o mapa não mostrar ocupado o que já venceu (a leitura também filtra prazo vencido).
 
+## 8.1 Decisões do plano da Fase 2A
+
+Decisões do plano `docs/superpowers/plans/2026-12-10-quadras-fase2a-aluguel-reserva-pagamento.md`
+em relação a este documento:
+
+- **A fase 2 virou dois PRs.** O 2A entrega preço, desconto, cupom, pagamento, a página pública
+  `/reservar/[slug]`, o painel do aluguel e o aluguel de balcão. O **2B** (PR separado): editor do
+  mapa, maquete 3D e foto 360°. A reserva do 2A mostra a foto comum do espaço (`spaces.photo_url`).
+- **Gate por cortesia até a fase 7.** O adicional nasce desligado em toda academia; o admin da
+  plataforma liga "Adicional de quadras" em `/super-admin/[id]` (em `platform_subscriptions`, com
+  auditoria). A fase 7 troca o interruptor por cobrança, com a MESMA checagem `hasCourtsAddon`.
+- **Aluguel de balcão entra no 2A**: tocar num horário vazio da agenda abre "Novo aluguel" (espaço,
+  horário, nome + WhatsApp, desconto avulso com motivo, pagar na arena ou já pago). O desconto avulso
+  da dona existe **só** aqui.
+- **Configuração por espaço** (liga, durações, passo, pagamento antecipado ou na arena) são colunas de
+  `spaces`; o que é da academia inteira (% de aluno, horizonte) fica em `system_settings`. O §6
+  listava tudo em `system_settings`, mas "por espaço" pede coluna.
+- **Pagamento que chega depois do prazo do hold** vira estorno, como no day use, e não reconfirmação.
+- **Comprovante de PIX enviado segura o horário** até a dona conferir (`hold_until` zerado no envio).
+- **Aluguel não muda de horário nem de espaço** (trigger recusa): mover = cancelar e criar.
+- **Uso de cupom volta quando a reserva cai sem ter sido paga**; cancelar reserva confirmada não devolve.
+- **Aluguel de balcão sem conta não gera `payments`** (`payments.student_id` é NOT NULL): a baixa fica em
+  `rentals.payment_status`/`paid_method`. **A fase 6 (caixa) tem de ler as duas fontes.**
+- **Desconto não acumula: vale o maior** (aluno, cupom ou avulso); empate: aluno > avulso > cupom.
+- **Os "indicadores do dia" da agenda** (pendência da fase 1) continuam fora.
+- **Aluguel não se encaixa à força**: aula, day use e torneio por cima de um aluguel são recusados mesmo
+  com `allowConflicts` (o dono cancela o aluguel antes em `/admin/aluguel`, que devolve e avisa).
+  Encaixe sobre aula e day use segue confirmável.
+- **Aula cancelada não libera o horário do aluguel**: a disponibilidade mantém a projeção da turma ativa
+  com sessão cancelada (a geração a reabre), e a geração não reabre aula sobre aluguel vivo
+  (`rentalBlocked`).
+- **A preferência do Mercado Pago expira com o hold** (`expires` + `expiration_date_to`).
+
+Pagamento duplicado de uma mesma reserva (mais de uma preferência para o mesmo `payments.id`) NÃO abre
+estorno: o segundo pagamento colide com `unique (rental_id)` e só alerta o Sentry. Pendência, precisa de
+desenho próprio.
+
+Pendências conhecidas e adiadas: cancelamento pelo aluno de aluguel `on_site` não devolve o uso do cupom;
+comprovante em análise segura o horário sem limite de tempo; enumeração de cupons por `quoteRental`
+(rate limit do Firewall); estorno de aluguel expirado sem nova tentativa; professor sem leitura de aluguel
+por RLS.
+
+Pendências que sobraram do 2A: rate limit (Vercel Firewall) em `getAvailabilityAction`/`quoteRental`;
+fase 6 tratar aluguel pago na arena e depois cancelado e ler as duas fontes de baixa; o estorno de day use
+(`refunds.ts`) ainda conta `on_site` pago como gateway; lista de conflitos rotula aluguel só como
+"Aluguel"; deadlock estreito entre o webhook e a baixa da arena (lock do espaço × lock da linha): a reserva, a baixa
+e o webhook repetem UMA vez ao receber 40P01 (a mensagem "tente de novo" cobre o que persistir); `getStudentRefunds` sem filtro por aluguel.
+
 ## 9. O que fica com o builder
 
 Nomes de tabelas/colunas/rotas finais; a biblioteca do visualizador 360; o algoritmo de

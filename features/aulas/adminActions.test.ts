@@ -25,7 +25,14 @@ vi.mock('./reconcileEnrollment', () => ({
   reconcileEnrollmentCredits: vi.fn().mockResolvedValue({ booked: 0, skipped: 0, quotaSkipped: 0 }),
 }))
 
+vi.mock('./gridGeneration', async (orig) => ({
+  ...(await orig<typeof import('./gridGeneration')>()),
+  hasLiveRentalOverlap: vi.fn().mockResolvedValue(false),
+}))
+import { hasLiveRentalOverlap } from './gridGeneration'
+
 import {
+  setSessionCancelled,
   adminSkipEnrollmentDate,
   adminUnskipEnrollmentDate,
   cancelEnrollment,
@@ -966,5 +973,57 @@ describe('addStudentToSession — restrição de sexo', () => {
     const result = await addStudentToSession('session-1', 'stu-1', 'open')
     expect(result.error).toBeUndefined()
     expect(rpc).toHaveBeenCalled()
+  })
+})
+
+
+describe('setSessionCancelled: reabrir não se encaixa por cima de aluguel', () => {
+  const sessionRow = {
+    id: 'sess-1', status: 'cancelled', session_date: '2026-12-22', class_id: 'class-1',
+    court: null, start_time: null, end_time: null,
+    class: { name: 'Turma', sport: null, court: 1, start_time: '18:00:00', end_time: '19:00:00' },
+  }
+  function clientFor() {
+    const update = vi.fn()
+    const chain: Record<string, unknown> = {}
+    for (const m of ['select', 'eq']) chain[m] = () => chain
+    chain.maybeSingle = async () => ({ data: sessionRow })
+    chain.update = (...a: unknown[]) => { update(...a); return chain }
+    return { client: { from: () => chain } as never, update }
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(requireAdmin).mockResolvedValue(ADMIN)
+  })
+
+  it('recusa reabrir quando há aluguel vivo na quadra e horário efetivos, sem gravar nada', async () => {
+    const { client, update } = clientFor()
+    vi.mocked(createAdminClient).mockReturnValue(client)
+    vi.mocked(hasLiveRentalOverlap).mockResolvedValueOnce(true)
+    const r = await setSessionCancelled('sess-1', false)
+    expect(r.error).toMatch(/alugado/i)
+    expect(update).not.toHaveBeenCalled()
+    expect(hasLiveRentalOverlap).toHaveBeenCalledWith(
+      client, 'org-1',
+      { date: '2026-12-22', court: 1, start: '18:00:00', end: '19:00:00' },
+    )
+  })
+
+  it('falha na conferência do aluguel também recusa, sem gravar', async () => {
+    const { client, update } = clientFor()
+    vi.mocked(createAdminClient).mockReturnValue(client)
+    vi.mocked(hasLiveRentalOverlap).mockRejectedValueOnce(new Error('boom'))
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const r = await setSessionCancelled('sess-1', false)
+    expect(r.error).toMatch(/conferir/i)
+    expect(update).not.toHaveBeenCalled()
+    err.mockRestore()
+  })
+
+  it('cancelar não consulta aluguel', async () => {
+    const { client } = clientFor()
+    vi.mocked(createAdminClient).mockReturnValue(client)
+    await setSessionCancelled('sess-1', true).catch(() => {})
+    expect(hasLiveRentalOverlap).not.toHaveBeenCalled()
   })
 })

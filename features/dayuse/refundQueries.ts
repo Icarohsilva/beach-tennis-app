@@ -1,16 +1,24 @@
 // features/dayuse/refundQueries.ts
-// Leitura dos estornos de day use: a lista do aluno e a fila do admin.
+// Leitura dos estornos: a lista do aluno e a fila do admin. A fila (`dayuse_refunds`)
+// serve ao day use e ao aluguel de quadra (uma origem por linha: `booking_id` OU
+// `rental_id`); cada linha diz de onde veio em `kind`, e o rótulo sai de quem existir.
 import type { createAdminClient } from '@/lib/supabase/server'
 import { IN_CHUNK_SIZE, chunk, fetchAllPages } from '@/lib/supabase/paginate'
 import type { RefundCause, RefundMethod, RefundStatus } from '@/lib/dayuse/refundRules'
+import { formatDate, formatTime } from '@/lib/utils/dateHelpers'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 
+export type RefundKind = 'dayuse' | 'rental'
+
 export interface RefundRow {
   id: string
   organization_id: string
-  booking_id: string
+  /** Reserva de day use de origem (null quando o estorno é de aluguel). */
+  booking_id: string | null
+  /** Aluguel de quadra de origem (null quando o estorno é de day use). */
+  rental_id: string | null
   student_id: string
   amount_cents: number
   cause: RefundCause
@@ -24,17 +32,79 @@ export interface RefundRow {
   created_at: string
 }
 
-export interface StudentRefund extends RefundRow {
-  /** Dados do horário, para o aluno reconhecer de qual day use é o estorno. */
-  slot: { id: string; date: string; start_time: string; end_time: string; court: number } | null
+type RefundSlot = { id: string; date: string; start_time: string; end_time: string; court: number } | null
+
+/** O horário do aluguel de origem, com o espaço. */
+export type RefundRental = {
+  date: string
+  start_time: string
+  end_time: string
+  /** Status atual do aluguel: `confirmed` num estorno = pagamento em dobro (o horário segue). */
+  status: string | null
+  space: { number: number; name: string | null } | null
+} | null
+
+interface SourceFields {
+  kind: RefundKind
+  /** Horário do day use (null no estorno de aluguel). */
+  slot: RefundSlot
+  /** Horário do aluguel (null no estorno de day use). */
+  rental: RefundRental
+  /** Do que é o estorno, em uma linha: "Day use de sábado, 20/12 às 09:00". */
+  label: string
+}
+
+export interface StudentRefund extends RefundRow, SourceFields {
   orgName: string | null
 }
 
+// Left join nos dois (sem `!inner`): com `!inner` em `dayuse_bookings`, o estorno de
+// aluguel (booking_id nulo) sumiria da lista.
+const SOURCE_SELECT = `
+  dayuse_bookings(slot_id, dayuse_slots(id, date, start_time, end_time, court)),
+  rentals(date, start_time, end_time, status, spaces(number, name))
+`
+
+type One<T> = T | T[] | null | undefined
+const one = <T,>(v: One<T>): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null)
+
+type RawSource = {
+  dayuse_bookings?: One<{ slot_id?: string; dayuse_slots?: One<NonNullable<RefundSlot>> }>
+  rentals?: One<{
+    date: string; start_time: string; end_time: string; status?: string | null
+    spaces?: One<{ number: number; name: string | null }>
+  }>
+}
+
+function sourceOf(r: RefundRow & RawSource): SourceFields {
+  const rentalRaw = one(r.rentals)
+  if (r.rental_id || rentalRaw) {
+    const space = rentalRaw ? one(rentalRaw.spaces) : null
+    const rental: RefundRental = rentalRaw
+      ? {
+          date: rentalRaw.date, start_time: rentalRaw.start_time, end_time: rentalRaw.end_time,
+          status: rentalRaw.status ?? null, space,
+        }
+      : null
+    const spaceName = space ? (space.name?.trim() || `Espaço ${space.number}`) : 'quadra'
+    const label = rental
+      ? `Aluguel de ${spaceName} em ${formatDate(rental.date, 'EEEE, dd/MM')} às ${formatTime(rental.start_time)}`
+      : 'Aluguel de quadra'
+    return { kind: 'rental', slot: null, rental, label }
+  }
+  const booking = one(r.dayuse_bookings)
+  const slot = one(booking?.dayuse_slots) ?? null
+  const label = slot
+    ? `Day use de ${formatDate(slot.date, 'EEEE, dd/MM')} às ${formatTime(slot.start_time)}`
+    : 'Day use'
+  return { kind: 'dayuse', slot, rental: null, label }
+}
+
 /**
- * Estornos do aluno naquela academia, do mais recente primeiro.
+ * Estornos do aluno, do mais recente primeiro (day use e aluguel).
  *
  * `slotId` recorta para a página pública de UM day use (/d/[id]), onde o avulso
- * acompanha o próprio dinheiro — ele não tem /financeiro.
+ * acompanha o próprio dinheiro — ele não tem /financeiro. O recorte deixa o aluguel fora.
  */
 export async function getStudentRefunds(
   client: AdminClient,
@@ -43,9 +113,9 @@ export async function getStudentRefunds(
   let q = client
     .from('dayuse_refunds')
     .select(`
-      id, organization_id, booking_id, student_id, amount_cents, cause, method, status,
+      id, organization_id, booking_id, rental_id, student_id, amount_cents, cause, method, status,
       pix_key, pix_owner, proof_url, paid_at, confirmed_at, created_at,
-      dayuse_bookings!inner(slot_id, dayuse_slots(id, date, start_time, end_time, court)),
+      ${SOURCE_SELECT},
       organizations(name)
     `)
     .eq('student_id', input.studentId)
@@ -53,20 +123,13 @@ export async function getStudentRefunds(
   if (input.orgId) q = q.eq('organization_id', input.orgId)
 
   const { data } = await q
-  type Raw = RefundRow & {
-    dayuse_bookings: {
-      slot_id: string
-      dayuse_slots: StudentRefund['slot'] | StudentRefund['slot'][] | null
-    } | { slot_id: string; dayuse_slots: StudentRefund['slot'] | null }[] | null
-    organizations: { name: string } | { name: string }[] | null
-  }
+  type Raw = RefundRow & RawSource & { organizations: One<{ name: string }> }
 
-  const rows = ((data ?? []) as unknown as Raw[]).map((r) => {
-    const booking = Array.isArray(r.dayuse_bookings) ? r.dayuse_bookings[0] : r.dayuse_bookings
-    const slotRaw = booking?.dayuse_slots ?? null
-    const slot = (Array.isArray(slotRaw) ? slotRaw[0] : slotRaw) ?? null
-    const org = Array.isArray(r.organizations) ? r.organizations[0] : r.organizations
-    return { ...r, slot, orgName: org?.name ?? null }
+  const rows: StudentRefund[] = ((data ?? []) as unknown as Raw[]).map((r) => {
+    const { dayuse_bookings: _b, rentals: _r, organizations, ...rest } = r
+    void _b
+    void _r
+    return { ...rest, ...sourceOf(r), orgName: one(organizations)?.name ?? null }
   })
 
   // Recorte por horário depois da leitura: o filtro vive dois níveis abaixo
@@ -75,9 +138,8 @@ export async function getStudentRefunds(
   return input.slotId ? rows.filter((r) => r.slot?.id === input.slotId) : rows
 }
 
-export interface AdminRefund extends RefundRow {
+export interface AdminRefund extends RefundRow, SourceFields {
   studentName: string
-  slot: { id: string; date: string; start_time: string; end_time: string; court: number } | null
   /** URL assinada do comprovante (bucket privado), quando há. */
   proofSignedUrl: string | null
 }
@@ -86,30 +148,38 @@ export interface AdminRefund extends RefundRow {
  * Fila de estornos da academia. Pendentes primeiro — é a lista de "o que eu
  * devo hoje".
  *
+ * `kind` recorta a origem NO BANCO: a tela de day use (/admin/financeiro/day-use) passa
+ * `'dayuse'` e continua vendo só day use; o painel do aluguel passa `'rental'`.
+ *
  * Paginada: estorno acumula com o tempo e o corte silencioso de 1.000 linhas do
  * PostgREST esconderia justamente os mais antigos, que são os mais urgentes.
  */
 export async function getOrgRefunds(
   client: AdminClient,
   orgId: string,
+  opts: { kind?: RefundKind; rentalId?: string } = {},
 ): Promise<AdminRefund[]> {
   // O nome do aluno vem numa leitura SEPARADA, de propósito. `dayuse_refunds`
   // tem duas FKs para `profiles` (student_id e paid_by), e um embed
   // `profiles(...)` fica ambíguo: o PostgREST recusa a consulta inteira com
   // "more than one relationship was found" — a tela quebrava com erro de
   // servidor, não com lista vazia.
-  const rows = await fetchAllPages<RefundRow & { dayuse_bookings: unknown }>(
-    (from, to) =>
-      client
+  type Raw = RefundRow & RawSource
+  const rows = await fetchAllPages<Raw>(
+    (from, to) => {
+      let q = client
         .from('dayuse_refunds')
         .select(`
-          id, organization_id, booking_id, student_id, amount_cents, cause, method, status,
+          id, organization_id, booking_id, rental_id, student_id, amount_cents, cause, method, status,
           pix_key, pix_owner, proof_url, paid_at, confirmed_at, created_at,
-          dayuse_bookings!inner(dayuse_slots(id, date, start_time, end_time, court))
+          ${SOURCE_SELECT}
         `)
         .eq('organization_id', orgId)
-        .order('created_at', { ascending: true })
-        .range(from, to) as unknown as Page<RefundRow & { dayuse_bookings: unknown }>,
+      if (opts.kind === 'dayuse') q = q.not('booking_id', 'is', null)
+      if (opts.kind === 'rental') q = q.not('rental_id', 'is', null)
+      if (opts.rentalId) q = q.eq('rental_id', opts.rentalId)
+      return q.order('created_at', { ascending: true }).range(from, to) as unknown as Page<Raw>
+    },
     { label: 'dayuse/estornos-admin' },
   )
 
@@ -124,10 +194,6 @@ export async function getOrgRefunds(
 
   const out: AdminRefund[] = []
   for (const r of rows) {
-    const booking = Array.isArray(r.dayuse_bookings) ? r.dayuse_bookings[0] : r.dayuse_bookings
-    const slotRaw = (booking as { dayuse_slots?: unknown } | null)?.dayuse_slots ?? null
-    const slot = (Array.isArray(slotRaw) ? slotRaw[0] : slotRaw) as AdminRefund['slot']
-
     let proofSignedUrl: string | null = null
     if (r.proof_url) {
       const { data: signed } = await client.storage
@@ -136,10 +202,13 @@ export async function getOrgRefunds(
       proofSignedUrl = signed?.signedUrl ?? null
     }
 
+    const { dayuse_bookings: _b, rentals: _r, ...rest } = r
+    void _b
+    void _r
     out.push({
-      ...r,
+      ...rest,
+      ...sourceOf(r),
       studentName: nameById.get(r.student_id) ?? 'Aluno',
-      slot: slot ?? null,
       proofSignedUrl,
     })
   }

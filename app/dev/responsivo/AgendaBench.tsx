@@ -9,9 +9,9 @@ import { LivePlan } from '@/features/espacos/LivePlan'
 import type { AgendaBlock } from '@/lib/espacos/agendaLayout'
 
 const SPACES = [
-  { number: 1, name: 'Quadra Central Coberta' },
-  { number: 2, name: 'Quadra 2' },
-  { number: 3, name: 'Quadra 3' },
+  { number: 1, name: 'Quadra Central Coberta', tappable: true },
+  { number: 2, name: 'Quadra 2', tappable: true },
+  { number: 3, name: 'Quadra 3', tappable: true },
   { number: 4, name: 'Churrasqueira do Pátio Leste' },
 ]
 const RANGE: [string, string] = ['17:00', '22:00']
@@ -37,6 +37,10 @@ const BLOCKS: AgendaBlock[] = [
   blk('d1', 2, '17:30', '19:00', { kind: 'dayuse', source: 'dayuse_slot', title: 'Day use', detail: '11/16' }),
   // Fora da grade de 30 min de propósito: arrastar só para o lado tem de manter 20:15.
   blk('a2', 3, '20:15', '21:15', { title: 'Kids', detail: 'Prof. Ana · 7/8', draggable: true, expectedCount: 7 }),
+  blk('r1', 2, '20:00', '21:30', {
+    kind: 'aluguel', source: 'rental', title: 'Carlos Eduardo de Albuquerque Neto', detail: 'Pagar na arena',
+    href: '/admin/aluguel/r1',
+  }),
   blk('a3', 4, '19:00', '20:30', { title: 'Vôlei Adulto Avançado', detail: 'Prof. Léo · 10/12' }),
 ]
 
@@ -56,7 +60,7 @@ export function AgendaBench() {
   return (
     <div className="space-y-4">
       <LivePlan spaces={SPACES} blocks={BLOCKS} range={RANGE} date="2030-01-01" />
-      <AgendaGrid spaces={SPACES} blocks={BLOCKS} range={RANGE} canDrag onMove={onMove} />
+      <AgendaGrid spaces={SPACES} blocks={BLOCKS} range={RANGE} canDrag onMove={onMove} onEmptyTap={() => {}} />
     </div>
   )
 }

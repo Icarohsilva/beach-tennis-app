@@ -20,6 +20,10 @@ describe('canAccessArea', () => {
   it('integracoes é acessível ao professor (não é owner-only)', () => {
     expect(canAccessArea('integracoes', false)).toBe(true)
   })
+  it('aluguel de quadras é só do dono', () => {
+    expect(canAccessArea('aluguel', true)).toBe(true)
+    expect(canAccessArea('aluguel', false)).toBe(false)
+  })
   it('professor vê relatórios', () => {
     expect(canAccessArea('relatorios', false)).toBe(true)
   })

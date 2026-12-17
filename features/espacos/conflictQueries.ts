@@ -34,12 +34,18 @@ export const NEW_SOURCE_ID = '00000000-0000-0000-0000-000000000000'
 export const CONFLICT_NEEDS_OWNER =
   'Esse horário já está ocupado. Peça ao dono da arena para confirmar o encaixe.'
 
+export const RENTAL_CONFLICT_MESSAGE =
+  'Esse horário tem um aluguel de quadra, e ele não pode ser encaixado por cima. '
+  + 'Cancele o aluguel antes em Aluguéis (o cancelamento devolve o pagamento e avisa quem reservou) e depois salve de novo.'
+
 export interface ConflictSummary {
   date: string
   start: string
   end: string
   spaceLabel: string
   label: string
+  /** O ocupante é um aluguel: encaixe por cima não é permitido (ver `conflictOutcome`). */
+  rental?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -50,6 +56,12 @@ export interface ConflictSummary {
  * Decide o que a action devolve. `null` = pode gravar.
  * `allowConflicts` de quem não é dono é erro mesmo sem conflito: nunca é ignorado
  * em silêncio. Professor que bate em conflito recebe o mesmo erro, sem lista.
+ *
+ * **Aluguel não se força.** Encaixar aula, day use ou torneio por cima de um aluguel
+ * deixaria o locatário com horário pago que a arena já ocupou, sem aviso nem estorno.
+ * Com qualquer aluguel entre os conflitos o dono recebe erro (com ou sem `allowConflicts`):
+ * cancelar o aluguel em /admin/aluguel é o caminho, porque lá o pagamento volta e a
+ * pessoa é avisada. Conflito com aula e day use segue podendo ser confirmado.
  */
 export function conflictOutcome(
   conflicts: ConflictSummary[],
@@ -57,8 +69,16 @@ export function conflictOutcome(
   isOwner: boolean,
 ): { error: string } | { conflicts: ConflictSummary[] } | null {
   if (allowConflicts && !isOwner) return { error: CONFLICT_NEEDS_OWNER }
-  if (conflicts.length === 0 || allowConflicts) return null
-  return isOwner ? { conflicts } : { error: CONFLICT_NEEDS_OWNER }
+  if (conflicts.length === 0) return null
+  if (!isOwner) return { error: CONFLICT_NEEDS_OWNER }
+  const rental = conflicts.find((c) => c.rental)
+  if (rental) {
+    const [y, m, d] = rental.date.split('-')
+    return {
+      error: `${RENTAL_CONFLICT_MESSAGE} (Aluguel em ${d}/${m}/${y}, ${rental.start}–${rental.end}, ${rental.spaceLabel}.)`,
+    }
+  }
+  return allowConflicts ? null : { conflicts }
 }
 
 export function instanceKey(source: OccupancySource, sourceId: string, date: string): string {
@@ -75,6 +95,13 @@ const BRT = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
+
+/** Timestamp do Postgres ('2026-12-15 23:00:00+00') -> ms; NaN se inválido. */
+function instantMs(iso: string): number {
+  let s = iso.trim().replace(' ', 'T')
+  if (/[+-]\d\d$/.test(s)) s += ':00'
+  return new Date(s).getTime()
+}
 
 function brtWall(iso: string): { date: string; time: string } | null {
   // Postgres: '2026-12-15 23:00:00+00'. Normaliza para ISO válido.
@@ -115,13 +142,19 @@ export function summarize(
   pairs: Array<{ existing: WallInterval }>,
   names: Map<number, string>,
 ): ConflictSummary[] {
-  return pairs
-    .map(({ existing: e }) => ({
+  const all = pairs
+    .map(({ existing: e }): ConflictSummary => ({
       date: e.date, start: e.start, end: e.end,
       spaceLabel: spaceLabel(names, e.spaceNumber), label: e.label,
+      ...(e.source === 'rental' ? { rental: true } : {}),
     }))
     .sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start))
-    .slice(0, MAX_CONFLICTS)
+  if (all.length <= MAX_CONFLICTS) return all
+  // O corte nunca esconde um aluguel: `conflictOutcome` decide pelo que está na lista.
+  const rentals = all.filter((c) => c.rental).slice(0, MAX_CONFLICTS)
+  const others = all.filter((c) => !c.rental).slice(0, MAX_CONFLICTS - rentals.length)
+  return [...rentals, ...others]
+    .sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start))
 }
 
 // ---------------------------------------------------------------------------
@@ -164,16 +197,22 @@ async function loadTemplates(client: AdminClient, orgId: string) {
 
 async function loadInstances(
   client: AdminClient, orgId: string, classIds: string[], from: string, to: string,
+  opts: { cancelledKeepsProjection?: boolean } = {},
 ): Promise<Set<string>> {
   const keys = new Set<string>()
   for (const ids of chunk(classIds, IN_CHUNK_SIZE)) {
-    const rows = await fetchAllPages<{ class_id: string; session_date: string }>(
-      (a, b) => client.from('class_sessions').select('class_id, session_date')
+    const rows = await fetchAllPages<{ class_id: string; session_date: string; status?: string }>(
+      (a, b) => client.from('class_sessions').select('class_id, session_date, status')
         .in('class_id', ids).gte('session_date', from).lte('session_date', to)
         .order('id').range(a, b),
       { label: 'espacos/conflict/sessions' },
     )
-    for (const r of rows) keys.add(instanceKey('class_session', r.class_id, r.session_date))
+    for (const r of rows) {
+      // Sessão cancelada sem marcação de "aula removida": a geração seguinte a REABRE
+      // (gridGeneration), então para o aluguel o horário da turma ativa segue ocupado.
+      if (opts.cancelledKeepsProjection && r.status === 'cancelled') continue
+      keys.add(instanceKey('class_session', r.class_id, r.session_date))
+    }
   }
   const slots = await fetchAllPages<{ recurrence_id: string; date: string }>(
     (a, b) => client.from('dayuse_slots').select('recurrence_id, date')
@@ -190,15 +229,23 @@ async function loadOccupancies(
 ): Promise<Existing[]> {
   type Row = {
     source_type: OccupancySource; source_id: string; period: string
+    expires_at: string | null
     spaces: { number: number } | { number: number }[] | null
   }
-  const rows = await fetchAllPages<Row>(
+  const nowMs = Date.now()
+  const allRows = await fetchAllPages<Row>(
     (a, b) => client.from('space_occupancies')
-      .select('id, source_type, source_id, period, spaces(number)')
+      .select('id, source_type, source_id, period, expires_at, spaces(number)')
       .eq('organization_id', orgId).overlaps('period', utcRange(from, to))
       .order('id').range(a, b),
     { label: 'espacos/conflict/occupancies' },
   )
+  // Hold de aluguel vencido e ainda não varrido não ocupa mais o espaço (`expires_at <= now()`).
+  const rows = allRows.filter((r) => {
+    if (!r.expires_at) return true
+    const ms = instantMs(r.expires_at)
+    return Number.isNaN(ms) || ms > nowMs
+  })
 
   const idsOf = (t: OccupancySource) => rows.filter((r) => r.source_type === t).map((r) => r.source_id)
   const sessionClass = new Map<string, string>()
@@ -234,6 +281,8 @@ async function loadOccupancies(
       label = 'Day use'
     } else if (r.source_type === 'tournament') {
       label = `Torneio ${tournamentName.get(r.source_id) ?? ''}`.trim()
+    } else if (r.source_type === 'rental') {
+      label = 'Aluguel'
     }
     out.push({
       spaceNumber: sp.number, date: per.date, start: per.start, end: per.end,
@@ -294,6 +343,53 @@ export async function findTemplateConflicts(
   return summarize(findConflicts(candidate, existing), names)
 }
 
+/**
+ * Tudo que ocupa algum espaço da academia numa data: ocupações reais (hold vencido fora) ∪
+ * moldes projetados que ainda não viraram instância. `ownSourceId` poupa o molde da própria
+ * origem (editar uma sessão/slot que já existe).
+ */
+async function busyIntervals(
+  client: AdminClient, orgId: string, date: string, ownSourceId?: string,
+  opts: { cancelledKeepsProjection?: boolean } = {},
+): Promise<WallInterval[]> {
+  const [{ classes, recs }, holidays] = await Promise.all([
+    loadTemplates(client, orgId),
+    getHolidayMap(client, orgId, date, date),
+  ])
+  const classNames = new Map(classes.map((c) => [c.id, c.name]))
+  const [instances, occupancies] = await Promise.all([
+    loadInstances(client, orgId, classes.map((c) => c.id), date, date, opts),
+    loadOccupancies(client, orgId, date, date, classNames),
+  ])
+
+  // Molde de onde a própria origem veio (turma da sessão, recorrência do slot), se já existe.
+  const own = ownSourceId === undefined
+    ? undefined
+    : occupancies.find((o) => o.sourceId === ownSourceId)?.parentId ?? undefined
+  const { classT, recT } = templatesOf(classes, recs, own)
+  const projected = [
+    ...dropInstantiated(projectTemplates(classT, date, date, holidays), instances),
+    ...dropInstantiated(projectTemplates(recT, date, date, {}), instances),
+  ]
+  return [...occupancies, ...projected]
+}
+
+/**
+ * O que ocupa os espaços numa data (base da disponibilidade do aluguel).
+ *
+ * Diferente de `findDateConflicts`, aqui a sessão CANCELADA de turma ativa em dia que não
+ * é feriado não derruba a projeção do molde: a geração noturna reabre a sessão cancelada, e
+ * o horário que parecia livre voltaria a ser da turma por cima de um aluguel pago.
+ * (Feriado já sai da projeção por `getHolidayMap`; turma inativa nem é carregada.)
+ */
+export async function loadBusyForDate(
+  client: AdminClient,
+  orgId: string,
+  date: string,
+): Promise<WallInterval[]> {
+  return busyIntervals(client, orgId, date, undefined, { cancelledKeepsProjection: true })
+}
+
 /** Uma data só (day use avulso): ocupações e moldes projetados naquele dia, menos a própria origem. */
 export async function findDateConflicts(
   client: AdminClient,
@@ -301,24 +397,9 @@ export async function findDateConflicts(
   iv: WallInterval,
 ): Promise<ConflictSummary[]> {
   const cand: WallInterval = { ...iv, start: hhmm(iv.start), end: hhmm(iv.end) }
-  const [{ classes, recs }, holidays, names] = await Promise.all([
-    loadTemplates(client, orgId),
-    getHolidayMap(client, orgId, iv.date, iv.date),
+  const [existing, names] = await Promise.all([
+    busyIntervals(client, orgId, iv.date, iv.sourceId),
     getSpaceNames(client, orgId),
   ])
-  const classNames = new Map(classes.map((c) => [c.id, c.name]))
-  const [instances, occupancies] = await Promise.all([
-    loadInstances(client, orgId, classes.map((c) => c.id), iv.date, iv.date),
-    loadOccupancies(client, orgId, iv.date, iv.date, classNames),
-  ])
-
-  // Molde de onde a própria origem veio (turma da sessão, recorrência do slot), se já existe.
-  const own = occupancies.find((o) => o.sourceId === iv.sourceId)?.parentId ?? undefined
-  const { classT, recT } = templatesOf(classes, recs, own)
-  const projected = [
-    ...dropInstantiated(projectTemplates(classT, iv.date, iv.date, holidays), instances),
-    ...dropInstantiated(projectTemplates(recT, iv.date, iv.date, {}), instances),
-  ]
-  const existing = [...occupancies, ...projected]
   return summarize(findConflicts([cand], existing, iv.sourceId), names)
 }

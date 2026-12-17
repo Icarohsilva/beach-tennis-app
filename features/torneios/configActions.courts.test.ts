@@ -58,6 +58,13 @@ describe('updateTournamentCourts', () => {
     expect(updateMock).toHaveBeenCalledWith({ court_numbers: [1, 2], start_time: '09:00', end_time: '12:00' })
   })
 
+  it('aluguel no horário: recusa mesmo com allowConflicts e não grava', async () => {
+    vi.mocked(findDateConflicts).mockResolvedValue([{ ...conflict, label: 'Aluguel', rental: true }])
+    const r = await updateTournamentCourts('t1', input, { allowConflicts: true })
+    expect(r.error).toContain('Cancele o aluguel')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
   it('não-dono com allowConflicts recebe erro sem consultar nem gravar', async () => {
     vi.mocked(getStaffContext).mockResolvedValue({ isOwner: false } as never)
     const r = await updateTournamentCourts('t1', input, { allowConflicts: true })

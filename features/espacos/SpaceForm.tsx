@@ -23,6 +23,10 @@ function rowsFrom(h: OpeningHours | undefined): DayRow[] {
 }
 
 function hoursFrom(rows: DayRow[]): OpeningHours {
+  // Nenhum dia aberto = "sem horário cadastrado" = `{}`. Um objeto com os sete dias nulos
+  // diria "cadastrado e fechado o tempo todo", e o aluguel (rentalWindow) não ofereceria
+  // horário nenhum, enquanto `{}` deixa só as faixas de preço decidirem.
+  if (!rows.some((r) => r.open)) return {}
   const out: OpeningHours = {}
   rows.forEach((r, d) => {
     out[String(d) as keyof OpeningHours] = r.open ? [r.from, r.to] : null

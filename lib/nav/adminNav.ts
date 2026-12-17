@@ -33,6 +33,8 @@ export interface AdminNavItem {
   tour?: string
   /** Abas que o menu lateral abre quando a rota está dentro do item. */
   children?: AdminNavChild[]
+  /** Item do adicional de quadras: só aparece para a academia que o tem (`hasCourts`). */
+  needsCourts?: boolean
 }
 
 export interface AdminNavGroup {
@@ -73,6 +75,7 @@ const ITEMS: AdminNavItem[] = [
   { href: '/admin/alunos', label: 'Alunos', area: 'alunos', group: 'operacao', icon: 'users', barLabel: 'Alunos', tour: 'tour-admin-cadastro' },
   { href: '/admin/grade', label: 'Grade de aulas', area: 'aulas', group: 'operacao', icon: 'grid', barLabel: 'Grade' },
   { href: '/admin/agenda', label: 'Agenda de quadras', area: 'aulas', group: 'operacao', icon: 'calendar', barLabel: 'Quadras' },
+  { href: '/admin/aluguel', label: 'Aluguel de quadras', area: 'aluguel', group: 'operacao', icon: 'wallet', needsCourts: true },
   { href: '/admin/financeiro', label: 'Financeiro', area: 'financeiro', group: 'negocio', icon: 'wallet', tour: 'tour-admin-financeiro', children: FINANCEIRO_TABS },
   { href: '/admin/relatorios', label: 'Relatórios', area: 'relatorios', group: 'negocio', icon: 'chart' },
   { href: '/admin/wellhub', label: 'Controle Wellhub', area: 'wellhub', group: 'negocio', icon: 'heart' },
@@ -90,10 +93,10 @@ const ITEMS: AdminNavItem[] = [
  * gate por página (lib/billing/guard.ts) é quem tranca de fato, esconder o menu é a parte
  * visível. Grupo que fica sem item some.
  */
-export function buildAdminNav(opts: { isOwner: boolean; allowed: boolean }): AdminNav {
+export function buildAdminNav(opts: { isOwner: boolean; allowed: boolean; hasCourts?: boolean }): AdminNav {
   if (!opts.allowed) return { groups: [], bar: [] }
 
-  const visiveis = ITEMS.filter((i) => canAccessArea(i.area, opts.isOwner))
+  const visiveis = ITEMS.filter((i) => (!i.needsCourts || opts.hasCourts) && canAccessArea(i.area, opts.isOwner))
   const groups = GROUPS.map((g) => ({ ...g, items: visiveis.filter((i) => i.group === g.id) })).filter(
     (g) => g.items.length > 0,
   )
