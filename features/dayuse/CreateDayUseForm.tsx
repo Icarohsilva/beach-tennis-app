@@ -165,7 +165,7 @@ export function CreateDayUseForm({
           <p className="text-xs text-yellow-400 mt-1">
             A academia não tem Mercado Pago conectado nem chave PIX cadastrada, então não há
             como receber na inscrição — este day use vai ser cobrado na arena. Configure em
-            Financeiro › Integrações ou em Configurações.
+            Financeiro › Integrações ou na chave PIX, em Financeiro › Cobrança.
           </p>
         )}
       </div>

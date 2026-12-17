@@ -258,6 +258,7 @@ export async function setVacationForStudent(
   revalidatePath(`/admin/alunos/${studentId}`)
   revalidatePath('/admin/alunos')
   revalidatePath('/home')
+  revalidatePath('/agenda')
   return {}
 }
 
@@ -317,6 +318,7 @@ export async function approveVacation(vacationId: string): Promise<{ error?: str
   revalidatePath(`/admin/alunos/${vac.student_id}`)
   revalidatePath('/admin/alunos')
   revalidatePath('/home')
+  revalidatePath('/agenda')
   return {}
 }
 
@@ -417,5 +419,6 @@ export async function cancelVacation(vacationId: string): Promise<{ error?: stri
   revalidatePath(`/admin/alunos/${vac.student_id}`)
   revalidatePath('/admin/alunos')
   revalidatePath('/home')
+  revalidatePath('/agenda')
   return {}
 }

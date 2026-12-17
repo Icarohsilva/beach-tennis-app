@@ -3,6 +3,7 @@
 //
 // Não é owner-only de propósito: quem convive com o aluno e reconhece o destaque da
 // aula é o professor, e awardLigaBonus já autoriza qualquer admin da academia.
+import { LigaSettingsCard } from '../configuracoes/MovedCards'
 import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { Card } from '@/components/ui/Card'
@@ -48,10 +49,12 @@ export default async function AdminLigaPage() {
         </div>
         <Card>
           <p className="text-sm text-slate-300">
-            A Liga está desligada. Ative em <span className="text-brand-500">Configurações</span>{' '}
-            para começar a pontuar presença, torneios e bônus.
+            {staff.isOwner
+              ? 'A Liga está desligada. Ative abaixo, em "Pesos e cortes da Liga", para começar a pontuar presença, torneios e bônus.'
+              : 'A Liga está desligada. Peça ao dono da academia para ativá-la.'}
           </p>
         </Card>
+        {staff.isOwner && <LigaSettingsCard />}
       </div>
     )
   }
@@ -231,6 +234,9 @@ export default async function AdminLigaPage() {
           ))}
         </>
       )}
+
+      {/* Pesos e cortes: do dono (o professor reconhece destaque, mas não mexe na pontuação). */}
+      {staff.isOwner && <LigaSettingsCard />}
     </div>
   )
 }

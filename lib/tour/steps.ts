@@ -19,11 +19,18 @@ const ALUNO_STEPS: TourStep[] = [
     },
   },
   {
+    element: '[data-tour="tour-aluno-agenda"]',
+    popover: {
+      title: 'Agenda',
+      description:
+        'As aulas da semana e o calendário do mês ficam aqui. Toque numa aula para entrar, sair ou ver quem vai.',
+    },
+  },
+  {
     element: '[data-tour="tour-aluno-arena"]',
     popover: {
       title: 'Arena',
-      description:
-        'Aqui ficam os torneios da sua academia e o Day Use (aluguel de quadra avulsa). Para agendar sua aula, use o botão laranja "+" no centro.',
+      description: 'Os torneios da sua academia e o Day Use (quadra avulsa).',
     },
   },
   {
@@ -34,11 +41,11 @@ const ALUNO_STEPS: TourStep[] = [
     },
   },
   {
-    element: '[data-tour="tour-aluno-perfil"]',
+    element: '[data-tour="tour-aluno-mais"]',
     popover: {
-      title: 'Perfil e ajuda',
+      title: 'Mais',
       description:
-        'Seus dados ficam no Perfil. E sempre que precisar, o botão de ajuda (?) reabre este tutorial e mostra as perguntas frequentes.',
+        'Perfil, Financeiro, Ferramentas e a Ajuda (?) ficam no Mais. Na Ajuda você reabre este tutorial e vê as perguntas frequentes.',
     },
   },
 ]

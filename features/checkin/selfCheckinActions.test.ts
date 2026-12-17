@@ -27,6 +27,7 @@ vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
 }))
 
+import { revalidatePath } from 'next/cache'
 import { confirmSelfAttendance } from './selfCheckinActions'
 import { createClient, createAdminClient, getActiveOrgId } from '@/lib/supabase/server'
 import { isStudentExpectedInSession } from '@/features/aulas/sessionUtils'
@@ -247,6 +248,8 @@ describe('confirmSelfAttendance', () => {
       expect.objectContaining({ status: 'present', source: 'self' }),
       { onConflict: 'student_id,session_id', ignoreDuplicates: true },
     )
+    // A ficha da aula mora na Home e na /agenda: as duas precisam enxergar a presença.
+    expect(revalidatePath).toHaveBeenCalledWith('/agenda')
     vi.useRealTimers()
   })
 

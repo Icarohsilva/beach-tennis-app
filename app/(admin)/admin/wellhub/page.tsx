@@ -1,6 +1,7 @@
 // app/(admin)/admin/wellhub/page.tsx
 // Controle Wellhub: quem é aluno de parceiro, quanto já bipou no mês, quem está
 // devendo check-in e como cobrar.
+import { AppCheckinSettingsCard } from '../configuracoes/MovedCards'
 import Link from 'next/link'
 import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
 import { requirePlatformAccess } from '@/lib/billing/guard'
@@ -330,6 +331,7 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
               partnerRates={rates}
             />
           )}
+          {isOwner && <AppCheckinSettingsCard />}
         </>
       )}
     </div>

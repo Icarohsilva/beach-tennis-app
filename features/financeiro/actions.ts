@@ -1,6 +1,7 @@
 'use server'
 // features/financeiro/actions.ts
 
+import { requireOwnerAction } from '@/features/aulas/authGuards'
 import { createClient, createAdminClient, getActiveOrgId, getActiveMembership } from '@/lib/supabase/server'
 import { reconcileEnrollmentCredits } from '@/features/aulas/reconcileEnrollment'
 import { getRemainingMonthWindow } from '@/lib/utils/monthWindow'
@@ -465,23 +466,12 @@ export async function updateSystemSettings(settings: {
   liga_points_profile_complete?: number
   liga_points_dayuse?: number
 }): Promise<{ error?: string }> {
-  const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: 'Não autenticado.' }
-
+  // Só o dono: estas chaves (cobrança, Liga, vídeo, grade) moram em telas que o professor
+  // também abre, e a action é um endpoint público; esconder o cartão não basta.
+  const { orgId, error: authErr } = await requireOwnerAction()
+  if (authErr) return { error: authErr }
   const adminClient = createAdminClient()
-  const orgId = await getActiveOrgId()
-  if (!orgId) return { error: 'Academia ativa não encontrada.' }
 
-  // Papel é por-academia: vem da membership da academia ativa.
-  const { data: callerMembership } = await adminClient
-    .from('memberships')
-    .select('role')
-    .eq('user_id', user.id)
-    .eq('organization_id', orgId)
-    .single()
-
-  if (callerMembership?.role !== 'admin') return { error: 'Sem permissão.' }
 
   if (
     settings.default_checkin_target !== undefined &&
@@ -723,6 +713,10 @@ export async function updateOrgSelfCheckin(input: {
 
   const { revalidatePath } = await import('next/cache')
   revalidatePath('/admin/configuracoes')
+  // Os blocos de cobrança, vídeo e Liga moram nas telas deles.
+  revalidatePath('/admin/financeiro/cobranca')
+  revalidatePath('/admin/integracoes')
+  revalidatePath('/admin/liga')
   revalidatePath('/home')
   return {}
 }

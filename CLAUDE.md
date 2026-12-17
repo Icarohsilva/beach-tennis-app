@@ -90,7 +90,7 @@ Academy/school management app for any activity with classes and students — bea
 | Route Group | Protection | Purpose |
 |---|---|---|
 | `app/(auth)/` | Public | Login, cadastro, recuperar-senha |
-| `app/(dashboard)/` | Authenticated (cookie) + server-side user check | Student-facing UI with `BottomNav` |
+| `app/(dashboard)/` | Authenticated (cookie) + server-side user check | Student-facing UI with `StudentBottomNav` |
 | `app/(admin)/` | Authenticated + role=admin check | Admin panel with sidebar |
 | `app/(super-admin)/` | Authenticated + `profiles.is_platform_admin` | Painel da PLATAFORMA (dona do SaaS) — ver abaixo |
 | `app/experimental/` | Public | Legacy redirect to `/arenas` (a experimental é marcada na vitrine da arena e cria conta) |
@@ -569,7 +569,7 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
 - **Palco do deck** ([features/retrospectiva/RetroStage.tsx](features/retrospectiva/RetroStage.tsx))
   sobe por portal para o `<body>`: no app instalado o `PullToRefresh` embrulha a página num `div`
   com `transform`, que vira o bloco de contenção do `position: fixed` (o palco media 375x40) e prende
-  o z-index abaixo da `BottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
+  o z-index abaixo da `StudentBottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
   `accentVars(DEFAULT_BRAND_COLOR)` (a escala padrão, areia da logo, e NÃO a da academia) é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
   `aria-modal`, como o InstallSheet, ficam de fora), o foco vai para o primeiro controle do deck e
   volta a quem o tinha na saída ([features/retrospectiva/stageIsolation.ts](features/retrospectiva/stageIsolation.ts)).
@@ -775,6 +775,58 @@ celular).
   grade rolando, nenhum ancestral do Ajuda com `transform`/`filter`/`backdrop-filter`/`contain`
   (estilo calculado, não classe), e o Sair do menu lateral à vista depois de rolar a página.
 
+### Menus do aplicativo do aluno
+
+Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/studentNav.ts) (puro e testado):
+`buildStudentNav({ isStudent, isStaff, isPlatformAdmin })` devolve a barra (`bar`) e a folha (`more`), e
+`activeStudentIndex` diz qual aba acende (o índice `bar.length` é o Mais; `-1` é nenhuma).
+**Item novo no menu entra ali**, e o ícone em `components/nav/studentNavIcons.ts`.
+
+- **Barra** — `components/nav/StudentBottomNav.tsx`: pílula flutuante `glass` (`mx-auto max-w-md`: o
+  app do aluno não tem layout `md`, em tela larga ela não estica) com Home, Agenda, Arena, Liga +
+  **Mais**; uma cápsula desliza sob a aba ativa. Rota fora da barra acende o Mais (aluno) ou nada
+  (visitante). Montada DEPOIS do `</main>` do layout, irmã do `PullToRefresh` e não filha: o
+  `transform` dele viraria o bloco de contenção dos `fixed`. Por isso não precisa de portal.
+- **Mais** — folha irmã da pílula (mesmo motivo do admin: nada de `glass`/`transform`/`filter` na
+  folha ou num ancestral, senão os modais do `HelpButton` abrem do tamanho dela): cabeçalho com
+  "Ver meu perfil" e **Sair**, grade de atalhos que é a única que rola, e rodapé com Ajuda e links
+  legais. Fecha ao trocar de rota, Esc, toque no fundo, segundo toque e `tour:replay`.
+- **Visitante** (conta sem vínculo de aluno) tem 3 itens (Explorar, Arena, Perfil), sem Mais, e a
+  barra do TOPO mantém Plataforma/Ferramentas/Ajuda para ele.
+- **Agenda** (`/agenda`, `features/agenda/AgendaView.tsx`) saiu da `/home`: semana e mês da arena.
+  Home e `/agenda` montam os dados pela mesma `features/agenda/studentAgendaQuery.ts`. Toda action
+  que muda reserva, presença ou férias chama `revalidatePath('/agenda')` ao lado de `/home`.
+- **Tour do aluno** tem 5 passos (`tour-aluno-agenda`, `-arena`, `-mais`...).
+- **Bancada**: blocos `aluno-barra`, `aluno-barra-visitante` e `aluno-mais` (568px, pior caso com
+  professor e plataforma). Mede alvos de 44px, rótulo em uma linha, atalhos sem corte, Sair e
+  "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
+  pílula de no máximo 448px e centrada a 1280px.
+
+### Configurações em hub (`/admin/configuracoes`)
+
+A página única de 11 blocos virou lista (celular) / sub-menu + bloco (computador). Modelo em
+[lib/admin/settingsNav.ts](lib/admin/settingsNav.ts): 6 seções que ficam (Personalização, Vitrine,
+Créditos e cancelamento, Grade automática, Presença pelo aluno, Zona de risco) em 3 grupos, e
+`MOVED_SETTINGS` com os 5 blocos que mudaram de casa. **Seção nova entra ali** e em
+`configuracoes/sections.tsx` (`renderSection`, que lê só as chaves da própria seção).
+
+- Rotas: `/admin/configuracoes` (índice: lista no celular, primeiro bloco no computador, porque
+  `redirect` não enxerga o breakpoint) e `/admin/configuracoes/[secao]`. Slug de bloco que mudou
+  de casa **redireciona** ao destino (link salvo e PWA antigo); slug desconhecido é 404.
+- `requirePlatformAccess` + `requireOwner` ficam no `layout.tsx` **e** em `renderSection`: o layout
+  não reexecuta a cada navegação entre filhas.
+- **Blocos movidos** (cartões em `configuracoes/MovedCards.tsx`): cobrança → Financeiro › Cobrança;
+  check-in Wellhub pelo app → `/admin/wellhub`; vídeo das quadras → Integrações; pesos e cortes da
+  Liga → `/admin/liga` (aparece também com a Liga desligada, que é onde se liga); desconto de
+  torneios → `/admin/torneios`. Liga, Torneios, Integrações e Wellhub **não são só do dono**: o
+  cartão só renderiza para `isOwner`, e as actions (`updateSystemSettings`,
+  `updateTournamentDiscountSettings`, `setAppCheckinEnabled`) usam `requireOwnerAction`
+  (`features/aulas/authGuards.ts`): antes qualquer `admin`, professor inclusive, gravava chamando
+  a action direto.
+- `MovedNotice` ("Mudou de lugar") é temporário: remova quando a base já souber os caminhos novos.
+  `MOVED_SETTINGS` continua servindo aos redirects.
+- Bancada: bloco `config-lista` (alvos de 44px, texto em até 2 linhas, nada cortado a 320px).
+
 ### Design System
 
 Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:
@@ -796,7 +848,7 @@ de propósito: há botão e chip com texto **branco** em `bg-brand-500/600/700`,
 #D9B98C não se lê. O laranja antigo (`#f97316`) continua na allowlist: academia que o
 escolheu explicitamente segue laranja; só quem nunca escolheu cor muda.
 
-UI primitives live in [components/ui/](components/ui/): `Button`, `Card`, `Badge`, `Input`, `BottomNav`. Always use these rather than raw HTML elements for consistency.
+UI primitives live in [components/ui/](components/ui/): `Button`, `Card`, `Badge`, `Input`. Always use these rather than raw HTML elements for consistency.
 
 `CollapsibleCard` ([components/ui/CollapsibleCard.tsx](components/ui/CollapsibleCard.tsx)) é o
 card que abre pelo cabeçalho e **nasce fechado**. É `<details>` nativo, não estado em React:
