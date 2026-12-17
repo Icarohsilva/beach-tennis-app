@@ -1,6 +1,7 @@
 // app/(admin)/torneios/page.tsx
+import { TournamentDiscountCard } from '../configuracoes/MovedCards'
 import Link from 'next/link'
-import { createAdminClient, getCurrentOrgId } from '@/lib/supabase/server'
+import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -35,6 +36,7 @@ export default async function AdminTorneiosPage() {
   await requirePlatformAccess() // gate de cobranca; ver lib/billing/guard.ts
   const adminClient = createAdminClient()
   const orgId = await getCurrentOrgId()
+  const staff = await getStaffContext()
 
   // Com Mercado Pago conectado, a chave PIX do torneio é dispensável — e o
   // formulário precisa DIZER isso: o texto que estava lá pedia os dois campos
@@ -144,6 +146,8 @@ export default async function AdminTorneiosPage() {
           ))}
         </div>
       )}
+
+      {staff?.isOwner && <TournamentDiscountCard />}
     </div>
   )
 }

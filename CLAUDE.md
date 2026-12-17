@@ -802,6 +802,31 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
   pílula de no máximo 448px e centrada a 1280px.
 
+### Configurações em hub (`/admin/configuracoes`)
+
+A página única de 11 blocos virou lista (celular) / sub-menu + bloco (computador). Modelo em
+[lib/admin/settingsNav.ts](lib/admin/settingsNav.ts): 6 seções que ficam (Personalização, Vitrine,
+Créditos e cancelamento, Grade automática, Presença pelo aluno, Zona de risco) em 3 grupos, e
+`MOVED_SETTINGS` com os 5 blocos que mudaram de casa. **Seção nova entra ali** e em
+`configuracoes/sections.tsx` (`renderSection`, que lê só as chaves da própria seção).
+
+- Rotas: `/admin/configuracoes` (índice: lista no celular, primeiro bloco no computador, porque
+  `redirect` não enxerga o breakpoint) e `/admin/configuracoes/[secao]`. Slug de bloco que mudou
+  de casa **redireciona** ao destino (link salvo e PWA antigo); slug desconhecido é 404.
+- `requirePlatformAccess` + `requireOwner` ficam no `layout.tsx` **e** em `renderSection`: o layout
+  não reexecuta a cada navegação entre filhas.
+- **Blocos movidos** (cartões em `configuracoes/MovedCards.tsx`): cobrança → Financeiro › Cobrança;
+  check-in Wellhub pelo app → `/admin/wellhub`; vídeo das quadras → Integrações; pesos e cortes da
+  Liga → `/admin/liga` (aparece também com a Liga desligada, que é onde se liga); desconto de
+  torneios → `/admin/torneios`. Liga, Torneios, Integrações e Wellhub **não são só do dono**: o
+  cartão só renderiza para `isOwner`, e as actions (`updateSystemSettings`,
+  `updateTournamentDiscountSettings`, `setAppCheckinEnabled`) usam `requireOwnerAction`
+  (`features/aulas/authGuards.ts`): antes qualquer `admin`, professor inclusive, gravava chamando
+  a action direto.
+- `MovedNotice` ("Mudou de lugar") é temporário: remova quando a base já souber os caminhos novos.
+  `MOVED_SETTINGS` continua servindo aos redirects.
+- Bancada: bloco `config-lista` (alvos de 44px, texto em até 2 linhas, nada cortado a 320px).
+
 ### Design System
 
 Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:

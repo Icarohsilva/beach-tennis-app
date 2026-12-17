@@ -4,7 +4,7 @@
 // liga a função e confere (ou exclui) o que chegou.
 import { revalidatePath } from 'next/cache'
 import { createAdminClient, getActiveOrgId, getAuthUser } from '@/lib/supabase/server'
-import { requireAdmin } from '@/features/aulas/authGuards'
+import { requireAdmin, requireOwnerAction } from '@/features/aulas/authGuards'
 import { recordResolvedCheckin } from '@/lib/checkin/ingest'
 import {
   APP_CHECKIN_PARTNER,
@@ -175,7 +175,8 @@ export async function submitAppCheckin(formData: FormData): Promise<{
 
 /** Liga ou desliga o check-in pelo app na arena (Configurações). */
 export async function setAppCheckinEnabled(enabled: boolean): Promise<{ error?: string }> {
-  const { orgId, error: authErr } = await requireAdmin()
+  // Só o dono: a chave mora na tela do Wellhub, que o professor também abre.
+  const { orgId, error: authErr } = await requireOwnerAction()
   if (authErr) return { error: authErr }
 
   const { error } = await createAdminClient()

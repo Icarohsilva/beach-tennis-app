@@ -1,6 +1,7 @@
 'use server'
 // features/torneios/actions.ts
 
+import { requireOwnerAction } from '@/features/aulas/authGuards'
 import { createClient, createAdminClient, getActiveOrgId, getActiveMembership } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { canReportResult, canConfirmResult, type EligibilityMatch } from '@/lib/torneios/eligibility'
@@ -1780,21 +1781,11 @@ export async function updateTournamentDiscountSettings(
   discount2Pct: number,
   discount3Pct: number,
 ): Promise<{ error?: string }> {
-  const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: 'Não autenticado.' }
-
+  // Só o dono: o desconto mora em /admin/torneios, que o professor também abre.
+  const { orgId, error: authErr } = await requireOwnerAction()
+  if (authErr) return { error: authErr }
   const adminClient = createAdminClient()
-  const orgId = await getActiveOrgId()
-  if (!orgId) return { error: 'Academia ativa não encontrada.' }
 
-  const { data: membership } = await adminClient
-    .from('memberships')
-    .select('role')
-    .eq('user_id', user.id)
-    .eq('organization_id', orgId)
-    .single()
-  if (membership?.role !== 'admin') return { error: 'Sem permissão.' }
 
   if (
     !Number.isInteger(discount2Pct) || discount2Pct < 0 || discount2Pct > 100 ||
@@ -1812,6 +1803,7 @@ export async function updateTournamentDiscountSettings(
     .eq('id', orgId)
   if (updateErr) return { error: 'Erro ao salvar configurações. Tente novamente.' }
   revalidatePath('/admin/configuracoes')
+  revalidatePath('/admin/torneios')
   return {}
 }
 
