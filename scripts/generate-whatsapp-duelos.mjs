@@ -1,29 +1,29 @@
-// Gera a imagem 1080x1350 (4:5) para divulgar os Duelos no WhatsApp/Instagram.
-// Uso: node scripts/generate-whatsapp-duelos.mjs <quadro-da-quadra.png> <saida.png>
-// O quadro é um still 1080x1920 do vídeo docs/marketing/reels/duelos-video (t=0.3, sem texto).
+// Gera a imagem 1080x1350 (4:5) de divulgação dos Duelos: minimalista, com a tela REAL do convite.
+// Uso: node scripts/generate-whatsapp-duelos.mjs <captura-da-tela.png> <saida.png>
+// A captura é a tela de convite (componentes reais, tema do app) fotografada a 390px de largura
+// e escala 2,4 com o Playwright, a partir de uma página temporária em app/dev/.
 import sharp from 'sharp'
 
-const [src, out] = process.argv.slice(2)
-if (!src || !out) throw new Error('uso: <quadro.png> <saida.png>')
+const [shot, out] = process.argv.slice(2)
+if (!shot || !out) throw new Error('uso: <captura.png> <saida.png>')
 const W = 1080, H = 1350
-// A quadra ocupa só a faixa de baixo; o texto vive no painel marinho de cima.
-const COURT_H = 700
-const court = await sharp({ create: { width: W, height: H, channels: 3, background: '#0b1b33' } })
-  .composite([{ input: await sharp(src).extract({ left: 0, top: 790, width: W, height: COURT_H }).toBuffer(), left: 0, top: H - COURT_H }])
-  .png().toBuffer()
-const dome = await sharp('public/brand/arenaorbi-dome.png').resize({ width: 120 }).toBuffer()
-const bullets = ['Simples, dupla ou mista', 'Chame por WhatsApp ou busque pelo nome', 'Sem arena? Crie sua conta e jogue', 'Ranking próprio e temporada a cada 3 meses']
-const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
-  <defs>
-    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1b33" stop-opacity="0.96"/><stop offset="0.5" stop-color="#0b1b33" stop-opacity="0.9"/><stop offset="1" stop-color="#0b1b33" stop-opacity="0"/></linearGradient>
-    <linearGradient id="b2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0b1b33" stop-opacity="0"/><stop offset="1" stop-color="#0b1b33" stop-opacity="1"/></linearGradient>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1b33" stop-opacity="0"/><stop offset="1" stop-color="#0b1b33" stop-opacity="0.95"/></linearGradient>
-  </defs>
-  <rect y="560" width="${W}" height="140" fill="url(#b2)"/>
-  <rect y="1090" width="${W}" height="260" fill="url(#b)"/>
-  <text x="72" y="190" font-family="Inter" font-weight="800" font-size="150" fill="#F3EDE2">Duelos</text>
-  <text x="76" y="262" font-family="Inter" font-weight="700" font-size="56" fill="#D9B98C">Bora duelar?</text>
-  ${bullets.map((b, i) => `<text x="108" y="${390 + i * 72}" font-family="Inter" font-weight="600" font-size="37" fill="#F3EDE2"><tspan fill="#D9B98C" x="72">●</tspan><tspan x="118">${b}</tspan></text>`).join('\n  ')}
-  <text x="190" y="1272" font-family="Inter" font-weight="800" font-size="64" fill="#F3EDE2">Arena<tspan fill="#D9B98C">Orbi</tspan></text>
+// Corta só o cartão (a captura traz 16px de fundo ao redor, a 2,4x) e arredonda os cantos.
+const PAD = Math.round(16 * 2.4)
+const raw = await sharp(shot).metadata()
+const cardW = raw.width - PAD * 2, cardH = raw.height - PAD * 2
+const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cardW}" height="${cardH}"><rect width="${cardW}" height="${cardH}" rx="34" fill="#fff"/></svg>`)
+const screen = await sharp(shot).extract({ left: PAD, top: PAD, width: cardW, height: cardH }).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer()
+const meta = await sharp(screen).metadata()
+const dome = await sharp('public/brand/arenaorbi-dome.png').resize({ width: 96 }).toBuffer()
+const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+  <defs><radialGradient id="g" cx="0.5" cy="0.35" r="0.8"><stop offset="0" stop-color="#16305a"/><stop offset="1" stop-color="#0b1b33"/></radialGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#g)"/>
+  <text x="${W / 2}" y="230" text-anchor="middle" font-family="Inter" font-weight="800" font-size="170" fill="#F3EDE2">Duelos</text>
+  <text x="${W / 2}" y="310" text-anchor="middle" font-family="Inter" font-weight="500" font-size="46" fill="#D9B98C">Chame quem quiser. Com ou sem arena.</text>
+  <text x="${W / 2}" y="1170" text-anchor="middle" font-family="Inter" font-weight="600" font-size="42" fill="#F3EDE2">Aceite pelo link e marque o jogo.</text>
+  <text x="${W / 2 + 40}" y="1290" text-anchor="middle" font-family="Inter" font-weight="800" font-size="60" fill="#F3EDE2">Arena<tspan fill="#D9B98C">Orbi</tspan></text>
 </svg>`)
-await sharp(court).composite([{ input: svg }, { input: dome, left: 60, top: 1196 }]).png({ compressionLevel: 9 }).toFile(out)
+await sharp(bg).composite([
+  { input: screen, left: Math.round((W - cardW) / 2), top: 410 },
+  { input: dome, left: 330, top: 1233 },
+]).png({ compressionLevel: 9 }).toFile(out)
