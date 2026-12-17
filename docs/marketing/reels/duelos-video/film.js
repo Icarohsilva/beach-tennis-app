@@ -56,16 +56,38 @@
     court(ctx, t); ball(ctx, t); players(ctx, t, false);
     const tp = UI.pop(t, ev.doorOpen + 0.05, 0.4, 2);
     if (tp > 0) {
-      ctx.save(); ctx.translate(W / 2, 360); ctx.scale(tp, tp); ctx.rotate(-0.03);
-      G.text(ctx, 'DUELOS', 0, 0, { size: 170, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 16 });
+      ctx.save(); ctx.translate(W / 2, 330); ctx.scale(tp, tp); ctx.rotate(-0.03);
+      G.text(ctx, 'JÁ VIU UM APP', 0, 0, { size: 100, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 14 });
       ctx.restore();
     }
     if (t >= ev.question) {
       const p = UI.pop(t, ev.question, 0.35, 2);
-      ctx.save(); ctx.translate(W / 2, 560); ctx.scale(p, p); ctx.rotate(0.03);
-      G.text(ctx, 'BORA DUELAR?', 0, 0, { size: 92, fam: 'Bungee', weight: 400, align: 'center', color: '#FFD166', stroke: NAVY, strokeW: 12 });
+      ctx.save(); ctx.translate(W / 2, 470); ctx.scale(p, p); ctx.rotate(0.03);
+      G.text(ctx, 'ONDE DUELAR', 0, 0, { size: 100, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 14 });
+      G.text(ctx, 'VALE PONTOS?', 0, 120, { size: 110, fam: 'Bungee', weight: 400, align: 'center', color: '#FFD166', stroke: NAVY, strokeW: 14 });
       ctx.restore();
     }
+  }
+
+  // o pato: quem perde de 6 x 0 ganha o apelido (desenhado com as mesmas primitivas da mão)
+  function duck(ctx, x, y, s, t, seed) {
+    const bob = Math.sin(t * 7) * 6;
+    ctx.save(); ctx.translate(x, y + bob); ctx.scale(s, s);
+    G.ellipse(ctx, 0, 0, 62, 48, { fill: '#FFD23F', lw: 5, seed });
+    G.poly(ctx, [[-52, -8], [-84, -34], [-62, 10]], { fill: '#F2B91F', lw: 4, seed: seed + 1, step: 10 });
+    G.ellipse(ctx, -6, 4, 30, 20, { fill: '#F2B91F', lw: 4, seed: seed + 2 });
+    G.ellipse(ctx, 34, -52, 34, 32, { fill: '#FFD23F', lw: 5, seed: seed + 3 });
+    G.poly(ctx, [[58, -48], [100, -42], [100, -34], [58, -30]], { fill: '#F28A1F', lw: 4, seed: seed + 4, step: 8 });
+    ctx.fillStyle = '#2A2320'; ctx.beginPath(); ctx.arc(42, -60, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFF'; ctx.beginPath(); ctx.arc(40, -62, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function patoSign(ctx, x, y, pop, rot) {
+    if (pop <= 0) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop); ctx.rotate(rot);
+    G.rrect(ctx, -170, -62, 340, 110, 22, { fill: '#FFFDF7', lw: 6, seed: 61 });
+    G.text(ctx, 'PATO', 0, 22, { size: 84, fam: 'Bungee', weight: 400, align: 'center', color: '#E4572E' });
+    ctx.restore();
   }
 
   // ---------- o app (telas em pontos de telefone: 412 de largura) ----------
@@ -215,7 +237,7 @@
   }
 
   // ---------- o pagamento: o ranking sobe ----------
-  const RANK = [['Rafa', 30], ['Você', 24], ['Bia', 18]];
+  const RANK = [['Pato', 30], ['Você', 24], ['Bia', 18]];
   function shotPayoff(ctx, t) {
     court(ctx, t);
     ctx.save(); ctx.translate(W / 2, 1180); ctx.rotate((t - ev.plate) * 0.25);
@@ -227,6 +249,7 @@
     }
     ctx.restore();
     players(ctx, t, true);
+    { const dp = UI.pop(t, ev.plate + BEAT * 0.5, 0.4, 2.2); if (dp > 0) { duck(ctx, 540, 1760 + (1 - dp) * 200, 1.25 * dp, t, 70); patoSign(ctx, 540, 1590, UI.pop(t, ev.plate + BEAT, 0.3, 2) * 0.8, 0.05); } }
     // cartão do ranking: Você sobe de 2º para 1º
     const cp = UI.pop(t, ev.plate + 0.05, 0.35, 2) * (1 - clamp((t - T(6)) / 0.2));
     if (cp > 0) {
@@ -237,7 +260,7 @@
       const pts = (n, name) => name === 'Você' ? n + Math.round(12 * climb) : n;
       const order = RANK.map(([name, n], i) => ({ name, n: pts(n, name), y: i }));
       const youY = lerp(1, 0, climb), rafaY = lerp(0, 1, climb);
-      order.forEach((r) => { r.y = r.name === 'Você' ? youY : r.name === 'Rafa' ? rafaY : r.y; });
+      order.forEach((r) => { r.y = r.name === 'Você' ? youY : r.name === 'Pato' ? rafaY : r.y; });
       order.forEach((r) => {
         const y = -90 + r.y * 120, you = r.name === 'Você';
         ctx.fillStyle = you ? 'rgba(168,131,79,0.22)' : 'rgba(11,27,51,0.05)';
@@ -307,11 +330,37 @@
       UI.pill(ctx, -pw / 2, -37, label, { bg: SAND, fg: NAVY, size: 36, h: 74, weight: 800 });
       ctx.restore();
     }
+    { const al = UI.fadeIn(t, S.cta, 0.3); UI.text(ctx, 'Aulas  •  Torneios  •  Duelos', W / 2, 1410, { size: 38, weight: 700, color: SAND, align: 'center', alpha: al }); ctx.save(); ctx.globalAlpha *= al; const nv = 'NOVIDADE: só o ArenaOrbi tem'; const nw = UI.measure(ctx, nv, 34, 800, 1) + 70 * 0.9; UI.pill(ctx, W / 2 - nw / 2, 250, nv, { bg: 'rgba(217,185,140,0.18)', fg: SAND, size: 34, h: 66, weight: 800 }); ctx.restore(); }
     UI.text(ctx, 'Sem arena? Crie sua conta e jogue.', W / 2, SAFE.y + SAFE.h - 10, { size: 28, weight: 500, color: 'rgba(243,237,226,0.75)', align: 'center', alpha: wp });
+  }
+
+
+  // ---------- cartaz 4:5 (só para `render.js stills 1000`; o filme nunca chega aqui) ----------
+  function shotPoster(ctx, t) {
+    court(ctx, t);
+    ctx.save(); ctx.translate(W / 2, 1180); ctx.globalAlpha = 0.35;
+    for (let i = 0; i < 20; i++) { ctx.fillStyle = i % 2 ? '#FFF3C4' : '#FFE08A'; const a0 = (i / 20) * Math.PI * 2, a1 = ((i + 1) / 20) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a0) * 2400, Math.sin(a0) * 2400); ctx.lineTo(Math.cos(a1) * 2400, Math.sin(a1) * 2400); ctx.fill(); }
+    ctx.restore();
+    const bx = (x, y, st, seed, face) => Ch.person(ctx, { x, y, s: 1.2, pose: 'stand', style: st, seed, eyes: 'happy', mouth: face, blush: 0.6, handL: [-130, -470], handR: [130, -470] });
+    bx(250, 1560, P1, 300, 'grin'); bx(830, 1560, P2, 340, 'open');
+    duck(ctx, 540, 1500, 1.1, 0.4, 70);
+    patoSign(ctx, 540, 1352, 0.8, 0.05);
+    ctx.save(); ctx.translate(W / 2, 1110); ctx.rotate(-0.03);
+    G.rrect(ctx, -170, -70, 340, 130, 26, { fill: '#FFFDF7', lw: 6, seed: 62 });
+    G.text(ctx, '6  x  0', 0, 28, { size: 92, fam: 'Bungee', weight: 400, align: 'center', color: NAVY });
+    ctx.restore();
+    ctx.save(); ctx.translate(W / 2, 400); ctx.rotate(-0.02);
+    G.text(ctx, 'DUELOS', 0, 0, { size: 190, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 18 });
+    ctx.restore();
+    G.text(ctx, 'Duele seu amigo. Pontue.', W / 2, 520, { size: 62, fam: 'Bungee', weight: 400, align: 'center', color: '#FFD166', stroke: NAVY, strokeW: 12 });
+    G.text(ctx, 'Sem mentira, com número.', W / 2, 605, { size: 56, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 11 });
+    const nv = 'NOVIDADE SÓ NO ARENAORBI'; const nw = UI.measure(ctx, nv, 30, 800, 3) + 70;
+    UI.pill(ctx, W / 2 - nw / 2, 690, nv, { bg: NAVY, fg: SAND, size: 30, h: 60, weight: 800 });
   }
 
   Studio.film({
     draw(ctx, t) {
+      if (Math.abs(t - 0.0517) < 1e-4) { shotPoster(ctx, t); return; }
       if (t < 0.2) return;
       if (t < ev.phoneUp) shotCourt(ctx, t);
       else if (t < ev.breath[0]) shotApp(ctx, t);
