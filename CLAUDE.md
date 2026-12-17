@@ -791,7 +791,7 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   folha ou num ancestral, senão os modais do `HelpButton` abrem do tamanho dela): cabeçalho com
   "Ver meu perfil" e **Sair**, grade de atalhos que é a única que rola, e rodapé com Ajuda e links
   legais. Fecha ao trocar de rota, Esc, toque no fundo, segundo toque e `tour:replay`.
-- **Visitante** (conta sem vínculo de aluno) tem 3 itens (Explorar, Arena, Perfil), sem Mais, e a
+- **Visitante** (conta sem vínculo de aluno) tem 4 itens (Explorar, Arena, Duelos, Perfil), sem Mais, e a
   barra do TOPO mantém Plataforma/Ferramentas/Ajuda para ele.
 - **Agenda** (`/agenda`, `features/agenda/AgendaView.tsx`) saiu da `/home`: semana e mês da arena.
   Home e `/agenda` montam os dados pela mesma `features/agenda/studentAgendaQuery.ts`. Toda action
@@ -801,6 +801,58 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   professor e plataforma). Mede alvos de 44px, rótulo em uma linha, atalhos sem corte, Sair e
   "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
   pílula de no máximo 448px e centrada a 1280px.
+
+### Duelos (`/liga/duelos`)
+
+Desafio entre jogadores de **qualquer arena ou de nenhuma**: simples, dupla e mista, ranking próprio
+de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma tabela leva
+`organization_id`. Spec e plano em `docs/superpowers/specs|plans/2026-12-15-duelos*`.
+
+- **Tabelas** (`20261215120000_duelos.sql`): `duel_seasons`, `duel_profiles`, `duels`, `duel_seats`,
+  `duel_results`, `duel_points` (extrato, a verdade), `duel_standings` (cache), `duel_blocks`,
+  `duel_reports`. RLS ligada **sem nenhuma policy**: só service role. Pontos e standings são escritos
+  **só** por RPCs `security definer` com EXECUTE revogado de public/anon/authenticated; o app chama
+  por `createAdminClient().rpc`. Pontuação é calculada **no SQL** (12 vitória, 3 derrota, +4 de
+  zebra, amistoso 0; teto de 3 duelos valendo por par por mês BRT, acima disso `capped` e 0 ponto).
+  A cópia em `lib/duelos/points.ts`/`scoring.ts` existe para a tela e tem teste de paridade com a migração.
+- **Ordem de travas** (vale para toda RPC nova): trava a linha de `duels` (`for update`, `order by id`
+  se forem vários) **primeiro**, depois vagas e resultado; os advisory locks por jogador de
+  `duel_confirm_result` vêm depois do duelo, em ordem de `profile_id`. Aceite reescreve
+  `invite_token := 'used:'||token`; vaga só é reivindicável com status `open`/`invited` **e**
+  `expires_at` futuro e não nulo (fecha falhando). `duel_refresh_status` estende o prazo do duelo
+  para `greatest(expires_at, now()+72h)` quando a B1 aceita e a B2 ainda não (senão o cron expirava o
+  duelo antes de o capitão chamar o parceiro).
+- **Dupla/mista**: o criador convida A2 e B1; **o capitão adversário (B1) convida o próprio B2**, que
+  fica fechado até a B1 aceitar (`duel_invite_seat`, `lib/duelos/mixed.ts`). Mista exige um homem e
+  uma mulher por lado. Vaga recusada **ou vencida** reabre, por link ou busca.
+- **Consentimento e privacidade**: entrar nos Duelos é opt-in (`enterDuelos`, `DUEL_TERMS_VERSION`, hoje
+  `'2026-12-15-rascunho'`: **texto jurídico é rascunho**). `birth_date` é coletada e **nunca** exibida;
+  só nome, foto, cidade e esporte aparecem (`DUEL_PUBLIC_FIELDS`). Sem idade mínima por decisão do
+  dono: menor de idade exige revisão jurídica (LGPD art. 14) **antes** de divulgar. Busca só entre
+  quem entrou, mínimo 3 letras, 20 resultados; 5 duelos pendentes e 20 convites por dia.
+- **Notificação**: `notifyDuel` após escrita já gravada é sempre best-effort
+  (`.catch((e) => Sentry.captureException(e))`). `notifications.organization_id` agora é nulo.
+- **Manutenção**: cron diário `duelos-manutencao` (`0 6 * * *`, `features/duelos/maintenance.ts`)
+  expira vagas e resultados vencidos, avisa 24h antes e fecha temporada; as mudanças de estado são
+  RPCs SQL idempotentes, o TS só envia os avisos. Responde `truncated: true` se estourou o orçamento.
+- **Segurança**: `blockPlayer`/`reportDuelPlayer` (denúncias em `/super-admin/duelos`, tabela própria
+  `duel_reports`, não a fila de feedback), `removeFromDuelos` do super-admin **não bane** (a pessoa
+  volta ao aceitar os termos). Ids vindos do cliente passam por `isUuid` antes de tocar o banco.
+- **Exclusão de conta**: a exclusão soft (`permanentlyDeleteStudent`) retira a pessoa dos Duelos e
+  apaga `duel_profiles` (birth_date); a exclusão por academia (`platform_delete_organization` e
+  `scripts/excluir-academias.sql`) **preserva** quem tem `duel_profiles`. Quem só joga Duelos ainda
+  não tem caminho de exclusão total: definir o procedimento.
+- **Navegação**: segmentado **Liga | Duelos** (`features/duelos/LigaDuelosTabs.tsx`) dentro da Liga;
+  Liga acende em `/liga/*`. Conta sem arena ganha o 4º item "Duelos" na barra de visitante
+  (`lib/nav/studentNav.ts`). Sem item no menu do admin.
+- **Decisões aceitas** (ver ledger da revisão): o gênero na mista se deduz da própria regra do formato;
+  corrida residual entre bloqueio e aceite no duelo de um terceiro (milissegundos, os dois só
+  aparecem no mesmo duelo); busca lê o campo inteiro a cada pesquisa (~60 idas ao banco com 10 mil
+  jogadores: mover para view/RPC quando crescer); campeão só entre quem segue ativo.
+- **Antes de lançar**: aplicar as migrações `20261215120000` … `120800` com `supabase db push`
+  **antes** do deploy; revisão jurídica e versão dos termos; teste de fumaça no Supabase real dos
+  filtros com embed (`profiles!inner`, `organizations!inner`) da busca e do ranking; regra de rate
+  limit do Vercel Firewall em `searchPlayers` e nas actions de convite; decidir banimento.
 
 ### Configurações em hub (`/admin/configuracoes`)
 
