@@ -39,7 +39,8 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }))
 
-import { uploadMyAvatar, removeMyAvatar, sniffAvatarType, ownAvatarPath } from './avatarActions'
+import { uploadMyAvatar, removeMyAvatar } from './avatarActions'
+import { sniffAvatarType, ownAvatarPath } from '@/lib/perfil/avatarRules'
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])
 const fd = (bytes: Uint8Array, name = 'a.jpg') => {
