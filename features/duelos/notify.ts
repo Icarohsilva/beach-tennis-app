@@ -17,6 +17,7 @@ export type DuelNoticeKind =
   | 'result_confirmed'
   | 'result_contested'
   | 'expiring'
+  | 'expired'
   | 'cancelled'
   | 'season_closed'
 
@@ -78,6 +79,17 @@ export function duelNoticeCopy(
         title: 'Duelo perto de vencer',
         body: `Faltam cerca de ${reminderHoursBefore} horas. Sem resposta o duelo expira e não pontua.`,
       }
+    case 'expired':
+      // `params.reason`: 'result' (placar sem confirmação no prazo) ou 'seats' (vagas não completadas)
+      return params?.reason === 'result'
+        ? {
+            title: 'Duelo expirado',
+            body: `O placar não foi confirmado em ${confirmTtlHours} horas. O duelo expirou e não pontua.`,
+          }
+        : {
+            title: 'Duelo expirado',
+            body: 'As vagas do seu duelo não foram completadas a tempo e ele expirou. Crie outro quando quiser.',
+          }
     case 'cancelled':
       return { title: 'Duelo cancelado', body: 'Um duelo em que você tinha vaga foi cancelado.' }
     case 'season_closed':

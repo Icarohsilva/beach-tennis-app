@@ -37,7 +37,7 @@ function makeClient(subs: Sub[] = []) {
 
 const ALL_KINDS: DuelNoticeKind[] = [
   'challenge_received', 'seat_accepted', 'seat_declined', 'result_to_confirm',
-  'result_confirmed', 'result_contested', 'expiring', 'cancelled', 'season_closed',
+  'result_confirmed', 'result_contested', 'expiring', 'expired', 'cancelled', 'season_closed',
 ]
 
 describe('duelNoticeCopy', () => {
@@ -70,6 +70,14 @@ describe('duelNoticeCopy', () => {
     const { body } = duelNoticeCopy('result_confirmed')
     expect(body).not.toMatch(/\d/)
     expect(duelNoticeCopy('result_confirmed', { points: 'abc' }).body).not.toMatch(/\d/)
+  })
+
+  it('expired diz se foi o placar sem confirmação (sem ponto) ou as vagas não completadas', () => {
+    const result = duelNoticeCopy('expired', { reason: 'result' }).body
+    expect(result).toContain('72')
+    expect(result).toMatch(/não pontua/)
+    expect(duelNoticeCopy('expired', { reason: 'seats' }).body).toMatch(/vagas/)
+    expect(duelNoticeCopy('expired', { reason: 'seats' }).body).not.toMatch(/placar/)
   })
 
   it('o prazo de confirmação e o aviso vêm das constantes das regras, não de texto fixo', () => {
