@@ -236,7 +236,7 @@ export async function selfSetPartnerId(
 
   if (error) return { error: 'Erro ao salvar o vínculo de parceiro.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 

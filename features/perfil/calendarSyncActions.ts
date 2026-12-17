@@ -46,7 +46,7 @@ export async function enableCalendarSync(): Promise<{ error?: string; url?: stri
 
   if (error) return { error: 'Erro ao ativar a sincronização.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return { url: calendarFeedUrl(token) }
 }
 
@@ -72,7 +72,7 @@ export async function disableCalendarSync(): Promise<{ error?: string }> {
 
   if (error) return { error: 'Erro ao desligar a sincronização.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 
@@ -95,6 +95,6 @@ export async function regenerateCalendarToken(): Promise<{ error?: string; url?:
 
   if (error) return { error: 'Erro ao gerar novo link.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return { url: calendarFeedUrl(token) }
 }
