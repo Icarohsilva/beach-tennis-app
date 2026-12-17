@@ -38,6 +38,8 @@ import { buildAdminNav } from '@/lib/nav/adminNav'
 import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
 import { buildStudentNav } from '@/lib/nav/studentNav'
 import { SettingsNavList } from '@/app/(admin)/admin/configuracoes/SettingsNavList'
+import { ProfileList } from '@/app/(dashboard)/perfil/ProfileList'
+import { buildProfileGroups, type ProfileSlug } from '@/lib/perfil/profileNav'
 import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
 // Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
@@ -596,6 +598,19 @@ export default function BancadaResponsiva() {
             <SettingsNavList />
             <MovedNotice />
           </div>
+        </Bloco>
+
+        {/* Perfil em lista no pior caso: todas as seções, um rótulo de 40 letras e valores longos à direita. */}
+        <Bloco nome="perfil-lista">
+          <ProfileList
+            groups={buildProfileGroups({ hasMembership: true, isDependent: false, hasPartner: false }).map((g, gi) => ({
+              ...g,
+              items: g.items.map((it, ii) =>
+                gi === 0 && ii === 0 ? { ...it, label: 'Dados pessoais e de contato do aluno' } : it,
+              ),
+            }))}
+            values={{ plano: '128 créditos', frequencia: '23 este mês' } as Partial<Record<ProfileSlug, string>>}
+          />
         </Bloco>
 
         {/* Cartões do deck do aluno no pior caso, um por moldura de 100dvh (a altura do viewport). */}

@@ -1,6 +1,6 @@
 # Menus e navegação: aluno e admin, app e computador
 
-Data: 2026-12-15 · Estado: **aprovado em 2026-12-15**; Fase 1 e Fase 2 nos planos docs/superpowers/plans/2026-12-15-menus-fase1-admin.md e 2026-12-15-menus-fase2-aluno.md; Fase 3a (Configurações) em 2026-12-16-menus-fase3-configuracoes.md
+Data: 2026-12-15 · Estado: **aprovado em 2026-12-15**; Fase 1 e Fase 2 nos planos docs/superpowers/plans/2026-12-15-menus-fase1-admin.md e 2026-12-15-menus-fase2-aluno.md; Fase 3a (Configurações) em 2026-12-16-menus-fase3-configuracoes.md; Fase 3b (Perfil) em 2026-12-17-menus-fase3b-perfil.md
 
 Desenhos das opções (tema do app, 5 pranchas): <https://claude.ai/artifact/Ckf9piM8VXYsTDvYF51qmu>.
 Eles são referência de forma e de agrupamento, não de pixel: as cores saem da cor da academia

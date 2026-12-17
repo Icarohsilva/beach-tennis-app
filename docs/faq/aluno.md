@@ -300,7 +300,7 @@ Os torneios ficam na aba **Arena** (seção Torneios). Use os filtros de **níve
 
 ## 9. Perfil: dados, créditos e ficha
 
-O **Perfil** (toque em **Mais** e depois em **Ver meu perfil**) concentra seus dados pessoais, segurança, créditos, acesso de parceiro, dependentes, gênero e ficha médica.
+O **Perfil** (toque em **Mais** e depois em **Ver meu perfil**) é uma lista: cada linha (dados pessoais, segurança, plano e créditos, acesso de parceiro, dependentes, gênero, ficha médica...) abre uma tela própria. O **Sair** fica no fim da lista.
 
 ![Perfil do aluno](images/aluno-perfil.png)
 
