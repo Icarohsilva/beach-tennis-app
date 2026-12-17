@@ -5,16 +5,16 @@ const aluno = buildStudentNav({ isStudent: true, isStaff: false, isPlatformAdmin
 const visitante = buildStudentNav({ isStudent: false, isStaff: true, isPlatformAdmin: true })
 
 describe('buildStudentNav', () => {
-  it('aluno: barra Home, Agenda, Arena, Liga e Mais', () => {
+  it('aluno: barra Home, Agenda, Arena, Duelos e Mais', () => {
     expect(aluno.bar.map((i) => [i.label, i.href])).toEqual([
       ['Home', '/home'],
       ['Agenda', '/agenda'],
       ['Arena', '/torneios'],
-      ['Liga', '/liga'],
+      ['Duelos', '/liga/duelos'],
     ])
     expect(aluno.bar[1].tour).toBe('tour-aluno-agenda')
     expect(aluno.bar[2].tour).toBe('tour-aluno-arena')
-    expect(aluno.bar.some((i) => i.label === 'Duelos')).toBe(false)
+    expect(aluno.bar.some((i) => i.label === 'Liga')).toBe(false)
     expect(aluno.hasMore).toBe(true)
     expect(PROFILE_HREF).toBe('/perfil')
   })
@@ -22,6 +22,7 @@ describe('buildStudentNav', () => {
   it('aluno comum: atalhos do Mais sem Perfil', () => {
     expect(aluno.more.map((i) => [i.label, i.href])).toEqual([
       ['Explorar', '/explorar'],
+      ['Liga', '/liga'],
       ['Financeiro', '/financeiro'],
       ['Retrospectiva', '/retrospectiva'],
       ['Ferramentas', '/ferramentas'],
@@ -56,8 +57,10 @@ describe('activeStudentIndex', () => {
     ['/torneios', 2],
     ['/torneios/abc', 2],
     ['/agendar/dayuse', 2],
-    ['/liga', 3],
+    ['/liga', 4],
+    ['/liga/ranking', 4],
     ['/liga/duelos', 3],
+    ['/liga/duelos/abc', 3],
     ['/perfil', 4],
     ['/explorar', 4],
     ['/financeiro', 4],

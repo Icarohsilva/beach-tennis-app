@@ -32,11 +32,11 @@ beforeEach(() => {
 })
 
 describe('StudentBottomNav: a barra do aluno', () => {
-  it('tem Home, Agenda, Arena, Liga e Mais, com data-tour', () => {
+  it('tem Home, Agenda, Arena, Duelos e Mais, com data-tour', () => {
     renderBar()
     const itens = Array.from(pill().querySelectorAll('a, button'))
-    expect(itens.map((e) => e.textContent)).toEqual(['Home', 'Agenda', 'Arena', 'Liga', 'Mais'])
-    expect(itens.slice(0, 4).map((e) => e.getAttribute('href'))).toEqual(['/home', '/agenda', '/torneios', '/liga'])
+    expect(itens.map((e) => e.textContent)).toEqual(['Home', 'Agenda', 'Arena', 'Duelos', 'Mais'])
+    expect(itens.slice(0, 4).map((e) => e.getAttribute('href'))).toEqual(['/home', '/agenda', '/torneios', '/liga/duelos'])
     expect(itens[1]).toHaveAttribute('data-tour', 'tour-aluno-agenda')
     expect(itens[2]).toHaveAttribute('data-tour', 'tour-aluno-arena')
     expect(mais()).toHaveAttribute('data-tour', 'tour-aluno-mais')
@@ -47,7 +47,7 @@ describe('StudentBottomNav: a barra do aluno', () => {
     ['/home', '0%'],
     ['/agenda', '100%'],
     ['/torneios/abc', '200%'],
-    ['/liga', '300%'],
+    ['/liga/duelos', '300%'],
   ])('cápsula em %s -> %s', (path, x) => {
     route.pathname = path
     renderBar()
@@ -55,7 +55,7 @@ describe('StudentBottomNav: a barra do aluno', () => {
     expect(capsule().className).toContain('motion-reduce:transition-none')
   })
 
-  it.each(['/perfil', '/explorar', '/financeiro', '/retrospectiva', '/ferramentas/placar'])(
+  it.each(['/liga', '/perfil', '/explorar', '/financeiro', '/retrospectiva', '/ferramentas/placar'])(
     '%s acende o Mais',
     (path) => {
       route.pathname = path

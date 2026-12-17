@@ -783,8 +783,8 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
 **Item novo no menu entra ali**, e o ícone em `components/nav/studentNavIcons.ts`.
 
 - **Barra** — `components/nav/StudentBottomNav.tsx`: pílula flutuante `glass` (`mx-auto max-w-md`: o
-  app do aluno não tem layout `md`, em tela larga ela não estica) com Home, Agenda, Arena, Liga +
-  **Mais**; uma cápsula desliza sob a aba ativa. Rota fora da barra acende o Mais (aluno) ou nada
+  app do aluno não tem layout `md`, em tela larga ela não estica) com Home, Agenda, Arena, Duelos +
+  **Mais** (a Liga fica no Mais: o Duelos é global e serve a quem não tem arena); uma cápsula desliza sob a aba ativa. Rota fora da barra acende o Mais (aluno) ou nada
   (visitante). Montada DEPOIS do `</main>` do layout, irmã do `PullToRefresh` e não filha: o
   `transform` dele viraria o bloco de contenção dos `fixed`. Por isso não precisa de portal.
 - **Mais** — folha irmã da pílula (mesmo motivo do admin: nada de `glass`/`transform`/`filter` na
@@ -843,8 +843,8 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   `scripts/excluir-academias.sql`) **preserva** quem tem `duel_profiles`. Quem só joga Duelos ainda
   não tem caminho de exclusão total: definir o procedimento.
 - **Navegação**: segmentado **Liga | Duelos** (`features/duelos/LigaDuelosTabs.tsx`) dentro da Liga;
-  Liga acende em `/liga/*`. Conta sem arena ganha o 4º item "Duelos" na barra de visitante
-  (`lib/nav/studentNav.ts`). Sem item no menu do admin.
+  o Duelos é a aba da barra para TODOS (aluno e visitante) e acende em `/liga/duelos*`; a Liga
+  vai para o Mais (`lib/nav/studentNav.ts`). Sem item no menu do admin.
 - **Decisões aceitas** (ver ledger da revisão): o gênero na mista se deduz da própria regra do formato;
   corrida residual entre bloqueio e aceite no duelo de um terceiro (milissegundos, os dois só
   aparecem no mesmo duelo); busca lê o campo inteiro a cada pesquisa (~60 idas ao banco com 10 mil

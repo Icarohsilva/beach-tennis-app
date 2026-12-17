@@ -116,7 +116,10 @@ export function middleware(request: NextRequest) {
   // Protected routes: require a Supabase session cookie.
   // Regra de nomes (fragmentação e code-verifier) em lib/auth/sessionCookies.ts.
   if (!hasSessionCookie(cookieNames)) {
-    return finalizar(NextResponse.redirect(new URL('/login', request.url)))
+    // Guarda de onde a pessoa veio: depois de entrar (ou criar a conta) ela volta para lá.
+    const login = new URL('/login', request.url)
+    if (request.method === 'GET') login.searchParams.set('next', pathname + request.nextUrl.search)
+    return finalizar(NextResponse.redirect(login))
   }
 
   // Admin role check is handled by app/(admin)/layout.tsx (Server Component).

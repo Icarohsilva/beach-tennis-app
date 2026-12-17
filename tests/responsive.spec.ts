@@ -73,8 +73,8 @@ const CARTOES_DO_DONO = 5 * 2
 /** Atalhos da folha "Mais" do dono: Negócio (3) + Comunidade (4) + Academia (3). */
 const ATALHOS_DA_FOLHA = 10
 
-/** Atalhos da folha "Mais" do aluno no pior caso (staff e plataforma ligados): 4 + 2. */
-const ATALHOS_DA_FOLHA_ALUNO = 6
+/** Atalhos da folha "Mais" do aluno no pior caso (staff e plataforma ligados): 5 + 2. */
+const ATALHOS_DA_FOLHA_ALUNO = 7
 
 /** Tempo da animação de entrada da folha (220 ms) com folga: medir no meio dela erra até 16px. */
 const ESPERA_DA_ANIMACAO_MS = 400

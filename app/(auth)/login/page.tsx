@@ -5,20 +5,10 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
+import { safeNext, withNext } from '@/lib/auth/safeNext'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
 import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
-
-/**
- * Só caminho relativo desta origem. `//host` e `https://host` são recusados:
- * `next` vem da URL, e repassá-lo cru é redirect aberto — a mesma guarda de
- * app/(public)/t/[id]/cadastrar/page.tsx.
- */
-function safeNext(raw: string | null): string | null {
-  if (!raw) return null
-  if (!raw.startsWith('/') || raw.startsWith('//')) return null
-  return raw
-}
 
 function LoginInner() {
   const searchParams = useSearchParams()
@@ -73,7 +63,7 @@ function LoginInner() {
     window.location.href = next ?? (isAdmin ? '/admin/dashboard' : '/home')
   }
 
-  const cadastroHref = inviteCode ? `/cadastro?convite=${encodeURIComponent(inviteCode)}` : '/cadastro'
+  const cadastroHref = withNext(inviteCode ? `/cadastro?convite=${encodeURIComponent(inviteCode)}` : '/cadastro', next)
 
   return (
     <Card>

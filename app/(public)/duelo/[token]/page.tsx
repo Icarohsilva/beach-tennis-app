@@ -9,11 +9,25 @@ import { getMyDuelProfile } from '@/features/duelos/profileActions'
 import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import type { Metadata } from 'next'
 import { sportLabel } from '@/lib/arenas/sports'
 import type { DuelFormat } from '@/lib/duelos/rules'
 import { DuelSignupForm, DuelAcceptForm } from './DuelSignupForm'
 
 export const dynamic = 'force-dynamic'
+
+// Prévia do link no WhatsApp: imagem própria dos Duelos (a do site era a da landing). Texto fixo e
+// sem nome de ninguém: quem recebe o link ainda não abriu nada, e o crawler não tem sessão.
+// Ao trocar a imagem, suba o número do `v`: as redes guardam a prévia pelo endereço dela.
+const OG_TITLE = 'Você foi desafiado para um duelo | ArenaOrbi'
+const OG_DESCRIPTION = 'Aceite pelo link e marque o jogo. Duelos: desafie qualquer jogador, com ou sem arena.'
+export const metadata: Metadata = {
+  title: OG_TITLE,
+  description: OG_DESCRIPTION,
+  openGraph: { title: OG_TITLE, description: OG_DESCRIPTION, images: [{ url: '/og-duelos.jpg?v=1', width: 1200, height: 630 }], type: 'website', locale: 'pt_BR' },
+  twitter: { card: 'summary_large_image', title: OG_TITLE, description: OG_DESCRIPTION, images: ['/og-duelos.jpg?v=1'] },
+  robots: { index: false },
+}
 
 const FORMAT_LABEL: Record<DuelFormat, string> = { singles: 'Simples (1 contra 1)', doubles: 'Dupla', mixed: 'Dupla mista' }
 

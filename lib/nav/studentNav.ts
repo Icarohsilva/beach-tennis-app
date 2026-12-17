@@ -34,12 +34,13 @@ const STUDENT_BAR: StudentNavItem[] = [
   { href: '/home', label: 'Home', icon: 'home' },
   { href: '/agenda', label: 'Agenda', icon: 'calendar', tour: 'tour-aluno-agenda' },
   { href: '/torneios', label: 'Arena', icon: 'map', tour: 'tour-aluno-arena', alsoActiveOn: ['/agendar/dayuse'] },
-  { href: '/liga', label: 'Liga', icon: 'trophy' },
+  { href: '/liga/duelos', label: 'Duelos', icon: 'swords' },
 ]
 
 // Quem não é aluno (conta livre ou só atleta) não tem turma, plano nem ranking: Home, Agenda e
 // Liga seriam telas vazias. O que ele tem é descobrir arena, acompanhar torneios e duelar (o duelo
-// é global, não depende de academia; para o aluno ele mora dentro da aba Liga).
+// é global, não depende de academia). Por isso o Duelos é a aba da barra para TODOS, e a Liga
+// (ranking da academia) fica no Mais.
 const VISITOR_BAR: StudentNavItem[] = [
   { href: '/explorar', label: 'Explorar', icon: 'compass' },
   { href: '/torneios', label: 'Arena', icon: 'map', alsoActiveOn: ['/agendar/dayuse'] },
@@ -49,6 +50,7 @@ const VISITOR_BAR: StudentNavItem[] = [
 
 const MORE_ITEMS: StudentNavItem[] = [
   { href: '/explorar', label: 'Explorar', icon: 'compass' },
+  { href: '/liga', label: 'Liga', icon: 'trophy' },
   { href: '/financeiro', label: 'Financeiro', icon: 'wallet' },
   { href: '/retrospectiva', label: 'Retrospectiva', icon: 'sparkles' },
   { href: '/ferramentas', label: 'Ferramentas', icon: 'wrench' },

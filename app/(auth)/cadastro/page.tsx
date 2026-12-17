@@ -15,12 +15,15 @@ import { Card } from '@/components/ui/Card'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { SportsPicker } from '@/components/ui/SportsPicker'
 import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
+import { safeNext, withNext } from '@/lib/auth/safeNext'
 import * as Sentry from '@sentry/nextjs'
 
 function CadastroInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const inviteCode = (searchParams.get('convite') ?? '').trim()
+  // Destino de volta (ex.: a landing manda para /liga/duelos): vale depois de criar a conta.
+  const next = safeNext(searchParams.get('next'))
 
   const [resolving, setResolving] = useState(true)
   const [orgName, setOrgName] = useState<string | null>(null)
@@ -138,7 +141,7 @@ function CadastroInner() {
     if (data.session) {
       // Sem academia a Home não tem o que mostrar; o lugar de chegada é a
       // descoberta de arenas e torneios.
-      router.push(orgName ? '/home' : '/explorar')
+      router.push(next ?? (orgName ? '/home' : '/explorar'))
       router.refresh()
       return
     }
@@ -366,7 +369,7 @@ function CadastroInner() {
       </form>
       <div className="mt-4 text-center text-sm text-slate-400">
         <Link
-          href={inviteCode ? `/login?convite=${encodeURIComponent(inviteCode)}` : '/login'}
+          href={withNext(inviteCode ? `/login?convite=${encodeURIComponent(inviteCode)}` : '/login', next)}
           className="hover:text-brand-400"
         >
           Já tem conta? Entrar

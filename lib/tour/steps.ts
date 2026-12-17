@@ -45,7 +45,7 @@ const ALUNO_STEPS: TourStep[] = [
     popover: {
       title: 'Mais',
       description:
-        'Perfil, Financeiro, Ferramentas e a Ajuda (?) ficam no Mais. Na Ajuda você reabre este tutorial e vê as perguntas frequentes.',
+        'Perfil, Liga, Financeiro, Ferramentas e a Ajuda (?) ficam no Mais. Na Ajuda você reabre este tutorial e vê as perguntas frequentes.',
     },
   },
 ]
