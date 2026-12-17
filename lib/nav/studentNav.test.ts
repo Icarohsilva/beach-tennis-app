@@ -14,6 +14,7 @@ describe('buildStudentNav', () => {
     ])
     expect(aluno.bar[1].tour).toBe('tour-aluno-agenda')
     expect(aluno.bar[2].tour).toBe('tour-aluno-arena')
+    expect(aluno.bar.some((i) => i.label === 'Duelos')).toBe(false)
     expect(aluno.hasMore).toBe(true)
     expect(PROFILE_HREF).toBe('/perfil')
   })
@@ -36,10 +37,11 @@ describe('buildStudentNav', () => {
     expect(ambos.more.slice(-2).map((i) => i.label)).toEqual(['Painel da academia', 'Plataforma'])
   })
 
-  it('visitante: 3 itens, sem Mais, ignora staff e plataforma', () => {
+  it('visitante: 4 itens (com Duelos), sem Mais, ignora staff e plataforma', () => {
     expect(visitante.bar.map((i) => [i.label, i.href])).toEqual([
       ['Explorar', '/explorar'],
       ['Arena', '/torneios'],
+      ['Duelos', '/liga/duelos'],
       ['Perfil', '/perfil'],
     ])
     expect(visitante.hasMore).toBe(false)
@@ -55,6 +57,7 @@ describe('activeStudentIndex', () => {
     ['/torneios/abc', 2],
     ['/agendar/dayuse', 2],
     ['/liga', 3],
+    ['/liga/duelos', 3],
     ['/perfil', 4],
     ['/explorar', 4],
     ['/financeiro', 4],
@@ -70,7 +73,8 @@ describe('activeStudentIndex', () => {
   it.each([
     ['/explorar', 0],
     ['/torneios', 1],
-    ['/perfil', 2],
+    ['/liga/duelos', 2],
+    ['/perfil', 3],
     ['/liga', -1],
   ])('visitante em %s -> %i', (path, idx) => {
     expect(activeStudentIndex(visitante, path)).toBe(idx)

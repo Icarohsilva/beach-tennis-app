@@ -42,6 +42,8 @@ export type PlatformAuditAction =
   | 'revoke_comp'
   | 'message_org'
   | 'delete_org'
+  // gravada por features/duelos/safetyActions.ts (sem academia)
+  | 'remove_from_duelos'
 
 // A auditoria NUNCA derruba a ação: se o insert falhar, a operação já foi feita
 // e reverter seria pior. Falha vai para o log do servidor.

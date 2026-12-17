@@ -52,6 +52,7 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   revoke_comp: 'Cortesia revogada',
   message_org: 'Contato enviado',
   delete_org: 'Academia excluída',
+  remove_from_duelos: 'Removido dos Duelos',
 }
 
 export default async function OrgDetailPage({ params }: { params: { id: string } }) {

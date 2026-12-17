@@ -25,8 +25,13 @@ export default async function SuperAdminLayout({ children }: { children: React.R
   if (profile?.is_platform_admin !== true) redirect('/home')
 
   // Contadores das filas no menu. O snapshot é cacheado por request (React
-  // cache), então a página abaixo reaproveita esta mesma leitura.
-  const { queues } = await getPlatformSnapshot()
+  // cache), então a página abaixo reaproveita esta mesma leitura. As denúncias
+  // novas dos Duelos são só uma contagem (head: sem trafegar linha), em paralelo;
+  // falhando, o item fica sem número em vez de derrubar o painel.
+  const [{ queues }, duelReports] = await Promise.all([
+    getPlatformSnapshot(),
+    admin.from('duel_reports').select('id', { count: 'exact', head: true }).eq('status', 'novo'),
+  ])
 
   const items: NavItem[] = [
     { href: '/super-admin', label: 'Visão geral' },
@@ -35,6 +40,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
     { href: '/super-admin/reembolsos', label: 'Reembolsos', badge: queues.pendingRefunds },
     { href: '/super-admin/exclusoes', label: 'Exclusões', badge: queues.pendingDeletions },
     { href: '/super-admin/feedback', label: 'Feedback', badge: queues.unreadFeedback },
+    { href: '/super-admin/duelos', label: 'Duelos', badge: duelReports.count ?? 0 },
     { href: '/super-admin/auditoria', label: 'Auditoria' },
   ]
 

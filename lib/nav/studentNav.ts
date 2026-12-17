@@ -6,7 +6,7 @@
 import { isNavActive } from './adminNav'
 
 export type StudentNavIconName =
-  | 'home' | 'calendar' | 'map' | 'trophy' | 'compass' | 'user'
+  | 'home' | 'calendar' | 'map' | 'trophy' | 'compass' | 'user' | 'swords'
   | 'wallet' | 'sparkles' | 'wrench' | 'shield' | 'grid'
 
 export interface StudentNavItem {
@@ -38,10 +38,12 @@ const STUDENT_BAR: StudentNavItem[] = [
 ]
 
 // Quem não é aluno (conta livre ou só atleta) não tem turma, plano nem ranking: Home, Agenda e
-// Liga seriam telas vazias. O que ele tem é descobrir arena e acompanhar torneios.
+// Liga seriam telas vazias. O que ele tem é descobrir arena, acompanhar torneios e duelar (o duelo
+// é global, não depende de academia; para o aluno ele mora dentro da aba Liga).
 const VISITOR_BAR: StudentNavItem[] = [
   { href: '/explorar', label: 'Explorar', icon: 'compass' },
   { href: '/torneios', label: 'Arena', icon: 'map', alsoActiveOn: ['/agendar/dayuse'] },
+  { href: '/liga/duelos', label: 'Duelos', icon: 'swords' },
   { href: PROFILE_HREF, label: 'Perfil', icon: 'user' },
 ]
 

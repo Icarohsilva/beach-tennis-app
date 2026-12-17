@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Harness de testes SQL: sobe um Postgres descartável, aplica o stub do schema do
-# Supabase + as migrações novas (202612081*) e roda cada tests/sql/*.test.sql numa
-# base recriada. Sem credenciais do Supabase: é a única verificação de banco local.
+# Supabase + as migrações novas (202612*, a partir de FIRST_MIGRATION) e roda cada
+# tests/sql/*.test.sql numa base recriada. TODA migração do glob roda em TODA base de teste
+# (depois só do stub e da semente daquele teste): migração nova tem de aplicar no stub,
+# referenciar só o que ele tem e guardar com `to_regclass` o que mexe em tabela que ele não tem.
+# Sem credenciais do Supabase: é a única verificação de banco local.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,6 +36,11 @@ trap cleanup EXIT
 # psql é cliente: pode rodar como root (arquivos lidos por ele, não pelo servidor).
 psql_db() { local db="$1"; shift; PGOPTIONS="-c client_min_messages=warning" "$PG_BIN/psql" -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p $PORT -U postgres -d "$db" "$@"; }
 
+# Primeira migração que o stub sabe aplicar. As anteriores do mesmo mês (20261202, 20261207) mexem
+# em tabelas que ele não tem (platform_admin_audit_log...) e não são o que estes testes provam:
+# `202612*` só vale a partir daqui. Tudo que vier depois entra sem mexer neste arquivo.
+FIRST_MIGRATION=20261208120000
+
 fail=0
 shopt -s nullglob
 tests=("$ROOT"/tests/sql/*.test.sql)
@@ -47,11 +55,19 @@ for t in "${tests[@]}"; do
   seed="$ROOT/tests/sql/$name.seed.sql"
   if [ $ok = 1 ] && [ -f "$seed" ]; then psql_db "$db" -f "$seed" || ok=0; fi
   if [ $ok = 1 ]; then
-    for m in "$ROOT"/supabase/migrations/202612081*.sql; do
+    for m in "$ROOT"/supabase/migrations/202612*.sql; do
+      [[ "$(basename "$m")" < "$FIRST_MIGRATION" ]] && continue
       psql_db "$db" -f "$m" || { ok=0; echo "migração falhou: $m"; break; }
     done
   fi
-  if [ $ok = 1 ]; then psql_db "$db" -f "$t" || ok=0; fi
+  # O teste roda com a conexão exportada (PGHOST/PGPORT/PGUSER/PGDATABASE), o `psql` e a pasta dos
+  # scripts auxiliares: um .test.sql não abre sessões, mas pode disparar `\!` com dois `psql` em
+  # paralelo (a corrida da posse da vaga, em duelos.test.sql) contra a MESMA base de teste.
+  if [ $ok = 1 ]; then
+    PGHOST="$SOCK" PGPORT=$PORT PGUSER=postgres PGDATABASE="$db" \
+      PSQL="$PG_BIN/psql" SQL_DIR="$ROOT/tests/sql" \
+      psql_db "$db" -f "$t" || ok=0
+  fi
   if [ $ok = 1 ]; then echo "$name.test.sql ... ok"; else echo "$name.test.sql ... FAIL"; fail=1; fi
 done
 

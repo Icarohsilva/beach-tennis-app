@@ -105,7 +105,10 @@ export function middleware(request: NextRequest) {
     // convite não diz mais o que era.
     pathname.startsWith('/d/') ||
     // Página de um day use (o flyer com as datas dentro), divulgada no grupo.
-    pathname.startsWith('/dayuse/')
+    pathname.startsWith('/dayuse/') ||
+    // Convite de duelo (/duelo/[token]): o link que um jogador manda no WhatsApp. Quem recebe
+    // ainda não tem conta, então ler o desafio e criar a conta têm de abrir sem sessão.
+    pathname.startsWith('/duelo/')
   ) {
     return finalizar(NextResponse.next())
   }

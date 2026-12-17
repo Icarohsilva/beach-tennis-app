@@ -40,6 +40,10 @@ const BLOCOS = [
   'aluno-barra-visitante',
   'aluno-mais',
   'config-lista',
+  'duelos-home',
+  'duelos-novo',
+  'duelos-detalhe',
+  'duelos-dupla',
   'perfil-lista',
 ] as const
 
@@ -318,7 +322,7 @@ for (const width of LARGURAS) {
 
     // ---- Barra do aluno (pílula) e folha "Mais" ----
 
-    for (const [bloco, total] of [['aluno-barra', 5], ['aluno-barra-visitante', 3]] as const) {
+    for (const [bloco, total] of [['aluno-barra', 5], ['aluno-barra-visitante', 4]] as const) {
       test(`${bloco}: ${total} alvos de pelo menos 44px e rótulo em uma linha`, async ({ page }) => {
         const alvos = page.locator(`[data-rig="${bloco}"] nav :is(a, button)`)
         await expect(alvos).toHaveCount(total)
