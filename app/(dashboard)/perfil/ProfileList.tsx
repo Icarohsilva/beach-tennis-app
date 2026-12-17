@@ -29,7 +29,7 @@ export function ProfileList({ groups, values = {} }: Props) {
                     <span className="block text-xs leading-tight text-slate-400">{item.hint}</span>
                   </span>
                   {values[item.slug] && (
-                    <span className="max-w-[40%] shrink-0 text-right text-xs font-medium text-brand-400">{values[item.slug]}</span>
+                    <span data-valor className="max-w-[40%] shrink-0 text-right text-xs font-medium text-brand-400">{values[item.slug]}</span>
                   )}
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
                 </Link>

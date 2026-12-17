@@ -802,6 +802,23 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
   pílula de no máximo 448px e centrada a 1280px.
 
+### Perfil do aluno em lista (`/perfil`)
+
+A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e
+testado em [lib/perfil/profileNav.ts](lib/perfil/profileNav.ts): `buildProfileGroups({ hasMembership,
+isDependent, hasPartner })` (grupos Minha conta, Treino e plano, Mais) e `isProfileSlugAvailable`.
+**Seção nova entra ali** e em `app/(dashboard)/perfil/sections.tsx` (`renderProfileSection`, que lê só os
+dados da própria seção; antes a página lia tudo para todos).
+
+- Rotas: `/perfil` (cabeçalho, cartão do bônus da Liga, `ProfileList`, Ferramentas, excluir conta e
+  **Sair** sempre no fim da lista) e `/perfil/[secao]`.
+- Seção que não se aplica ao aluno (`/perfil/dependentes` para dependente, `/perfil/pagamentos` para
+  parceiro) dá **404**, nunca tela vazia. Visitante (sem vínculo) só tem as 5 seções de identidade.
+- Toda action chama `revalidatePath('/perfil', 'layout')`: o `revalidatePath('/perfil')` simples não
+  invalida as rotas filhas, e salvar numa seção mostraria o valor velho ao voltar.
+- Bancada: bloco `perfil-lista` (todas as seções, rótulo de 40 letras, valores à direita): linhas de
+  44px, texto em até 2 linhas, valor sem empilhar a 320/375/414.
+
 ### Configurações em hub (`/admin/configuracoes`)
 
 A página única de 11 blocos virou lista (celular) / sub-menu + bloco (computador). Modelo em
