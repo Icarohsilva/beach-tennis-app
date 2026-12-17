@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ArenaOrbi · comunicado do novo nome</title>
+<style>
+  @font-face { font-family: 'Sora'; font-weight: 600; src: url('../cob-startups/fonts/sora-latin-600-normal.woff') format('woff'); }
+  @font-face { font-family: 'Sora'; font-weight: 800; src: url('../cob-startups/fonts/sora-latin-800-normal.woff') format('woff'); }
+  :root { --bg:#0b1b33; --bg2:#16305a; --line:#24426b; --sand:#D9B98C; --text:#F3EDE2; --mut:#a9b6cb; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #050d1a; font-family: 'Inter', Arial, sans-serif; color: var(--text); -webkit-print-color-adjust: exact; }
+
+  #post {
+    position: relative; overflow: hidden; width: 1080px; height: 1350px; padding: 96px 84px 84px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    background:
+      radial-gradient(1000px 700px at 90% -8%, rgba(52,104,190,.36), transparent 60%),
+      linear-gradient(165deg, var(--bg) 0%, #0e2242 55%, var(--bg2) 100%);
+  }
+  .dome { position: absolute; width: 1000px; left: 40px; bottom: -420px; opacity: .08; pointer-events: none; }
+  .chip { font-family: 'Sora'; font-weight: 600; font-size: 24px; letter-spacing: 5px; text-transform: uppercase; color: var(--sand);
+          padding: 12px 28px; border-radius: 99px; background: rgba(217,185,140,.14); border: 1.5px solid rgba(217,185,140,.5); position: relative; z-index: 2; }
+  h1 { font-family: 'Sora'; font-weight: 800; font-size: 86px; line-height: 1.05; letter-spacing: -.03em; margin-top: 44px; position: relative; z-index: 2; }
+  h1 em { font-style: normal; color: var(--sand); }
+
+  .swap { margin-top: 74px; display: flex; flex-direction: column; align-items: center; position: relative; z-index: 2; }
+  .old { font-family: 'Sora'; font-weight: 800; font-size: 92px; letter-spacing: -.02em; color: #62769b; position: relative; line-height: 1; }
+  .old::after { content: ''; position: absolute; left: -14px; right: -14px; top: 54%; height: 7px; border-radius: 4px; background: var(--sand); transform: rotate(-3deg); }
+  .arrow { margin: 22px 0 14px; width: 64px; height: 64px; stroke: var(--sand); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .logo { width: 640px; display: block; }
+
+  .chips { margin-top: 84px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 2; }
+  .pill { font-family: 'Sora'; font-weight: 600; font-size: 25px; padding: 12px 24px; border-radius: 99px; color: var(--text);
+          background: rgba(255,255,255,.06); border: 1.5px solid var(--line); white-space: nowrap; }
+  .foot { margin-top: auto; font-family: 'Sora'; font-weight: 600; font-size: 28px; color: var(--sand); position: relative; z-index: 2; }
+  .foot span { color: var(--mut); font-weight: 600; }
+</style>
+</head>
+<body>
+<section id="post">
+  <img class="dome" src="../cob-startups/img/arenaorbi-dome.png" alt="">
+  <div class="chip">Novo nome</div>
+  <h1>O ArenaHub agora é <em>ArenaOrbi.</em></h1>
+  <div class="swap">
+    <div class="old">ArenaHub</div>
+    <svg class="arrow" viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
+    <img class="logo" src="../cob-startups/img/arenaorbi-logo.png" alt="ArenaOrbi">
+  </div>
+  <div class="chips">
+    <span class="pill">Mesmo app</span><span class="pill">Mesmos recursos</span><span class="pill">Seu acesso não muda</span>
+  </div>
+  <div class="foot">@arenaorbi <span>· Gestão de arenas e academias</span></div>
+</section>
+</body>
+</html>
