@@ -13,6 +13,7 @@ import type { Metadata } from 'next'
 import { sportLabel } from '@/lib/arenas/sports'
 import type { DuelFormat } from '@/lib/duelos/rules'
 import { DuelSignupForm, DuelAcceptForm } from './DuelSignupForm'
+import { InviteDecision } from './InviteDecision'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +39,13 @@ const STATE_MESSAGE = {
   not_found: { title: 'Convite não encontrado', body: 'Confira o link ou peça a quem desafiou que mande de novo.' },
 } as const
 
-export default async function DueloConvitePage({ params }: { params: { token: string } }) {
+export default async function DueloConvitePage({
+  params,
+  searchParams,
+}: {
+  params: { token: string }
+  searchParams?: { criar?: string }
+}) {
   const user = await getAuthUser()
   const preview = await getInvitePreview(params.token)
 
@@ -89,11 +96,29 @@ export default async function DueloConvitePage({ params }: { params: { token: st
         {preview.whenWhere && <Row label="Quando e onde" value={preview.whenWhere} />}
       </dl>
       <div className="mt-5">
-        {user ? (
-          <DuelAcceptForm token={params.token} sport={sport} needsProfile={!hasProfile} />
-        ) : (
-          <DuelSignupForm token={params.token} sport={sport} />
-        )}
+        <InviteDecision>
+          {user ? (
+            <DuelAcceptForm token={params.token} sport={sport} needsProfile={!hasProfile} />
+          ) : searchParams?.criar === '1' ? (
+            <div className="flex flex-col gap-3">
+              <DuelSignupForm token={params.token} sport={sport} />
+              <Link href={`/login?next=${encodeURIComponent(`/duelo/${params.token}`)}`} className="text-center text-sm text-slate-400 hover:text-brand-400">
+                Já tenho conta
+              </Link>
+            </div>
+          ) : (
+            // Primeiro a pergunta que o link não pode pular: quem já tem conta entra, não cadastra de novo.
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-slate-400">Para aceitar, entre na sua conta ou crie uma (leva um minuto).</p>
+              <Link href={`/login?next=${encodeURIComponent(`/duelo/${params.token}`)}`}>
+                <Button tabIndex={-1} size="lg" className="w-full">Já tenho conta</Button>
+              </Link>
+              <Link href={`/duelo/${params.token}?criar=1`}>
+                <Button tabIndex={-1} size="lg" variant="ghost" className="w-full">Criar conta</Button>
+              </Link>
+            </div>
+          )}
+        </InviteDecision>
       </div>
     </Shell>
   )
