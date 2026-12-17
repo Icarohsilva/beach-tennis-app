@@ -38,6 +38,7 @@ import { SeasonHistory } from '@/features/liga/SeasonHistory'
 import { PointsLedger } from '@/features/liga/PointsLedger'
 import { SportTabs } from '@/features/liga/SportTabs'
 import { VideoBlock } from './VideoBlock'
+import { LigaDuelosTabs } from '@/features/duelos/LigaDuelosTabs'
 
 async function readVideoFeedUrl(orgId: string | null): Promise<string | null> {
   if (!orgId) return null
@@ -67,6 +68,7 @@ export default async function LigaPage({
   const header = (
     <div className="sticky top-0 z-10 bg-surface border-b border-surface-border px-4 py-3">
       <SectionHeader title="Liga" />
+      <LigaDuelosTabs active="liga" />
     </div>
   )
 

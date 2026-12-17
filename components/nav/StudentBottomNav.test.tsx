@@ -74,17 +74,18 @@ describe('StudentBottomNav: a barra do aluno', () => {
 })
 
 describe('StudentBottomNav: visitante', () => {
-  it('3 itens, sem Mais, cápsula de 1/3', () => {
+  it('4 itens, sem Mais, cápsula de 1/4', () => {
     route.pathname = '/torneios'
     renderBar({ nav: visitanteNav })
     expect(Array.from(pill().querySelectorAll('a, button')).map((e) => e.textContent)).toEqual([
       'Explorar',
       'Arena',
+      'Duelos',
       'Perfil',
     ])
     expect(screen.queryByRole('button', { name: 'Mais' })).toBeNull()
-    expect(pill().className).toContain('grid-cols-3')
-    expect(parseFloat(capsule().style.width)).toBeCloseTo(33.333, 2)
+    expect(pill().className).toContain('grid-cols-4')
+    expect(parseFloat(capsule().style.width)).toBeCloseTo(25, 2)
     expect(capsule().style.transform).toBe('translateX(100%)')
   })
 

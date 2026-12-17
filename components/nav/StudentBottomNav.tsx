@@ -139,7 +139,7 @@ export function StudentBottomNav({ nav, userName, orgName, initialOpen = false }
         aria-label="Menu do aplicativo"
         className={cn(
           'glass relative mx-auto mb-2 grid h-16 max-w-md rounded-full border border-white/[0.07] shadow-lg shadow-black/40',
-          columns === 5 ? 'grid-cols-5' : 'grid-cols-3',
+          columns === 5 ? 'grid-cols-5' : columns === 4 ? 'grid-cols-4' : 'grid-cols-3',
         )}
       >
         {/* A pílula que desliza. O `p-1` mora nela (e não no nav) para a fração bater com as colunas. */}
