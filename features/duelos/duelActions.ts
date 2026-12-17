@@ -389,6 +389,8 @@ export async function inviteSeatBySearch(input: {
         invited_by: userId,
         invited_at: now.toISOString(),
         expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
+        // convite novo, prazo novo: o lembrete de 24h do cron vale para ESTE convite
+        reminded_at: null,
       })
       .eq('id', seat.id)
       .eq('duel_id', duel.id),
@@ -440,6 +442,8 @@ export async function createSeatLink(input: {
   if ('error' in loaded) return { error: loaded.error }
   const { userId, admin, duel, seat } = loaded
   const reopening = seat.status === 'declined'
+  // vaga vencida não reabre aqui (fica para a dupla, T18); dizer "já tem jogador" seria falso
+  if (seat.status === 'expired') return { error: 'Esta vaga venceu.' }
   if (!reopening && (seat.profile_id !== null || (seat.status !== 'open' && seat.status !== 'invited'))) {
     return { error: 'Esta vaga já tem jogador. O link só vale para vaga aberta.' }
   }
@@ -459,6 +463,8 @@ export async function createSeatLink(input: {
           invited_by: userId,
           invited_at: now.toISOString(),
           expires_at: plusHours(now, DUEL_LIMITS.linkTtlHours),
+          // convite novo, prazo novo: o lembrete de 24h do cron vale para ESTE convite
+          reminded_at: null,
           // a vaga recusada volta a ser aberta e sem dono; as outras já são
           ...(reopening ? { status: 'open', profile_id: null } : {}),
         })

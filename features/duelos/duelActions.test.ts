@@ -399,6 +399,7 @@ describe('inviteSeatBySearch', () => {
       invited_by: ME,
       invited_at: NOW.toISOString(),
       expires_at: IN_72H,
+      reminded_at: null,
     })
     expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [OPP], kind: 'challenge_received', duelId: 'duel-1' })
   })
@@ -520,7 +521,7 @@ describe('createSeatLink', () => {
     expect(r.error).toBeUndefined()
     expect(r.url).toMatch(/\/duelo\/[0-9a-f]{64}$/)
     const token = r.url!.split('/').pop()
-    expect(seat).toMatchObject({ invite_token: token, invited_by: ME, invited_at: NOW.toISOString(), expires_at: IN_72H, status: 'open', profile_id: null })
+    expect(seat).toMatchObject({ invite_token: token, invited_by: ME, invited_at: NOW.toISOString(), expires_at: IN_72H, reminded_at: null, status: 'open', profile_id: null })
     // só o primeiro nome de quem desafia, o esporte e o link
     const expected = `Carla te desafiou para um duelo de Beach Tennis no ArenaOrbi. Aceite pelo link (vale por 72 horas): ${r.url}`
     expect(r.whatsappUrl).toBe('https://wa.me/?text=' + encodeURIComponent(expected))
@@ -620,6 +621,8 @@ describe('vaga recusada reabre', () => {
       invited_by: ME,
       invited_at: '2026-12-14T12:00:00Z',
       expires_at: '2026-12-17T12:00:00Z',
+      // o convite anterior já foi lembrado pelo cron: o novo convite tem de ganhar o seu lembrete
+      reminded_at: '2026-12-16T13:00:00Z',
     })
     return seat
   }
@@ -637,6 +640,7 @@ describe('vaga recusada reabre', () => {
       invited_by: ME,
       invited_at: NOW.toISOString(),
       expires_at: IN_72H,
+      reminded_at: null,
     })
     expect(r.whatsappUrl).toContain(encodeURIComponent(r.url!))
   })
@@ -651,6 +655,7 @@ describe('vaga recusada reabre', () => {
       invited_by: ME,
       invited_at: NOW.toISOString(),
       expires_at: IN_72H,
+      reminded_at: null,
     })
     expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [OPP], kind: 'challenge_received', duelId: 'duel-1' })
   })
@@ -680,7 +685,8 @@ describe('vaga recusada reabre', () => {
   it('vaga expirada continua recusada nos dois caminhos', async () => {
     const seat = openDuel()
     seat.status = 'expired'
-    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBeTruthy()
+    // mensagem neutra e verdadeira: a vaga não tem jogador, ela venceu
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBe('Esta vaga venceu.')
     expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toBeTruthy()
     expect(seat.status).toBe('expired')
   })

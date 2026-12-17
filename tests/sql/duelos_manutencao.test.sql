@@ -208,6 +208,43 @@ begin
   assert (select count(*) from duel_standings) = 2;
 end $$;
 
+-- ---------- 5b. o lembrete é por CONVITE: convidar, lembrar, recusar, convidar outro ----------
+-- O app reabre a vaga recusada na MESMA linha (`inviteSeatBySearch`/`createSeatLink`) e zera
+-- `reminded_at` junto com o prazo novo; o novo convidado tem de ganhar o seu aviso de 24h. Tudo
+-- 100 dias à frente, onde nada das seções anteriores está na janela.
+insert into duels (id, sport, format, created_by, status, expires_at)
+  values (pg_temp.u('a9'), 'padel', 'singles', pg_temp.u('d1'), 'pending_seats', pg_temp.t('100 days 60 hours'));
+insert into duel_seats (id, duel_id, side, seat, role, profile_id, status, invited_by, invited_at, expires_at) values
+  (pg_temp.u('e1'), pg_temp.u('a9'), 'A', 1, 'captain', pg_temp.u('d1'), 'accepted', null, null, null),
+  (pg_temp.u('e2'), pg_temp.u('a9'), 'B', 1, 'captain', pg_temp.u('d2'), 'invited', pg_temp.u('d1'),
+   pg_temp.t('100 days'), pg_temp.t('100 days 5 hours'));
+do $$
+declare r record;
+begin
+  select * into r from duel_mark_expiring(pg_temp.t('100 days'), 10);
+  assert r.kind = 'seat' and r.item_id = pg_temp.u('e2') and r.recipients = array[pg_temp.u('d2')],
+    'primeiro convidado lembrado';
+  assert (select count(*) from duel_mark_expiring(pg_temp.t('100 days'), 10)) = 0;
+
+  -- d2 recusa pela RPC de sempre
+  perform duel_respond_seat(pg_temp.u('e2'), pg_temp.u('d2'), false);
+  assert (select status from duel_seats where id = pg_temp.u('e2')) = 'declined';
+
+  -- o criador convida d3 na mesma vaga, como o app grava (`guardSeat` + reminded_at nulo)
+  update duel_seats
+     set profile_id = pg_temp.u('d3'), status = 'invited', invited_by = pg_temp.u('d1'),
+         invited_at = pg_temp.t('100 days 1 hour'), expires_at = pg_temp.t('100 days 20 hours'),
+         reminded_at = null
+   where id = pg_temp.u('e2') and status = 'declined' and profile_id = pg_temp.u('d2');
+  assert found, 'reconvite gravado';
+
+  select * into r from duel_mark_expiring(pg_temp.t('100 days 1 hour'), 10);
+  assert r.kind = 'seat' and r.item_id = pg_temp.u('e2') and r.recipients = array[pg_temp.u('d3')],
+    'o novo convidado também é lembrado';
+  assert (select count(*) from duel_mark_expiring(pg_temp.t('100 days 1 hour'), 10)) = 0, 'uma vez só';
+  assert (select count(*) from duel_mark_expiring(pg_temp.t('100 days 2 hours'), 10)) = 0, 'nem depois';
+end $$;
+
 -- ---------- 6. corrida: confirmar 1 s antes do prazo x o cron 1 s depois ----------
 -- Dois `psql` em paralelo, largada conjunta, quem ganha segura a transação 0,3 s. O fim tem de ser
 -- UM dos dois mundos inteiro: confirmado e pago, ou expirado e sem ponto. Nunca os dois.
