@@ -124,6 +124,24 @@ describe('viewerActions', () => {
     expect(viewerActions(pending('bia'), 'bia', NOW).awaitingOpponent).toBe(true)
   })
 
+  it('lado gravado (submitted_side) vale mesmo sem a vaga de quem lançou (conta apagada)', () => {
+    const d = duel({
+      status: 'awaiting_confirmation',
+      result: { submittedBy: null, submittedSide: 'A', scoreA: 10, scoreB: 8, status: 'pending', confirmBy: inH(70) },
+    })
+    expect(viewerActions(d, 'bia', NOW).canConfirm).toBe(true)
+    expect(viewerActions(d, 'ana', NOW).awaitingOpponent).toBe(true)
+    expect(viewerActions(d, 'ana', NOW).canConfirm).toBe(false)
+  })
+
+  it('sem lado gravado, deduz pela vaga aceita de quem lançou', () => {
+    const d = duel({
+      status: 'awaiting_confirmation',
+      result: { submittedBy: 'ana', submittedSide: null, scoreA: 10, scoreB: 8, status: 'pending', confirmBy: inH(70) },
+    })
+    expect(viewerActions(d, 'bia', NOW).canConfirm).toBe(true)
+  })
+
   it('placar vencido não oferece confirmar', () => {
     const d = duel({
       status: 'awaiting_confirmation',

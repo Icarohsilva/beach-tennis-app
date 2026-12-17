@@ -54,6 +54,7 @@ interface SeatRow {
 interface ResultRow {
   duel_id: string
   submitted_by: string | null
+  submitted_side: string | null
   score_a: number
   score_b: number
   status: NonNullable<DuelInfo['result']>['status']
@@ -94,7 +95,11 @@ async function loadDuelInfos(admin: Admin, duelIds: string[], viewerId: string):
     ),
     inChunks<ResultRow>(
       duelIds,
-      (b) => admin.from('duel_results').select('duel_id, submitted_by, score_a, score_b, status, confirm_by').in('duel_id', b),
+      (b) =>
+        admin
+          .from('duel_results')
+          .select('duel_id, submitted_by, submitted_side, score_a, score_b, status, confirm_by')
+          .in('duel_id', b),
       'view.results',
     ),
     inChunks<{ duel_id: string; points: number; capped: boolean }>(
@@ -180,7 +185,14 @@ async function loadDuelInfos(admin: Admin, duelIds: string[], viewerId: string):
         createdAt: d.created_at,
         seats: (seatsByDuel.get(d.id) ?? []).sort((a, b) => a.side.localeCompare(b.side) || a.seat - b.seat),
         result: r
-          ? { submittedBy: r.submitted_by, scoreA: r.score_a, scoreB: r.score_b, status: r.status, confirmBy: r.confirm_by }
+          ? {
+              submittedBy: r.submitted_by,
+              submittedSide: r.submitted_side === 'A' || r.submitted_side === 'B' ? r.submitted_side : null,
+              scoreA: r.score_a,
+              scoreB: r.score_b,
+              status: r.status,
+              confirmBy: r.confirm_by,
+            }
           : null,
         myPoints: p ? { points: p.points, capped: p.capped } : null,
       }

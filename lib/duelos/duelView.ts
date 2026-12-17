@@ -47,6 +47,12 @@ export interface DuelSeatInfo {
 
 export interface DuelResultInfo {
   submittedBy: string | null
+  /**
+   * O lado de quem lançou, gravado pela RPC (`duel_results.submitted_side`). Vale mesmo quando a
+   * vaga de quem lançou não está mais lá (conta apagada: `submitted_by` vira nulo). Nulo em linha
+   * antiga: aí o lado é deduzido pela vaga aceita de `submittedBy`, como a RPC faz.
+   */
+  submittedSide?: DuelSide | null
   scoreA: number
   scoreB: number
   status: 'pending' | 'confirmed' | 'contested' | 'expired'
@@ -143,7 +149,9 @@ export function viewerActions(d: DuelInfo, viewerId: string, now: Date): ViewerA
   let canConfirm = false
   let awaitingOpponent = false
   if (status === 'awaiting_confirmation' && d.result?.status === 'pending' && mine) {
-    const submitterSide = d.seats.find((s) => s.profileId === d.result?.submittedBy && s.status === 'accepted')?.side
+    const submitterSide =
+      d.result.submittedSide ??
+      d.seats.find((s) => s.profileId !== null && s.profileId === d.result?.submittedBy && s.status === 'accepted')?.side
     if (submitterSide) {
       if (submitterSide === mine.side) awaitingOpponent = true
       else canConfirm = true
