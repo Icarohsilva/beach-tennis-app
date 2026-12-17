@@ -36,6 +36,8 @@ interface Props {
   loggedIn: boolean
   /** Caminho de volta a este mesmo ponto, para o login e o cadastro. */
   returnTo: string
+  /** Só da bancada responsiva (app/dev/responsivo): cotação fixa, sem consultar o servidor. */
+  previewQuote?: RentalQuote
 }
 
 export function RentalCheckout(p: Props) {
@@ -53,6 +55,7 @@ export function RentalCheckout(p: Props) {
 
   useEffect(() => {
     const mine = ++seq.current
+    if (p.previewQuote) { setQuote(p.previewQuote); setQuoteError(''); return }
     setQuote(null)
     setQuoteError('')
     quoteRental({
@@ -65,7 +68,7 @@ export function RentalCheckout(p: Props) {
     }).catch(() => {
       if (mine === seq.current) setQuoteError('Não foi possível calcular o preço. Tente novamente.')
     })
-  }, [p.slug, p.spaceId, p.date, p.start, p.durationMin, coupon, useWallet])
+  }, [p.slug, p.spaceId, p.date, p.start, p.durationMin, coupon, useWallet, p.previewQuote])
 
   const q = quote
   const online = q ? q.method === 'mercadopago' || q.method === 'pix_manual' : false
@@ -113,7 +116,7 @@ export function RentalCheckout(p: Props) {
           </div>
           {q.discountCents > 0 && q.discountSource && (
             <div className="flex justify-between gap-3 text-emerald-400">
-              <dt className="min-w-0">Desconto ({q.discountLabel ?? DISCOUNT_SOURCE_LABEL[q.discountSource]})</dt>
+              <dt className="min-w-0 break-words">Desconto ({q.discountLabel ?? DISCOUNT_SOURCE_LABEL[q.discountSource]})</dt>
               <dd className="shrink-0">−{formatBRL(q.discountCents)}</dd>
             </div>
           )}

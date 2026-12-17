@@ -29,6 +29,7 @@ import { MatchScoreCard, type ScoreMatch } from '@/features/torneios/MatchScoreC
 import { ExportMatchesButton } from '@/features/torneios/ExportMatchesButton'
 import { matchesToSheet } from '@/lib/torneios/matchExport'
 import { AgendaBench } from './AgendaBench'
+import { RentalBench } from './RentalBench'
 import { RetroCardView } from '@/features/retrospectiva/RetroCardView'
 import { OrgRetroView } from '@/features/retrospectiva/OrgRetroView'
 import { ShareCardButton } from '@/features/retrospectiva/ShareCardButton'
@@ -350,6 +351,14 @@ export default function BancadaResponsiva() {
         <Bloco nome="agenda-quadras">
           <AgendaBench />
         </Bloco>
+
+        {/* Aluguel de quadras (fase 2A): fluxo público, checkout, ficha de quem reservou, diálogo de
+            balcão (aberto, em portal) e as peças do painel da dona. */}
+        <Bloco nome="aluguel-reservar"><RentalBench bloco="reservar" /></Bloco>
+        <Bloco nome="aluguel-checkout"><RentalBench bloco="checkout" /></Bloco>
+        <Bloco nome="aluguel-status"><RentalBench bloco="status" /></Bloco>
+        <Bloco nome="aluguel-painel"><RentalBench bloco="painel" /></Bloco>
+        <Bloco nome="aluguel-balcao"><RentalBench bloco="balcao" /></Bloco>
 
         {/* Cartões do deck do aluno no pior caso, um por moldura de 100dvh (a altura do viewport). */}
         <Bloco nome="retro-card">

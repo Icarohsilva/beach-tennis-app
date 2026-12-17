@@ -32,6 +32,11 @@ const BLOCOS = [
   'update-banner',
   'linha-rotulo-chip',
   'agenda-quadras',
+  'aluguel-reservar',
+  'aluguel-checkout',
+  'aluguel-status',
+  'aluguel-painel',
+  'aluguel-balcao',
   'retro-card',
   'retro-org',
 ] as const
@@ -145,6 +150,30 @@ for (const width of LARGURAS) {
       for (const n of nomes) {
         expect(n.cortado, `"${n.texto}" aparece cortado em ${width}px`).toBe(false)
       }
+    })
+
+    // O diálogo de balcão vai por portal para o <body>, fora do bloco da bancada, então a
+    // asserção por bloco não o vê. Aqui: nada passa da borda da tela, a folha não rola de lado
+    // e nenhum campo/texto passa da própria folha.
+    test('diálogo de aluguel de balcão cabe na tela', async ({ page }) => {
+      const dialogo = page.locator('[role="dialog"][aria-labelledby="new-rental-title"]')
+      await expect(dialogo).toHaveCount(1)
+      const culpados = await dialogo.evaluate((el, w) => {
+        const folha = el.querySelector('h2')!.parentElement!
+        const out: string[] = []
+        if (folha.scrollWidth > folha.clientWidth + 1) out.push(`folha rola de lado: ${folha.scrollWidth}px em ${folha.clientWidth}px`)
+        const caixa = folha.getBoundingClientRect()
+        if (caixa.right > w + 1 || caixa.left < -1) out.push(`folha fora da tela: ${caixa.left}..${caixa.right}`)
+        for (const f of Array.from(folha.querySelectorAll('*'))) {
+          const r = f.getBoundingClientRect()
+          if (r.width === 0) continue
+          if (r.right > caixa.right + 1 || r.left < caixa.left - 1) {
+            out.push(`<${f.tagName.toLowerCase()}> "${(f.textContent ?? '').trim().slice(0, 30)}" ${Math.round(r.left)}..${Math.round(r.right)} fora de ${Math.round(caixa.left)}..${Math.round(caixa.right)}`)
+          }
+        }
+        return out
+      }, width)
+      expect(culpados, `diálogo @ ${width}px:\n${culpados.join('\n')}`).toEqual([])
     })
 
     // O ponto cego das asserções acima: a caixa do cartão é `overflow-hidden`, então conteúdo

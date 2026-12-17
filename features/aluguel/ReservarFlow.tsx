@@ -29,6 +29,8 @@ interface Props {
   today: string
   horizonDays: number
   loggedIn: boolean
+  /** Só da bancada responsiva (app/dev/responsivo): horários fixos, sem consultar o servidor. */
+  previewOptions?: StartOption[]
 }
 
 const QUICK_DAYS = 14
@@ -51,7 +53,7 @@ function SpacePhoto({ url, alt }: { url: string; alt: string }) {
   return <img src={url} alt={alt} width={96} height={72} className="h-[72px] w-24 shrink-0 rounded-lg object-cover" />
 }
 
-export function ReservarFlow({ slug, orgName, sports, durations, initial, today, horizonDays, loggedIn }: Props) {
+export function ReservarFlow({ slug, orgName, sports, durations, initial, today, horizonDays, loggedIn, previewOptions }: Props) {
   const [sel, setSel] = useState<ReservarSelection>(initial)
   const [options, setOptions] = useState<StartOption[] | null>(null)
   const [error, setError] = useState('')
@@ -65,6 +67,7 @@ export function ReservarFlow({ slug, orgName, sports, durations, initial, today,
 
   useEffect(() => {
     const mine = ++seq.current
+    if (previewOptions) { setOptions(previewOptions); setError(''); return }
     setOptions(null)
     setError('')
     getAvailabilityAction({ slug, date: sel.date, durationMin: sel.durationMin, sport: sel.sport })
@@ -77,7 +80,7 @@ export function ReservarFlow({ slug, orgName, sports, durations, initial, today,
         setError('Não foi possível carregar os horários. Tente novamente.')
         setOptions([])
       })
-  }, [slug, sel.date, sel.durationMin, sel.sport])
+  }, [slug, sel.date, sel.durationMin, sel.sport, previewOptions])
 
   // Horário ou espaço que deixou de existir para a busca atual sai da seleção.
   useEffect(() => {
