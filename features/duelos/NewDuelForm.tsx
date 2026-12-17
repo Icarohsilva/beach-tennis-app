@@ -113,6 +113,11 @@ export function NewDuelForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!ready || loading) return
+    // a busca já esconde um do outro; esta trava cobre o resto (o servidor recusa de qualquer jeito)
+    if (fourSeats && partner && mode === 'search' && picked && partner.id === picked.id) {
+      setError('A mesma pessoa não pode ser seu parceiro e seu adversário.')
+      return
+    }
     setLoading(true)
     setError('')
     const created = await createDuel({
@@ -281,6 +286,7 @@ export function NewDuelForm({
                   sport={sport}
                   format={format}
                   needGender={partnerGender}
+                  excludeIds={picked ? [picked.id] : []}
                   onPick={(p) => {
                     setPartner(p)
                     setPartnerSearching(false)
@@ -313,7 +319,12 @@ export function NewDuelForm({
               />
             </div>
           ) : (
-            <PlayerSearchField sport={sport} format={format} onPick={setPicked} />
+            <PlayerSearchField
+              sport={sport}
+              format={format}
+              excludeIds={fourSeats && partner ? [partner.id] : []}
+              onPick={setPicked}
+            />
           ))}
         {mode === 'link' && (
           <p className="text-xs text-slate-400">

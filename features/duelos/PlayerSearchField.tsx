@@ -41,11 +41,14 @@ export function PlayerSearchField({
   sport,
   format = 'singles',
   needGender = null,
+  excludeIds = [],
   onPick,
 }: {
   sport: string
   format?: DuelFormat
   needGender?: Gender | null
+  /** Quem já tem lugar escolhido na tela (o parceiro na busca do adversário, e o contrário). */
+  excludeIds?: string[]
   onPick: (player: DuelPlayerCard) => void
 }) {
   const [term, setTerm] = useState('')
@@ -81,6 +84,7 @@ export function PlayerSearchField({
   }, [term, sport, format, needGender])
 
   const searched = Array.from(term.trim()).length >= DUEL_LIMITS.searchMinChars
+  const shown = excludeIds.length > 0 ? players.filter((p) => !excludeIds.includes(p.id)) : players
 
   return (
     <div className="space-y-2">
@@ -101,12 +105,12 @@ export function PlayerSearchField({
         </p>
       )}
       {loading && <p className="text-xs text-slate-400">Buscando…</p>}
-      {!loading && searched && !error && players.length === 0 && (
+      {!loading && searched && !error && shown.length === 0 && (
         <p className="text-xs text-slate-400">Ninguém encontrado com esse nome neste esporte.</p>
       )}
-      {players.length > 0 && (
+      {shown.length > 0 && (
         <ul className="space-y-2">
-          {players.map((p) => (
+          {shown.map((p) => (
             <li key={p.id} className="rounded-lg border border-surface-border bg-surface p-2">
               <DuelPlayerCardView
                 player={p}

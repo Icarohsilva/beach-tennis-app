@@ -119,4 +119,34 @@ describe('NewDuelForm', () => {
     render(<NewDuelForm sports={['padel']} />)
     expect(screen.getByRole('button', { name: /criar duelo/i })).toBeDisabled()
   })
+
+  it('dupla: o parceiro escolhido não aparece na busca do adversário', async () => {
+    const bia = { ...davi, id: 'bia', name: 'Bia' }
+    vi.mocked(searchPlayers).mockResolvedValue({ players: [davi, bia] })
+    vi.mocked(createDuel).mockResolvedValue({ duelId: 'd1', opponentSeatId: 'sB1', partnerSeatId: 'sA2' })
+    vi.mocked(inviteSeatBySearch).mockResolvedValue({})
+    render(<NewDuelForm sports={['padel']} />)
+    fireEvent.click(screen.getByRole('button', { name: /^dupla/i }))
+    fireEvent.click(screen.getByRole('button', { name: /buscar parceiro/i }))
+    fireEvent.change(screen.getByLabelText(/buscar jogador/i), { target: { value: 'dav' } })
+    fireEvent.click(await screen.findByRole('button', { name: /escolher davi/i }, { timeout: 2000 }))
+    fireEvent.click(screen.getByRole('button', { name: /^buscar jogador$/i }))
+    fireEvent.change(screen.getByLabelText(/buscar jogador pelo nome/i), { target: { value: 'dav' } })
+    expect(await screen.findByRole('button', { name: /escolher bia/i }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /escolher davi/i })).toBeNull()
+  })
+
+  it('dupla: o adversário escolhido não aparece na busca do parceiro', async () => {
+    const bia = { ...davi, id: 'bia', name: 'Bia' }
+    vi.mocked(searchPlayers).mockResolvedValue({ players: [davi, bia] })
+    render(<NewDuelForm sports={['padel']} />)
+    fireEvent.click(screen.getByRole('button', { name: /^dupla/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^buscar jogador$/i }))
+    fireEvent.change(screen.getByLabelText(/buscar jogador pelo nome/i), { target: { value: 'dav' } })
+    fireEvent.click(await screen.findByRole('button', { name: /escolher davi/i }, { timeout: 2000 }))
+    fireEvent.click(screen.getByRole('button', { name: /buscar parceiro/i }))
+    fireEvent.change(screen.getByLabelText(/buscar jogador pelo nome/i), { target: { value: 'dav' } })
+    expect(await screen.findByRole('button', { name: /escolher bia/i }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /escolher davi/i })).toBeNull()
+  })
 })
