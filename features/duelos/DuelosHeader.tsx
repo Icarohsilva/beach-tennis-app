@@ -1,11 +1,11 @@
 // features/duelos/DuelosHeader.tsx
 // Cabeçalho fixo das telas dos Duelos, no mesmo desenho do da Liga (`app/(dashboard)/liga/page.tsx`):
-// título e o seletor Liga | Duelos. As subtelas (novo, detalhe) trocam o seletor por um "voltar".
+// só o título: Duelos é uma página própria (aba da barra), sem seletor com a Liga. As subtelas (novo,
+// detalhe) trocam o título por um "voltar".
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { SectionHeader } from '@/components/ui/SectionHeader'
-import { LigaDuelosTabs } from '@/features/duelos/LigaDuelosTabs'
 
 export function DuelosHeader({ back }: { back?: boolean }) {
   return (
@@ -18,10 +18,7 @@ export function DuelosHeader({ back }: { back?: boolean }) {
           </Button>
         </Link>
       ) : (
-        <>
-          <SectionHeader title="Duelos" />
-          <LigaDuelosTabs active="duelos" />
-        </>
+        <SectionHeader title="Duelos" />
       )}
     </div>
   )
