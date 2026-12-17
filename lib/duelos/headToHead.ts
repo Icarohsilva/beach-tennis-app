@@ -5,6 +5,8 @@
 export interface OpponentTally {
   opponentId: string | null
   name: string
+  /** Foto pública do adversário; `null` sem foto (e no agregado "Jogador removido"). */
+  avatarUrl?: string | null
   wins: number
   losses: number
 }

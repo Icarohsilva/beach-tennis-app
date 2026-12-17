@@ -388,8 +388,8 @@ describe('getDuelHistory', () => {
     expect(h.friendly).toBe(1)
     expect(h.ranked + h.friendly).toBe(h.wins + h.losses)
     expect(h.byOpponent).toEqual([
-      { opponentId: 'ana', name: 'Ana', wins: 1, losses: 1 },
-      { opponentId: 'bia', name: 'Bia', wins: 1, losses: 0 },
+      { opponentId: 'ana', name: 'Ana', avatarUrl: null, wins: 1, losses: 1 },
+      { opponentId: 'bia', name: 'Bia', avatarUrl: null, wins: 1, losses: 0 },
     ])
   })
 
@@ -400,7 +400,7 @@ describe('getDuelHistory', () => {
     addDuel('me', 'apagado', 6, 1)
     addDuel('me', null, 1, 6)
     const h = await getDuelHistory('me')
-    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', wins: 2, losses: 1 }])
+    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', avatarUrl: null, wins: 2, losses: 1 }])
     expect(JSON.stringify(h)).not.toMatch(/Nome Real/)
   })
 
@@ -421,7 +421,7 @@ describe('getDuelHistory', () => {
     for (let i = 0; i < 1050; i++) addDuel('me', 'ana', 6, 1)
     const h = await getDuelHistory('me')
     expect(h.wins).toBe(1050)
-    expect(h.byOpponent).toEqual([{ opponentId: 'ana', name: 'Ana', wins: 1050, losses: 0 }])
+    expect(h.byOpponent).toEqual([{ opponentId: 'ana', name: 'Ana', avatarUrl: null, wins: 1050, losses: 0 }])
   })
 
   it('falha de leitura lança', async () => {
@@ -590,7 +590,7 @@ describe('dependentes ficam fora do ranking', () => {
     addDuel('me', 'p-dep', 6, 1)
     dep('p-dep')
     const h = await getDuelHistory('me')
-    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', wins: 1, losses: 0 }])
+    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', avatarUrl: null, wins: 1, losses: 0 }])
   })
 
   it('erro ao ler dependentes lança (falha fechada)', async () => {
@@ -612,6 +612,6 @@ describe('getDuelHistory: dupla com dois adversários removidos', () => {
     db.duel_seats.push({ id: `${id}-b2`, duel_id: id, side: 'B', seat: 2, profile_id: 's2', status: 'accepted' })
     const h = await getDuelHistory('me')
     expect(h.wins).toBe(1)
-    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', wins: 1, losses: 0 }])
+    expect(h.byOpponent).toEqual([{ opponentId: null, name: 'Jogador removido', avatarUrl: null, wins: 1, losses: 0 }])
   })
 })

@@ -35,6 +35,8 @@ const nextConfig = {
       // depende dessa tolerância. Quem prova que a fonte entrou na função é o
       // `.nft.json` do build (ver "Retrospectiva 2026" em CLAUDE.md), não esta chave.
       '/api/retrospectiva/card/\\[kind\\]': ['./lib/retrospectiva/fonts/**'],
+      // Duelos: o cartão do confronto usa a mesma Sora lida do disco (mesma armadilha acima).
+      '/api/duelos/confronto/\\[adversario\\]/card': ['./lib/retrospectiva/fonts/**'],
     },
   },
   // Identidade da build, inlinada em tempo de build no bundle do cliente E no do

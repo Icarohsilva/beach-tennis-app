@@ -15,7 +15,7 @@ export function HeadToHeadRow({ o }: { o: OpponentTally }) {
   const lead = leaderLabel(o.wins, o.losses)
   const body = (
     <Card className="flex items-center gap-3 p-3">
-      <PlayerAvatar name={o.name} size="md" tone={o.opponentId ? 'brand' : 'slate'} />
+      <PlayerAvatar name={o.name} src={o.avatarUrl} size="md" tone={o.opponentId ? 'brand' : 'slate'} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-white">{o.name}</p>
         <p className={cn('text-xs', TONE[lead.tone])}>{lead.text}</p>

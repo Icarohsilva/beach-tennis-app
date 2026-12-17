@@ -183,11 +183,11 @@ interface OpponentSeat {
 export async function getDuelHistory(userId: string): Promise<{
   wins: number
   losses: number
-  byOpponent: { opponentId: string | null; name: string; wins: number; losses: number }[]
+  byOpponent: { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }[]
   ranked: number
   friendly: number
 }> {
-  const out = { wins: 0, losses: 0, byOpponent: [] as { opponentId: string | null; name: string; wins: number; losses: number }[], ranked: 0, friendly: 0 }
+  const out = { wins: 0, losses: 0, byOpponent: [] as { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }[], ranked: 0, friendly: 0 }
   if (typeof userId !== 'string' || userId === '') return out
   const admin = createAdminClient()
 
@@ -246,13 +246,17 @@ export async function getDuelHistory(userId: string): Promise<{
     if (o.profile_id && o.side !== mySide.get(o.duel_id)) opponentIdsRaw.add(o.profile_id)
   }
   const names = new Map<string, string>()
+  const avatars = new Map<string, string | null>()
   const idList = Array.from(opponentIdsRaw)
   if (idList.length > 0) {
     const asRows = idList.map((id) => ({ profile_id: id, sport: '', format: '', points: 0, wins: 0, losses: 0 }))
-    for (const a of await keepActivePlayers(admin, asRows)) names.set(a.profile_id, a.name)
+    for (const a of await keepActivePlayers(admin, asRows)) {
+      names.set(a.profile_id, a.name)
+      avatars.set(a.profile_id, a.avatarUrl)
+    }
   }
 
-  type Tally = { opponentId: string | null; name: string; wins: number; losses: number }
+  type Tally = { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }
   const tallies = new Map<string, Tally>()
   const REMOVED = 'removed'
   const tally = (key: string, make: () => Tally, won: boolean) => {
@@ -276,10 +280,10 @@ export async function getDuelHistory(userId: string): Promise<{
     for (const o of othersByDuel.get(s.duel_id) ?? []) {
       if (o.side === s.side) continue
       if (o.profile_id && names.has(o.profile_id)) {
-        tally(o.profile_id, () => ({ opponentId: o.profile_id, name: names.get(o.profile_id!)!, wins: 0, losses: 0 }), won)
+        tally(o.profile_id, () => ({ opponentId: o.profile_id, name: names.get(o.profile_id!)!, avatarUrl: avatars.get(o.profile_id!) ?? null, wins: 0, losses: 0 }), won)
       } else if (!removedCounted) {
         removedCounted = true
-        tally(REMOVED, () => ({ opponentId: null, name: REMOVED_PLAYER_NAME, wins: 0, losses: 0 }), won)
+        tally(REMOVED, () => ({ opponentId: null, name: REMOVED_PLAYER_NAME, avatarUrl: null, wins: 0, losses: 0 }), won)
       }
     }
   }

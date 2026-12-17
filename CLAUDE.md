@@ -843,6 +843,19 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   confrontos) e 3 (cartão de compartilhar, no molde da Retrospectiva) ainda não existem; o botão "Novo
   duelo" do detalhe abre o formulário em branco (sem pré-selecionar o adversário). Spec:
   `docs/superpowers/specs/2026-12-17-duelos-confronto-direto-design.md`.
+- **Foto do perfil e cartão do confronto**: `profiles.avatar_url` ganhou quem o preenche
+  (`/perfil/dados` › `AvatarForm`, `features/perfil/avatarActions.ts`): a imagem é reduzida a 512 px no
+  navegador, validada por assinatura (JPEG/PNG/WebP, 1 MB) e sobe por service role para o bucket
+  **público** `avatars` em `<profile_id>/<uuid>.jpg` (caminho aleatório, a troca apaga o objeto antigo; migração
+  `20261217120000_avatars_bucket.sql`, **rodar antes do deploy**). Aparece no ranking, na busca, no convite e nos
+  confrontos (`PlayerAvatar src`, iniciais quando não há foto). Foto de menor cai na mesma revisão jurídica
+  pendente (Duelos não tem idade mínima); a exclusão de conta ainda NÃO apaga os objetos do bucket. O botão
+  **Compartilhar confronto** (`ShareConfrontoButton`) baixa o PNG 1080x1920 de
+  `app/api/duelos/confronto/[adversario]/card` (`features/duelos/confrontoCardImage.tsx`, mesma moldura e Sora da
+  Retrospectiva; 401 antes de tudo, `isUuid`, 404 sem confronto, `Vary: Cookie`). Fotos entram como data URI pelo
+  `loadLogoDataUri` (só Storage do Supabase, PNG/JPEG ≤512 KB; falhou vira iniciais; recusa do Satori refaz sem
+  fotos). O perdedor não leva rótulo, só placar e "Você lidera"/"Ele lidera". `next.config.js` tem a chave de
+  tracing da rota (a Sora lida do disco, a mesma armadilha da Retrospectiva).
 - **Manutenção**: cron diário `duelos-manutencao` (`0 6 * * *`, `features/duelos/maintenance.ts`)
   expira vagas e resultados vencidos, avisa 24h antes e fecha temporada; as mudanças de estado são
   RPCs SQL idempotentes, o TS só envia os avisos. Responde `truncated: true` se estourou o orçamento.

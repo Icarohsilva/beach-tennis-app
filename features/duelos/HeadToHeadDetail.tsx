@@ -11,6 +11,7 @@ import { sportLabel } from '@/lib/arenas/sports'
 import { formatDate } from '@/lib/utils/dateHelpers'
 import { leaderLabel } from '@/lib/duelos/headToHead'
 import { cn } from '@/lib/utils/cn'
+import { ShareConfrontoButton } from '@/features/duelos/ShareConfrontoButton'
 import type { HeadToHead } from '@/features/duelos/rankingQueries'
 
 const TONE = { ahead: 'text-emerald-400', behind: 'text-rose-400', even: 'text-slate-400' } as const
@@ -21,7 +22,7 @@ export function HeadToHeadDetail({ h2h }: { h2h: HeadToHead }) {
     <div className="space-y-5">
       <Card className="bg-gradient-to-br from-brand-600/20 to-surface-card text-center">
         <div className="flex items-center justify-center gap-2">
-          <PlayerAvatar name={h2h.opponent.name} size="md" tone="brand" />
+          <PlayerAvatar name={h2h.opponent.name} src={h2h.opponent.avatarUrl} size="md" tone="brand" />
           <p className="min-w-0 truncate text-sm font-semibold text-white">Você x {h2h.opponent.name}</p>
         </div>
         <p className="mt-3 text-5xl font-extrabold text-brand-400">
@@ -58,6 +59,8 @@ export function HeadToHeadDetail({ h2h }: { h2h: HeadToHead }) {
           ))}
         </div>
       </section>
+
+      <ShareConfrontoButton opponentId={h2h.opponent.id} />
 
       <Link href="/liga/duelos/novo" className="block">
         <Button size="lg" className="w-full">
