@@ -160,6 +160,7 @@ where p.is_platform_admin is not true                      -- nunca o super admi
     select 1 from memberships m2
     where m2.user_id = p.id and m2.organization_id not in (select id from _exclusao_academias_alvo)
   )
+  and not exists (select 1 from duel_profiles dp where dp.profile_id = p.id)  -- nunca quem joga Duelos
 order by p.full_name;
 
 -- 3c. ⚠️ USUÁRIOS PRESERVADOS — LEIA ESTA LISTA.
@@ -283,7 +284,10 @@ begin
       select 1 from memberships m2
       where m2.user_id = p.id
         and m2.organization_id not in (select id from _exclusao_academias_alvo)
-    );
+    )
+    -- nunca quem joga Duelos: os Duelos são da plataforma, não da academia, e apagar o perfil
+    -- levaria junto o ranking dele (mesma regra de platform_delete_organization)
+    and not exists (select 1 from duel_profiles dp where dp.profile_id = p.id);
   get diagnostics n_users = row_count;
   raise notice '% academia(s) e % usuario(s) na mira.', n_orgs, n_users;
 
