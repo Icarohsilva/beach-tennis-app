@@ -32,6 +32,7 @@ describe('duelErrorMessage', () => {
       '20261215120300_duelos_result_rpcs.sql',
       '20261215120400_duelos_blocked_check.sql',
       '20261215120600_duelos_captain_flow.sql',
+      '20261215120700_duelos_extend_on_b1_accept.sql',
     ]
       .map((f) => readFileSync(join(dir, f), 'utf8'))
       .join('\n')

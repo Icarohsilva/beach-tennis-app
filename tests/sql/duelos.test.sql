@@ -1802,3 +1802,63 @@ update duels set status = 'cancelled' where id = pg_temp.y('90');
 select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '01', '07', null), 'DUEL_NOT_JOINABLE');
 select pg_temp.expect_error(format('select * from duel_invite_seat(%L, %L, %L, null, now())',
   gen_random_uuid(), pg_temp.y('01'), pg_temp.y('02')), 'DUEL_SEAT_NOT_FOUND');
+
+-- ===========================================================================================
+-- o aceite da B1 de uma dupla dá ao capitão adversário 72 h para chamar o parceiro: o duelo não
+-- expira pelo cron entre o aceite da B1 e o convite da B2 (20261215120700_duelos_extend_on_b1_accept.sql)
+-- ===========================================================================================
+-- o teste reaplica 20261215120200 mais acima (idempotência), o que devolve o corpo antigo de
+-- duel_refresh_status: reaplica a 120700 aqui, que também prova que ela roda duas vezes
+\ir ../../supabase/migrations/20261215120700_duelos_extend_on_b1_accept.sql
+-- 91 (aceite por link), 92 (aceite de convite por busca), 93 (A2 aceita com a B1 ainda aberta):
+-- todos com o prazo do duelo já vencido; só a vaga a aceitar tem convite vivo
+do $$
+declare d text;
+begin
+  foreach d in array array['91', '92', '93'] loop
+    insert into duels (id, sport, format, created_by, expires_at)
+      values (pg_temp.y(d), 'padel', 'doubles', pg_temp.y('01'), now() - interval '18 hours');
+    insert into duel_seats (duel_id, side, seat, role, profile_id, status)
+    select pg_temp.y(d), x.side, x.seat, x.role,
+           case when x.side = 'A' and x.seat = 1 then pg_temp.y('01') end,
+           case when x.side = 'A' and x.seat = 1 then 'accepted' else 'open' end
+      from (values ('A', 1, 'captain'), ('A', 2, 'partner'), ('B', 1, 'captain'), ('B', 2, 'partner')) x(side, seat, role);
+  end loop;
+  update duel_seats set invite_token = 'tok-y91-b1', expires_at = now() + interval '1 hour'
+   where duel_id = pg_temp.y('91') and side = 'B' and seat = 1;
+  update duel_seats set profile_id = pg_temp.y('03'), status = 'invited', expires_at = now() + interval '1 hour'
+   where duel_id = pg_temp.y('92') and side = 'B' and seat = 1;
+  update duel_seats set invite_token = 'tok-y93-a2', expires_at = now() + interval '1 hour'
+   where duel_id = pg_temp.y('93') and side = 'A' and seat = 2;
+end $$;
+do $$ begin
+  perform * from duel_claim_seat('tok-y91-b1', pg_temp.y('02'));
+  perform * from duel_respond_seat(
+    (select id from duel_seats where duel_id = pg_temp.y('92') and side = 'B' and seat = 1), pg_temp.y('03'), true);
+  perform * from duel_claim_seat('tok-y93-a2', pg_temp.y('04'));
+end $$;
+do $$ begin
+  assert (select expires_at >= now() + interval '71 hours' from duels where id = pg_temp.y('91')),
+    'aceite da B1 por link não estendeu o prazo do duelo';
+  assert (select expires_at >= now() + interval '71 hours' from duels where id = pg_temp.y('92')),
+    'aceite da B1 por busca não estendeu o prazo do duelo';
+  assert (select expires_at < now() from duels where id = pg_temp.y('93')),
+    'aceite da A2 com a B1 aberta não deveria estender o prazo';
+end $$;
+-- o cron do dia seguinte (12 h depois): 91 e 92 seguem esperando o parceiro; 93 expira
+do $$ begin
+  perform * from duel_expire_stale_seats(now() + interval '12 hours', 200);
+  assert (select status from duels where id = pg_temp.y('91')) = 'pending_seats', 'o cron matou o duelo 91';
+  assert (select status from duels where id = pg_temp.y('92')) = 'pending_seats', 'o cron matou o duelo 92';
+  assert (select status from duels where id = pg_temp.y('93')) = 'expired', 'o duelo 93 deveria expirar';
+end $$;
+-- a B2 convidada depois do aceite da B1 agenda o duelo normalmente
+do $$ begin
+  perform * from duel_invite_seat((select id from duel_seats where duel_id = pg_temp.y('91') and side = 'B' and seat = 2),
+                                  pg_temp.y('02'), null, 'tok-y91-b2', now());
+  perform * from duel_invite_seat((select id from duel_seats where duel_id = pg_temp.y('91') and side = 'A' and seat = 2),
+                                  pg_temp.y('01'), null, 'tok-y91-a2', now());
+  perform * from duel_claim_seat('tok-y91-b2', pg_temp.y('05'));
+  perform * from duel_claim_seat('tok-y91-a2', pg_temp.y('06'));
+  assert (select status from duels where id = pg_temp.y('91')) = 'scheduled', 'o 91 deveria agendar';
+end $$;

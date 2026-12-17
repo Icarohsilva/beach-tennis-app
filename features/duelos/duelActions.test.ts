@@ -1055,6 +1055,52 @@ describe('respondToSeat em dupla: quem é avisado', () => {
   })
 })
 
+describe('respondToSeat na mista: o gênero de quem aceita', () => {
+  /** Mista minha (eu homem na A1) com a A2 convidada por busca para OTHER, ainda no prazo. */
+  function mixedInvite(otherGender: 'M' | 'F' | null) {
+    const { a2 } = doublesDuel('mixed')
+    Object.assign(a2, { profile_id: OTHER, status: 'invited', invited_by: ME, expires_at: IN_72H })
+    setGender(ME, 'M')
+    setGender(OTHER, otherGender)
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OTHER } as never)
+    rpcResult = { data: [{ duel_id: 'duel-1', scheduled: false }], error: null }
+    return a2
+  }
+
+  it('aceitar com o gênero errado é recusado antes da RPC', async () => {
+    const a2 = mixedInvite('M')
+    const r = await respondToSeat(a2.id as string, true)
+    expect(r.error).toMatch(/jogadora/)
+    expect(rpcCalls).toHaveLength(0)
+    expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('aceitar sem gênero pede para preencher', async () => {
+    const a2 = mixedInvite(null)
+    expect((await respondToSeat(a2.id as string, true)).error).toBe('Preencha o gênero para jogar mista.')
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('com o gênero que falta, aceita pela RPC', async () => {
+    const a2 = mixedInvite('F')
+    expect((await respondToSeat(a2.id as string, true)).error).toBeUndefined()
+    expect(rpcCalls.map((c) => c.fn)).toEqual(['duel_respond_seat'])
+  })
+
+  it('recusar não confere gênero', async () => {
+    const a2 = mixedInvite('M')
+    expect((await respondToSeat(a2.id as string, false)).error).toBeUndefined()
+    expect(rpcCalls).toHaveLength(1)
+  })
+
+  it('leitura que falha recusa o aceite (falha fechada), sem chamar a RPC', async () => {
+    const a2 = mixedInvite('F')
+    fails.push({ table: 'profiles', op: 'select', message: 'boom' })
+    expect((await respondToSeat(a2.id as string, true)).error).toBeTruthy()
+    expect(rpcCalls).toHaveLength(0)
+  })
+})
+
 // ---------------------------------------------------------------------------
 
 describe('respondToSeat', () => {

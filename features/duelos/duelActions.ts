@@ -668,6 +668,44 @@ export async function createSeatLink(input: {
 // ---------------------------------------------------------------------------
 
 /**
+ * Mista: quem aceita o convite por busca ainda cabe no lado da vaga? O gênero foi conferido no
+ * convite, mas pode ter mudado desde então; a mesma régua do aceite por link (`acceptInvite`).
+ * Vaga que não é desta pessoa ou duelo que não é misto: `null` (a RPC responde). Leitura que falha
+ * recusa (falha fechada).
+ */
+async function respondMixedError(admin: Admin, seatId: string, userId: string): Promise<string | null> {
+  const { data: seatData, error: seatError } = await admin
+    .from('duel_seats')
+    .select('duel_id')
+    .eq('id', seatId)
+    .eq('profile_id', userId)
+    .maybeSingle()
+  if (seatError) {
+    logFailure('respond.mixed.seat', seatError, { seatId })
+    return DUEL_GENERIC_ERROR
+  }
+  const duelId = (seatData as { duel_id?: string } | null)?.duel_id
+  if (!duelId) return null
+  const { duel, failed } = await readDuel(admin, duelId)
+  if (failed) return DUEL_GENERIC_ERROR
+  if (duel?.format !== 'mixed') return null
+  const { seats, failed: seatsFailed } = await readSeats(admin, duelId)
+  if (seatsFailed) return DUEL_GENERIC_ERROR
+  const seat = seats.find((x) => x.id === seatId)
+  if (!seat) return null
+  const mate = sideMate(seats, seat, new Date())
+  try {
+    const ids = mate?.profile_id ? [userId, mate.profile_id] : [userId]
+    const genders = await readGenders(admin, ids)
+    const present = mate?.profile_id ? [genders.get(mate.profile_id) ?? null] : []
+    return mixedJoinError(present, genders.get(userId) ?? null)
+  } catch (e) {
+    logFailure('respond.mixed.gender', e, { seatId })
+    return DUEL_GENERIC_ERROR
+  }
+}
+
+/**
  * Aceita ou recusa o convite recebido por busca. A decisão é toda da RPC `duel_respond_seat`
  * (trava o duelo, confere dono da vaga, prazo e estado, e agenda o duelo quando todas as vagas
  * estão aceitas); aqui só entra a pessoa da sessão e o aviso. Quem é avisado: na recusa, quem
@@ -681,6 +719,10 @@ export async function respondToSeat(seatId: string, accept: boolean): Promise<{ 
   if (typeof accept !== 'boolean') return { error: duelErrorMessage('DUEL_ANSWER_REQUIRED') }
 
   const admin = createAdminClient()
+  if (accept) {
+    const genderError = await respondMixedError(admin, seatId, user.id)
+    if (genderError) return { error: genderError }
+  }
   const { data, error } = await admin.rpc('duel_respond_seat', {
     p_seat: seatId,
     p_profile: user.id,
