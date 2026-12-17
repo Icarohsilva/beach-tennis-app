@@ -43,6 +43,7 @@ const BLOCOS = [
   'duelos-home',
   'duelos-novo',
   'duelos-detalhe',
+  'duelos-dupla',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */

@@ -333,7 +333,7 @@ const DUELO_PLACAR = duelo({
 const DUELO_ABERTO = duelo({ id: 'd3', status: 'scheduled', seats: [SEAT_EU, SEAT_ADV] })
 
 const DUELOS_PRECISA: PendingItem[] = [
-  { kind: 'invite', duel: DUELO_CONVITE, seatId: 's-i', deadline: '2026-12-18T15:00:00.000Z', opponentName: NOME_60 },
+  { kind: 'invite', duel: DUELO_CONVITE, seatId: 's-i', deadline: '2026-12-18T15:00:00.000Z', opponentName: NOME_60, asPartner: false },
   { kind: 'confirm', duel: DUELO_PLACAR, deadline: '2026-12-18T15:00:00.000Z', myScore: 10, theirScore: 8, opponentName: NOME_60 },
 ]
 
@@ -356,6 +356,49 @@ const DUELO_PARA_REENVIAR = duelo({
   status: 'pending_seats',
   seats: [SEAT_EU, vaga({ id: 's-o', side: 'B', status: 'open', hasLink: true })],
 })
+
+// Dupla e mista: 4 vagas com nomes de 60 letras. (1) o criador olha: parceiro aceito, capitão
+// adversário aceito e o parceiro dele com convite pendente; (2) o criador olha com a própria vaga de
+// parceiro aberta (botões de convite) e a B2 fechada até a B1 aceitar; (3) o capitão adversário olha
+// a B2 recusada, que reabre para ele.
+const VENCE = '2026-12-18T15:00:00.000Z'
+const DUPLA_PENDENTE = duelo({
+  id: 'd6',
+  format: 'mixed',
+  status: 'pending_seats',
+  seats: [
+    vaga({ id: 'dA1', side: 'A', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'dA2', side: 'A', seat: 2, profileId: 'p1', name: NOME_60 }),
+    vaga({ id: 'dB1', side: 'B', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 'dB2', side: 'B', seat: 2, profileId: 'p2', name: NOME_60, status: 'invited', expiresAt: VENCE }),
+  ],
+})
+const DUPLA_FECHADA = duelo({
+  id: 'd7',
+  format: 'doubles',
+  status: 'pending_seats',
+  seats: [
+    vaga({ id: 'fA1', side: 'A', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'fA2', side: 'A', seat: 2, status: 'open' }),
+    vaga({ id: 'fB1', side: 'B', profileId: 'adv', name: NOME_60, status: 'invited', expiresAt: VENCE }),
+    vaga({ id: 'fB2', side: 'B', seat: 2, status: 'open' }),
+  ],
+})
+const DUPLA_CAPITAO = duelo({
+  id: 'd8',
+  format: 'doubles',
+  status: 'pending_seats',
+  createdBy: 'adv',
+  seats: [
+    vaga({ id: 'cA1', side: 'A', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 'cA2', side: 'A', seat: 2, profileId: 'p1', name: NOME_60 }),
+    vaga({ id: 'cB1', side: 'B', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'cB2', side: 'B', seat: 2, profileId: 'p2', name: NOME_60, status: 'declined' }),
+  ],
+})
+const DUPLA_PRECISA: PendingItem[] = [
+  { kind: 'invite', duel: DUPLA_PENDENTE, seatId: 'dB2', deadline: VENCE, opponentName: NOME_60, asPartner: true },
+]
 
 export default function BancadaResponsiva() {
   if (process.env.NODE_ENV === 'production') notFound()
@@ -635,6 +678,33 @@ export default function BancadaResponsiva() {
             <DuelDetail duel={DUELO_PARA_LANCAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
             <DuelDetail duel={DUELO_PLACAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
             <DuelDetail duel={DUELO_PARA_REENVIAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+          </div>
+        </Bloco>
+
+        {/* Duelos em dupla e mista: novo duelo com "Quem joga", detalhe de 4 vagas e ranking por formato. */}
+        <Bloco nome="duelos-dupla">
+          <div className="space-y-6">
+            <NewDuelForm sports={['beach_tennis', 'padel']} initialFormat="doubles" />
+            <NewDuelForm sports={['beach_tennis', 'padel']} initialFormat="mixed" myGender={null} />
+            <DuelDetail duel={DUPLA_PENDENTE} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUPLA_FECHADA} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUPLA_CAPITAO} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelosHome
+              viewerId={DUELO_EU}
+              nowIso={DUELO_AGORA}
+              season={{ position: 2, total: 1234, points: 1134, wins: 12, losses: 3, pointsToNext: 100 }}
+              seasonBounds={{ startsOn: '2026-10-01', endsOn: '2026-12-31' }}
+              needsYou={DUPLA_PRECISA}
+              others={[DUPLA_FECHADA]}
+              ranking={DUELOS_RANKING}
+              filters={{
+                sport: 'beach_tennis',
+                format: 'mixed',
+                scopeKey: 'br',
+                city: DUELO_CIDADE,
+                arenas: [{ id: 'a1', name: ARENA_60 }],
+              }}
+            />
           </div>
         </Bloco>
       </div>

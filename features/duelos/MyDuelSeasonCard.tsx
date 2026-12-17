@@ -1,13 +1,14 @@
 // features/duelos/MyDuelSeasonCard.tsx
 // "Minha temporada" no topo da home dos Duelos (mockup 1): posição no Brasil, pontos, vitórias,
-// derrotas e quanto falta para subir, no esporte escolhido e no formato simples. As regras de
+// derrotas e quanto falta para subir, no esporte e no formato escolhidos no ranking. As regras de
 // pontuação vêm de `duelRulesText` (espelho da RPC), nunca digitadas aqui. Sem estado: serve à
 // página e à bancada.
 import { Card } from '@/components/ui/Card'
 import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
 import { sportLabel } from '@/lib/arenas/sports'
 import { duelRulesText } from '@/lib/duelos/points'
-import { seasonLabel } from '@/lib/duelos/duelView'
+import { formatLabel, seasonLabel } from '@/lib/duelos/duelView'
+import type { DuelFormat } from '@/lib/duelos/rules'
 
 export interface MySeason {
   position: number | null
@@ -21,11 +22,13 @@ export interface MySeason {
 export function MyDuelSeasonCard({
   season,
   sport,
+  format = 'singles',
   startsOn,
   endsOn,
 }: {
   season: MySeason
   sport: string
+  format?: DuelFormat
   startsOn: string
   endsOn: string
 }) {
@@ -33,7 +36,7 @@ export function MyDuelSeasonCard({
     <div className="space-y-2">
       <Card className="bg-gradient-to-br from-brand-600/20 to-surface-card">
         <p className="text-xs uppercase tracking-wide text-slate-400">
-          Temporada {seasonLabel(startsOn, endsOn)} · {sportLabel(sport)} · Simples
+          Temporada {seasonLabel(startsOn, endsOn)} · {sportLabel(sport)} · {formatLabel(format)}
         </p>
         {season.position ? (
           <p className="mt-1 text-3xl font-extrabold text-brand-400">

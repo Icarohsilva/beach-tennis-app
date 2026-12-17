@@ -8,7 +8,8 @@ import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PlayerAvatar } from '@/features/torneios/PlayerAvatar'
-import { DUEL_LIMITS } from '@/lib/duelos/rules'
+import type { Gender } from '@/types'
+import { DUEL_LIMITS, type DuelFormat } from '@/lib/duelos/rules'
 import type { DuelPlayerCard } from '@/lib/duelos/search'
 import { searchPlayers } from '@/features/duelos/duelActions'
 
@@ -32,11 +33,19 @@ export function DuelPlayerCardView({ player, action }: { player: DuelPlayerCard;
   )
 }
 
+/**
+ * `format` vai à busca como está; `needGender` (mista) faz a busca listar só o gênero que falta no
+ * lado da vaga. O servidor confere tudo de novo ao convidar.
+ */
 export function PlayerSearchField({
   sport,
+  format = 'singles',
+  needGender = null,
   onPick,
 }: {
   sport: string
+  format?: DuelFormat
+  needGender?: Gender | null
   onPick: (player: DuelPlayerCard) => void
 }) {
   const [term, setTerm] = useState('')
@@ -48,6 +57,7 @@ export function PlayerSearchField({
   useEffect(() => {
     const clean = term.trim()
     if (Array.from(clean).length < DUEL_LIMITS.searchMinChars) {
+      seq.current++ // uma busca já em voo para o termo anterior não pode mais pintar a lista
       setPlayers([])
       setError('')
       setLoading(false)
@@ -56,7 +66,7 @@ export function PlayerSearchField({
     const mine = ++seq.current
     setLoading(true)
     const t = setTimeout(async () => {
-      const r = await searchPlayers({ sport, format: 'singles', term: clean })
+      const r = await searchPlayers({ sport, format, term: clean, ...(needGender ? { needGender } : {}) })
       if (mine !== seq.current) return // resposta velha: a pessoa já digitou outra coisa
       setLoading(false)
       if (r.error) {
@@ -68,7 +78,7 @@ export function PlayerSearchField({
       }
     }, DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [term, sport])
+  }, [term, sport, format, needGender])
 
   const searched = Array.from(term.trim()).length >= DUEL_LIMITS.searchMinChars
 

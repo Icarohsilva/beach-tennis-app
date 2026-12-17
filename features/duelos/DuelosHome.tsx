@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { sportLabel } from '@/lib/arenas/sports'
-import { statusLabel } from '@/lib/duelos/rules'
+import { statusLabel, type DuelFormat } from '@/lib/duelos/rules'
 import type { DuelPlayerCard } from '@/lib/duelos/search'
 import { effectiveDuelStatus, formatLabel, opponentsOf, type DuelInfo, type PendingItem } from '@/lib/duelos/duelView'
 import { MyDuelSeasonCard, type MySeason } from '@/features/duelos/MyDuelSeasonCard'
@@ -23,17 +23,27 @@ export interface DuelosHomeProps {
   needsYou: PendingItem[]
   others: DuelInfo[]
   ranking: DuelPlayerCard[]
-  filters: { sport: string; scopeKey: string; city: string | null; arenas: { id: string; name: string }[] }
+  filters: {
+    sport: string
+    format?: DuelFormat
+    scopeKey: string
+    city: string | null
+    arenas: { id: string; name: string }[]
+  }
 }
 
 function OpenDuelRow({ duel, viewerId, now }: { duel: DuelInfo; viewerId: string; now: Date }) {
-  const opponent = opponentsOf(duel, viewerId)[0]
+  // só o lado de lá: em dupla, o parceiro também é "outro jogador" mas não é adversário
+  const mySide = duel.seats.find((s) => s.profileId === viewerId)?.side ?? 'A'
+  const rivals = opponentsOf(duel, viewerId)
+    .filter((s) => s.side !== mySide)
+    .map((s) => s.name ?? 'Jogador')
   return (
     <Link href={`/liga/duelos/${duel.id}`} className="block">
       <Card interactive className="flex flex-col gap-1 xs:flex-row xs:items-center xs:justify-between xs:gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm text-white">
-            {opponent?.name ? `Contra ${opponent.name}` : 'Aguardando adversário'}
+            {rivals.length > 0 ? `Contra ${rivals.join(' + ')}` : 'Aguardando adversário'}
           </p>
           <p className="truncate text-xs text-slate-400">
             {sportLabel(duel.sport)} · {formatLabel(duel.format)}
@@ -50,7 +60,13 @@ export function DuelosHome(p: DuelosHomeProps) {
   const now = new Date(p.nowIso)
   return (
     <div className="space-y-5">
-      <MyDuelSeasonCard season={p.season} sport={p.filters.sport} startsOn={p.seasonBounds.startsOn} endsOn={p.seasonBounds.endsOn} />
+      <MyDuelSeasonCard
+        season={p.season}
+        sport={p.filters.sport}
+        format={p.filters.format}
+        startsOn={p.seasonBounds.startsOn}
+        endsOn={p.seasonBounds.endsOn}
+      />
 
       <Link href="/liga/duelos/novo" className="block">
         <Button size="lg" className="w-full">

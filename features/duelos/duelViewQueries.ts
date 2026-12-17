@@ -14,7 +14,8 @@ import { chunk, fetchAllPages, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
 import { requestCache } from '@/lib/utils/requestCache'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { isDuelSport, type DuelSport, type DuelStatus } from '@/lib/duelos/rules'
-import { canViewDuel, type DuelInfo, type DuelSeatInfo } from '@/lib/duelos/duelView'
+import { canViewDuel, mixedNeedGenders, type DuelInfo, type DuelSeatInfo } from '@/lib/duelos/duelView'
+import type { Gender } from '@/types'
 import { one, type Admin, type PageResult } from '@/features/duelos/standingsField'
 import { REMOVED_PLAYER_NAME } from '@/features/duelos/rankingQueries'
 
@@ -105,9 +106,9 @@ async function loadDuelInfos(admin: Admin, duelIds: string[], viewerId: string):
 
   const people = Array.from(new Set(seats.map((s) => s.profile_id).filter((id): id is string => !!id)))
   const [profiles, duelProfiles] = await Promise.all([
-    inChunks<{ id: string; full_name: string | null; avatar_url: string | null; deleted_at: string | null }>(
+    inChunks<{ id: string; full_name: string | null; avatar_url: string | null; deleted_at: string | null; gender: string | null }>(
       people,
-      (b) => admin.from('profiles').select('id, full_name, avatar_url, deleted_at').in('id', b),
+      (b) => admin.from('profiles').select('id, full_name, avatar_url, deleted_at, gender').in('id', b),
       'view.profiles',
     ),
     inChunks<{ profile_id: string; left_at: string | null }>(
@@ -144,6 +145,19 @@ async function loadDuelInfos(admin: Admin, duelIds: string[], viewerId: string):
       hasLink: s.invite_token !== null,
     })
     seatsByDuel.set(s.duel_id, list)
+  }
+  // Mista: o gênero que cada vaga pede, só para a busca filtrar. O gênero em si não vai à tela.
+  const mixedDuels = new Set(duels.filter((d) => d.format === 'mixed').map((d) => d.id))
+  if (mixedDuels.size > 0) {
+    const genders = new Map<string, Gender | null>(
+      profiles.map((p) => [p.id, p.gender === 'M' || p.gender === 'F' ? p.gender : null]),
+    )
+    const now = new Date()
+    for (const id of Array.from(mixedDuels)) {
+      const list = seatsByDuel.get(id) ?? []
+      const need = mixedNeedGenders(list, genders, now)
+      for (const seat of list) seat.needGender = need.get(seat.id) ?? null
+    }
   }
   const resultByDuel = new Map(results.map((r) => [r.duel_id, r]))
   const pointsByDuel = new Map(points.map((p) => [p.duel_id, p]))
@@ -261,4 +275,17 @@ export async function getMyRankingContext(
     city: ((profile as { city: string | null } | null)?.city ?? '').trim() || null,
     arenas: Array.from(seen, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
   }
+}
+
+/**
+ * O gênero de quem olha (a tela de Desafiar precisa dele na mista: sem gênero não cria, e a busca
+ * do parceiro pede o oposto). `null` = em branco. Só o da própria pessoa.
+ */
+export async function getMyGender(userId: string): Promise<Gender | null> {
+  if (!userId) return null
+  const admin = createAdminClient()
+  const { data, error } = await admin.from('profiles').select('gender').eq('id', userId).maybeSingle()
+  if (error) fail('view.gender', error)
+  const g = (data as { gender: string | null } | null)?.gender
+  return g === 'M' || g === 'F' ? g : null
 }

@@ -62,4 +62,27 @@ describe('PlayerSearchField', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(400) })
     expect(screen.getByRole('alert')).toHaveTextContent('buscar agora')
   })
+
+  it('passa formato e gênero pedido à busca (mista só lista o gênero que falta)', async () => {
+    vi.mocked(searchPlayers).mockResolvedValue({ players: [] })
+    render(<PlayerSearchField sport="padel" format="mixed" needGender="F" onPick={vi.fn()} />)
+    type('ana')
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    expect(searchPlayers).toHaveBeenCalledWith({ sport: 'padel', format: 'mixed', term: 'ana', needGender: 'F' })
+  })
+
+  it('resposta que chega depois de o termo ficar curto é ignorada', async () => {
+    let resolve!: (v: { players: unknown[] }) => void
+    vi.mocked(searchPlayers).mockReturnValue(new Promise((r) => { resolve = r as typeof resolve }) as never)
+    render(<PlayerSearchField sport="padel" onPick={vi.fn()} />)
+    type('ana')
+    await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    expect(searchPlayers).toHaveBeenCalledTimes(1)
+    type('an')
+    await act(async () => {
+      resolve({ players: [{ id: 'p1', name: 'Ana Velha', avatarUrl: null, city: null, sports: [], arenas: [], rank: null }] })
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(screen.queryByText('Ana Velha')).toBeNull()
+  })
 })

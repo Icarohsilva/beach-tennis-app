@@ -1,19 +1,23 @@
 // features/duelos/DuelRankingList.tsx
-// O ranking dos Duelos com os filtros (mockup 1): esporte, formato (só Simples na leva 1) e recorte
-// Brasil/cidade/arena. Os filtros são links (`?esporte=&recorte=`), então a página continua Server
-// Component. Mostra só o cartão público (nome, posição, pontos); a linha de quem olha é destacada.
+// O ranking dos Duelos com os filtros (mockup 1): esporte, formato (Simples, Dupla, Mista) e recorte
+// Brasil/cidade/arena. Os filtros são links (`?esporte=&formato=&recorte=`), então a página continua
+// Server Component. Cada formato tem ranking próprio (dupla não divide pontos: cada um do lado leva
+// o valor inteiro). Mostra só o cartão público (nome, posição, pontos); a linha de quem olha é destacada.
 import Link from 'next/link'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { PlayerAvatar } from '@/features/torneios/PlayerAvatar'
 import { sportEmoji, sportLabel } from '@/lib/arenas/sports'
-import { DUEL_SPORTS } from '@/lib/duelos/rules'
+import { DUEL_SPORTS, type DuelFormat } from '@/lib/duelos/rules'
+import { formatLabel, formatParam } from '@/lib/duelos/duelView'
 import type { DuelPlayerCard } from '@/lib/duelos/search'
 import { cn } from '@/lib/utils/cn'
 
-function href(sport: string, scopeKey: string): string {
+const FORMATS: DuelFormat[] = ['singles', 'doubles', 'mixed']
+
+function href(sport: string, format: DuelFormat, scopeKey: string): string {
   const q = new URLSearchParams({ esporte: sport })
+  if (format !== 'singles') q.set('formato', formatParam(format))
   if (scopeKey !== 'br') q.set('recorte', scopeKey)
   return `/liga/duelos?${q.toString()}`
 }
@@ -30,11 +34,13 @@ function Chip({ to, on, children }: { to: string; on: boolean; children: React.R
 
 export function DuelRankingFilters({
   sport,
+  format = 'singles',
   scopeKey,
   city,
   arenas,
 }: {
   sport: string
+  format?: DuelFormat
   scopeKey: string
   city: string | null
   arenas: { id: string; name: string }[]
@@ -48,18 +54,21 @@ export function DuelRankingFilters({
     <div className="space-y-2">
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {DUEL_SPORTS.map((s) => (
-          <Chip key={s} to={href(s, scopeKey)} on={s === sport}>
+          <Chip key={s} to={href(s, format, scopeKey)} on={s === sport}>
             {sportEmoji(s)} {sportLabel(s)}
           </Chip>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="level">Simples</Badge>
-        <span className="text-xs text-slate-500">Dupla e mista em breve</span>
+      <div className="flex flex-wrap gap-2">
+        {FORMATS.map((f) => (
+          <Chip key={f} to={href(sport, f, scopeKey)} on={f === format}>
+            {formatLabel(f)}
+          </Chip>
+        ))}
       </div>
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {scopes.map((s) => (
-          <Chip key={s.key} to={href(sport, s.key)} on={s.key === scopeKey}>
+          <Chip key={s.key} to={href(sport, format, s.key)} on={s.key === scopeKey}>
             <span className="max-w-[12rem] truncate">{s.label}</span>
           </Chip>
         ))}

@@ -93,4 +93,44 @@ describe('ResultPanel', () => {
     )
     expect(screen.getByText(/\+12 pontos/)).toBeInTheDocument()
   })
+
+  it('confirmar no teto do par não diz "+0 pontos"', async () => {
+    vi.mocked(confirmDuelResult).mockResolvedValue({ points: 0 })
+    render(<ResultPanel duel={duel()} viewerId="bia" now={NOW} />)
+    fireEvent.click(screen.getByRole('button', { name: /^confirmar/i }))
+    expect(await screen.findByText(/não somou pontos/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\+0 pontos/)
+  })
+
+  it('depois do refresh o estado novo do duelo aparece (o aviso de "feito" não gruda)', async () => {
+    vi.mocked(submitDuelResult).mockResolvedValue({})
+    const scheduled = duel({ status: 'scheduled', result: null })
+    const { rerender } = render(<ResultPanel duel={scheduled} viewerId="bia" now={NOW} />)
+    fireEvent.change(screen.getByLabelText(/Ana/), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText(/Você/), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: /enviar para confirmação/i }))
+    expect(await screen.findByText(/placar enviado/i)).toBeInTheDocument()
+    // o servidor devolve o duelo já com o placar pendente lançado pela Bia
+    rerender(
+      <ResultPanel
+        duel={duel({ result: { submittedBy: 'bia', scoreA: 8, scoreB: 10, status: 'pending', confirmBy: inH(72) } })}
+        viewerId="bia"
+        now={NOW}
+      />,
+    )
+    expect(screen.queryByText(/placar enviado/i)).toBeNull()
+    expect(screen.getByText(/aguardando confirmação do adversário/i)).toBeInTheDocument()
+    expect(screen.getByText(/8/)).toBeInTheDocument()
+  })
+
+  it('dupla: cada lado com os dois nomes', () => {
+    const seats = [
+      ...duel().seats,
+      { id: 's3', side: 'A' as const, seat: 2 as const, status: 'accepted' as const, expiresAt: null, profileId: 'davi', name: 'Davi', avatarUrl: null, invitedAt: null, hasLink: false },
+      { id: 's4', side: 'B' as const, seat: 2 as const, status: 'accepted' as const, expiresAt: null, profileId: 'caio', name: 'Caio', avatarUrl: null, invitedAt: null, hasLink: false },
+    ]
+    render(<ResultPanel duel={duel({ format: 'doubles', seats })} viewerId="bia" now={NOW} />)
+    expect(screen.getByText('Ana + Davi')).toBeInTheDocument()
+    expect(screen.getByText('Você + Caio')).toBeInTheDocument()
+  })
 })

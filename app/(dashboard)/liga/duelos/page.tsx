@@ -1,7 +1,8 @@
 // app/(dashboard)/liga/duelos/page.tsx
 // Home dos Duelos: minha temporada, Desafiar, "precisa de você" e o ranking filtrável. Quem ainda
 // não está nos Duelos (nunca entrou, saiu ou tem aceite de versão antiga) vai para o aceite.
-// Filtros do ranking na URL (`?esporte=&recorte=`): a página continua Server Component.
+// Filtros do ranking na URL (`?esporte=&formato=&recorte=`): a página continua Server Component.
+// Parâmetro repetido chega como array; `rankingFilters` usa o primeiro.
 export const dynamic = 'force-dynamic'
 
 import { redirect } from 'next/navigation'
@@ -17,7 +18,7 @@ import { DuelosHome } from '@/features/duelos/DuelosHome'
 export default async function DuelosPage({
   searchParams,
 }: {
-  searchParams: { esporte?: string; recorte?: string }
+  searchParams: { esporte?: string | string[]; recorte?: string | string[]; formato?: string | string[] }
 }) {
   const user = await getAuthUser()
   if (!user) redirect('/login')
@@ -31,8 +32,8 @@ export default async function DuelosPage({
 
   const filters = rankingFilters(searchParams, { sports: profile.sports, city: ctx.city, arenas: ctx.arenas })
   const [season, ranking] = await Promise.all([
-    getMyDuelSeason(user.id, filters.sport, 'singles'),
-    getDuelStandings({ sport: filters.sport, format: 'singles', scope: filters.scope }),
+    getMyDuelSeason(user.id, filters.sport, filters.format),
+    getDuelStandings({ sport: filters.sport, format: filters.format, scope: filters.scope }),
   ])
 
   const now = new Date()
@@ -50,7 +51,13 @@ export default async function DuelosPage({
           needsYou={needsYou}
           others={others}
           ranking={ranking}
-          filters={{ sport: filters.sport, scopeKey: filters.scopeKey, city: ctx.city, arenas: ctx.arenas }}
+          filters={{
+            sport: filters.sport,
+            format: filters.format,
+            scopeKey: filters.scopeKey,
+            city: ctx.city,
+            arenas: ctx.arenas,
+          }}
         />
       </div>
     </div>

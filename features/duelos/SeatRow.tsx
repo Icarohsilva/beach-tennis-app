@@ -1,9 +1,11 @@
 'use client'
 // features/duelos/SeatRow.tsx
 // Uma vaga no detalhe do duelo: quem está nela, o estado lido agora e o prazo. As ações só aparecem
-// para quem o servidor aceitaria: o convidado responde (`viewerActions().answerSeatId`) e o criador
-// convida por busca ou (re)envia o link da vaga aberta ou recusada (`seatCanBeInvited`). Reenviar
-// gera link NOVO (o antigo para de valer) e mostra o painel do WhatsApp.
+// para quem o servidor aceitaria: o convidado responde (`viewerActions().answerSeatId`) e quem
+// convida a vaga (o criador na A2 e na B1; o capitão adversário na B2, depois de aceitar) convida por
+// busca ou (re)envia o link da vaga aberta, recusada ou vencida (`seatCanBeInvited`). Reenviar gera
+// link NOVO (o antigo para de valer) e mostra o painel do WhatsApp. A B2 fica "fechada" até a B1
+// aceitar (`partnerSeatClosed`). Na mista, a busca pede o gênero que falta (`seat.needGender`).
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/ui/Badge'
@@ -13,6 +15,8 @@ import { seatState } from '@/lib/duelos/rules'
 import type { DuelPlayerCard } from '@/lib/duelos/search'
 import {
   dueInText,
+  emptySeatName,
+  partnerSeatClosed,
   seatCanBeInvited,
   seatStateLabel,
   viewerActions,
@@ -30,6 +34,7 @@ const BADGE: Record<string, 'success' | 'warning' | 'default' | 'danger'> = {
   aberta: 'default',
   recusou: 'danger',
   venceu: 'default',
+  fechada: 'default',
 }
 
 export function SeatRow({
@@ -50,12 +55,21 @@ export function SeatRow({
   const [link, setLink] = useState<{ url: string; whatsappUrl: string } | null>(null)
 
   const isMe = seat.profileId === viewerId
-  const label = seatStateLabel(seat, now)
+  const closed = partnerSeatClosed(duel, seat, now)
+  const label = closed ? 'fechada' : seatStateLabel(seat, now)
   const live = seatState({ status: seat.status, expires_at: seat.expiresAt }, now)
   const canAnswer = viewerActions(duel, viewerId, now).answerSeatId === seat.id
   const canInvite = seatCanBeInvited(duel, seat, viewerId, now)
-  const name = isMe ? 'Você' : seat.name ?? (seat.side === 'A' ? 'Seu lado' : 'Adversário')
+  const name = isMe ? 'Você' : seat.profileId ? seat.name ?? 'Jogador' : emptySeatName(duel, seat, viewerId)
   const linkLive = seat.status === 'open' && seat.hasLink && live === 'open'
+  const partnerSeat = seat.seat === 2
+
+  let hint: string | null = null
+  if (closed) hint = 'Aguardando o parceiro do adversário: a vaga abre quando o adversário aceitar.'
+  else if (live === 'invited' || linkLive) hint = `Convite ${dueInText(seat.expiresAt, now)}`
+  else if (canInvite && label === 'recusou') hint = 'Recusou. Convide outra pessoa.'
+  else if (canInvite && label === 'venceu') hint = 'O convite venceu. Convide de novo.'
+  else if (canInvite && partnerSeat) hint = 'Chame alguém para fazer dupla com você.'
 
   async function run(key: string, action: () => Promise<{ error?: string }>) {
     setBusy(key)
@@ -91,9 +105,7 @@ export function SeatRow({
         <PlayerAvatar name={seat.profileId ? name : null} tone={isMe ? 'brand' : 'slate'} />
         <div className="min-w-0 flex-1">
           <p className={isMe ? 'truncate text-sm font-semibold text-white' : 'truncate text-sm text-white'}>{name}</p>
-          {(live === 'invited' || linkLive) && (
-            <p className="text-xs text-slate-400">Convite {dueInText(seat.expiresAt, now)}</p>
-          )}
+          {hint && <p className="text-xs text-slate-400">{hint}</p>}
         </div>
         <Badge variant={BADGE[label] ?? 'default'} className="shrink-0">
           {label}
@@ -114,14 +126,20 @@ export function SeatRow({
       {canInvite && !link && (
         <div className="grid grid-cols-1 gap-2 xs:grid-cols-2">
           <Button size="sm" variant="secondary" loading={busy === 'link'} disabled={busy !== null} onClick={makeLink}>
-            {linkLive ? 'Reenviar link por WhatsApp' : 'Convidar por WhatsApp (link)'}
+            {linkLive
+              ? 'Reenviar link por WhatsApp'
+              : partnerSeat
+                ? 'Chamar parceiro por WhatsApp (link)'
+                : 'Convidar por WhatsApp (link)'}
           </Button>
           <Button size="sm" variant="ghost" aria-pressed={searching} disabled={busy !== null} onClick={() => setSearching((v) => !v)}>
-            Buscar jogador
+            {partnerSeat ? 'Buscar parceiro' : 'Buscar jogador'}
           </Button>
         </div>
       )}
-      {canInvite && searching && !link && <PlayerSearchField sport={duel.sport} onPick={invite} />}
+      {canInvite && searching && !link && (
+        <PlayerSearchField sport={duel.sport} format={duel.format} needGender={seat.needGender ?? null} onPick={invite} />
+      )}
       {link && <SeatLinkPanel url={link.url} whatsappUrl={link.whatsappUrl} />}
 
       {error && (

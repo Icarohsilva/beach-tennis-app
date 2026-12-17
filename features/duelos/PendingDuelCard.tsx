@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { sportLabel } from '@/lib/arenas/sports'
-import { dueInText, formatLabel, type PendingItem } from '@/lib/duelos/duelView'
+import { confirmedPointsText, dueInText, formatLabel, type PendingItem } from '@/lib/duelos/duelView'
 import { respondToSeat } from '@/features/duelos/duelActions'
 import { confirmDuelResult, contestDuelResult } from '@/features/duelos/resultActions'
 
@@ -57,7 +57,7 @@ export function PendingDuelCard({ item, now: nowProp }: { item: PendingItem; now
         <Link href={`/liga/duelos/${d.id}`} className="min-w-0 text-sm text-white hover:text-brand-400">
           {item.kind === 'invite' ? (
             <>
-              <b>{item.opponentName}</b> te desafiou
+              <b>{item.opponentName}</b> {item.asPartner ? 'te chamou para fazer dupla' : 'te desafiou'}
             </>
           ) : (
             <>
@@ -79,7 +79,7 @@ export function PendingDuelCard({ item, now: nowProp }: { item: PendingItem; now
         <div className="grid grid-cols-2 gap-2">
           {item.kind === 'invite' ? (
             <>
-              <Button size="sm" loading={busy === 'yes'} disabled={busy !== null} onClick={() => run('yes', () => respondToSeat(item.seatId, true), () => 'Desafio aceito.')}>
+              <Button size="sm" loading={busy === 'yes'} disabled={busy !== null} onClick={() => run('yes', () => respondToSeat(item.seatId, true), () => (item.asPartner ? 'Convite aceito.' : 'Desafio aceito.'))}>
                 Aceitar
               </Button>
               <Button size="sm" variant="secondary" loading={busy === 'no'} disabled={busy !== null} onClick={() => run('no', () => respondToSeat(item.seatId, false), () => 'Convite recusado.')}>
@@ -93,9 +93,7 @@ export function PendingDuelCard({ item, now: nowProp }: { item: PendingItem; now
                 loading={busy === 'yes'}
                 disabled={busy !== null}
                 onClick={() =>
-                  run('yes', () => confirmDuelResult(d.id), (r) =>
-                    typeof r.points === 'number' ? `Placar confirmado: +${r.points} pontos para você.` : 'Placar confirmado.',
-                  )
+                  run('yes', () => confirmDuelResult(d.id), (r) => confirmedPointsText(r.points))
                 }
               >
                 Confirmar

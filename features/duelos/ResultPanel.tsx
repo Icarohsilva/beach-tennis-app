@@ -3,7 +3,8 @@
 // O placar no detalhe do duelo (spec §7 "Placar"). Duelo agendado: qualquer jogador lança, com os
 // dois campos e a dica do modo. Placar pendente: SÓ quem é do lado oposto a quem lançou confirma
 // ou contesta (`viewerActions`, espelho da RPC); quem lançou e o lado dele esperam. Finalizado:
-// os pontos que o duelo deu a quem olha, lidos do extrato.
+// os pontos que o duelo deu a quem olha, lidos do extrato. Em dupla, cada lado aparece com os dois
+// nomes ("Você + Davi").
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
@@ -13,14 +14,15 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { scoreUnit } from '@/lib/torneios/matchScore'
 import { DUEL_LIMITS } from '@/lib/duelos/rules'
 import { duelScoreHint, validateDuelScore } from '@/lib/duelos/scoring'
-import { dueInText, effectiveDuelStatus, viewerActions, type DuelInfo } from '@/lib/duelos/duelView'
+import {
+  confirmedPointsText,
+  dueInText,
+  effectiveDuelStatus,
+  sideNames,
+  viewerActions,
+  type DuelInfo,
+} from '@/lib/duelos/duelView'
 import { confirmDuelResult, contestDuelResult, submitDuelResult } from '@/features/duelos/resultActions'
-
-function sideName(duel: DuelInfo, side: 'A' | 'B', viewerId: string): string {
-  const seat = duel.seats.find((s) => s.side === side && s.status === 'accepted')
-  if (!seat) return side === 'A' ? 'Lado A' : 'Lado B'
-  return seat.profileId === viewerId ? 'Você' : seat.name ?? 'Jogador'
-}
 
 function pointsText(duel: DuelInfo): string {
   if (!duel.ranked) return 'Amistoso: entra no retrospecto, mas não vale pontos.'
@@ -37,15 +39,20 @@ export function ResultPanel({ duel, viewerId, now }: { duel: DuelInfo; viewerId:
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [error, setError] = useState('')
-  const [done, setDone] = useState('')
+  // O aviso de "feito" vale para o duelo como estava ao agir: quando o refresh traz o estado novo
+  // (placar pendente, pontos do extrato), o aviso sai e a tela mostra o duelo de verdade.
+  const stamp = `${duel.status}|${duel.result?.status ?? ''}|${duel.result?.submittedBy ?? ''}`
+  const [doneAt, setDoneAt] = useState<{ text: string; stamp: string } | null>(null)
+  const done = doneAt && doneAt.stamp === stamp ? doneAt.text : ''
+  const setDone = (text: string) => setDoneAt({ text, stamp })
   const [busy, setBusy] = useState<'submit' | 'confirm' | 'contest' | null>(null)
 
   const actions = viewerActions(duel, viewerId, now)
   const status = effectiveDuelStatus(duel, now)
   const config = { scoring_mode: duel.scoringMode, scoring_target: duel.scoringTarget }
   const unit = scoreUnit(duel.scoringMode)
-  const nameA = sideName(duel, 'A', viewerId)
-  const nameB = sideName(duel, 'B', viewerId)
+  const nameA = sideNames(duel, 'A', viewerId)
+  const nameB = sideNames(duel, 'B', viewerId)
   const r = duel.result
 
   async function submit(e: React.FormEvent) {
@@ -72,7 +79,7 @@ export function ResultPanel({ duel, viewerId, now }: { duel: DuelInfo; viewerId:
     const res = await confirmDuelResult(duel.id)
     setBusy(null)
     if (res.error) return setError(res.error)
-    setDone(typeof res.points === 'number' ? `Placar confirmado: +${res.points} pontos para você.` : 'Placar confirmado.')
+    setDone(confirmedPointsText(res.points))
     router.refresh()
   }
 

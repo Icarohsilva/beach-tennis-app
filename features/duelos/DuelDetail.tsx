@@ -12,7 +12,15 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { sportLabel } from '@/lib/arenas/sports'
 import { statusLabel } from '@/lib/duelos/rules'
 import { duelScoringLabel } from '@/lib/duelos/scoring'
-import { effectiveDuelStatus, formatLabel, opponentsOf, viewerActions, type DuelInfo, type DuelSeatInfo } from '@/lib/duelos/duelView'
+import {
+  effectiveDuelStatus,
+  formatLabel,
+  opponentsOf,
+  pendingSeatsNote,
+  viewerActions,
+  type DuelInfo,
+  type DuelSeatInfo,
+} from '@/lib/duelos/duelView'
 import { cancelDuel } from '@/features/duelos/duelActions'
 import { blockPlayer, reportDuelPlayer } from '@/features/duelos/safetyActions'
 import { PlayerAvatar } from '@/features/torneios/PlayerAvatar'
@@ -173,7 +181,7 @@ export function DuelDetail({ duel, viewerId, nowIso }: { duel: DuelInfo; viewerI
       ))}
 
       {status === 'pending_seats' && (
-        <p className="text-xs text-slate-400">O duelo vale quando o adversário aceitar o convite.</p>
+        <p className="text-xs text-slate-400">{pendingSeatsNote(duel)}</p>
       )}
 
       <ResultPanel duel={duel} viewerId={viewerId} now={now} />
@@ -191,7 +199,9 @@ export function DuelDetail({ duel, viewerId, nowIso }: { duel: DuelInfo; viewerI
 
       {opponents.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Adversário</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {opponents.length > 1 ? 'Adversários' : 'Adversário'}
+          </p>
           {opponents.map((s) => (
             <OpponentCard key={s.id} seat={s} duelId={duel.id} />
           ))}

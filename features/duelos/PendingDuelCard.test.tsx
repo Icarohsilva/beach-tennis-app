@@ -32,7 +32,7 @@ afterEach(cleanup)
 
 describe('PendingDuelCard', () => {
   it('convite: quem desafiou, o prazo real e aceitar/recusar', () => {
-    render(<PendingDuelCard item={{ kind: 'invite', duel, seatId: 's', deadline: inH(69), opponentName: 'Lucas' }} now={NOW} />)
+    render(<PendingDuelCard item={{ kind: 'invite', duel, seatId: 's', deadline: inH(69), opponentName: 'Lucas', asPartner: false }} now={NOW} />)
     expect(screen.getByText(/Lucas/)).toBeInTheDocument()
     expect(screen.getByText(/vence em 69h/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /aceitar/i })).toBeInTheDocument()
@@ -50,5 +50,16 @@ describe('PendingDuelCard', () => {
     expect(screen.getByText(/vence em 6h/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /confirmar/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /contestar/i })).toBeInTheDocument()
+  })
+
+  it('convite de parceiro diz "fazer dupla"', () => {
+    render(
+      <PendingDuelCard
+        item={{ kind: 'invite', duel: { ...duel, format: 'doubles' }, seatId: 's', deadline: inH(20), opponentName: 'Marina', asPartner: true }}
+        now={NOW}
+      />,
+    )
+    expect(screen.getByText(/te chamou para fazer dupla/i)).toBeInTheDocument()
+    expect(screen.queryByText(/te desafiou/i)).toBeNull()
   })
 })
