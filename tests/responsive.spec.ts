@@ -40,6 +40,7 @@ const BLOCOS = [
   'aluno-barra-visitante',
   'aluno-mais',
   'config-lista',
+  'perfil-lista',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -434,6 +435,31 @@ for (const width of LARGURAS) {
         expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
       }
       const linhas = await linhasDeTexto(page, '[data-rig="config-lista"] a span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('perfil-lista: linhas de 44px+, texto em até 2 linhas, valor à direita não corta nem empilha', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="perfil-lista"] a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const valor = el.querySelector('[data-valor]') as HTMLElement | null
+          return {
+            texto: (el.textContent ?? '').slice(0, 30),
+            altura: r.height,
+            cortado: el.scrollWidth > el.clientWidth + 1,
+            valorAltura: valor ? valor.getBoundingClientRect().height : 0,
+          }
+        }),
+      )
+      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(14)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+        // valor de ~12px de fonte: mais de 2 linhas (~32px) é a palavra-por-linha
+        expect(a.valorAltura, `valor de "${a.texto}" empilhou em ${width}px`).toBeLessThanOrEqual(34)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="perfil-lista"] a span span')
       expect(linhas.length).toBeGreaterThan(0)
       linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
     })

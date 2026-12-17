@@ -206,7 +206,7 @@ export async function requestVacation(
     })
   }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 
@@ -415,7 +415,7 @@ export async function cancelVacation(vacationId: string): Promise<{ error?: stri
     .eq('organization_id', orgId)
   if (error) return { error: 'Erro ao cancelar. Tente novamente.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   revalidatePath(`/admin/alunos/${vac.student_id}`)
   revalidatePath('/admin/alunos')
   revalidatePath('/home')

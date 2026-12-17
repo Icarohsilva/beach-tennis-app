@@ -44,7 +44,7 @@ export async function saveMedicalProfile(data: MedicalProfileData): Promise<{ er
   // Liga: preencher a ficha pode ter completado o cadastro.
   if (orgId) await checkProfileComplete(createAdminClient(), orgId, user.id)
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 
@@ -94,6 +94,6 @@ export async function updatePersonalData(data: PersonalData): Promise<{ error?: 
   const { orgId: ligaOrgId } = await activeOrgIdOrError()
   if (ligaOrgId) await checkProfileComplete(createAdminClient(), ligaOrgId, user.id)
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
