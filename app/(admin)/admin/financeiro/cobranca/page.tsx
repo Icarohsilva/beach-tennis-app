@@ -1,4 +1,5 @@
 // app/(admin)/admin/financeiro/cobranca/page.tsx
+import { CobrancaSettingsCard } from '../../configuracoes/MovedCards'
 import { createAdminClient, getCurrentOrgId, requireOwner } from '@/lib/supabase/server'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
@@ -136,6 +137,9 @@ export default async function CobrancaPage() {
           </div>
         )}
       </section>
+
+      {/* A página já é só do dono (requireOwner acima). */}
+      <CobrancaSettingsCard />
     </div>
   )
 }

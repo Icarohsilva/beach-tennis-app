@@ -623,7 +623,7 @@ export async function selfSetSports(sports: string[]): Promise<{ error?: string 
   // Liga: escolher a modalidade pode ter completado o cadastro.
   await checkProfileComplete(admin, orgId, user.id)
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 
@@ -640,7 +640,7 @@ export async function selfSetGender(
   const admin = createAdminClient()
   const { error } = await admin.from('profiles').update({ gender }).eq('id', user.id)
   if (error) return { error: 'Erro ao salvar gênero. Tente novamente.' }
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   return {}
 }
 
@@ -668,7 +668,7 @@ export async function selfSetLigaOptOut(optedOut: boolean): Promise<{ error?: st
 
   if (error) return { error: 'Erro ao salvar preferência.' }
 
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
   revalidatePath('/liga')
   return {}
 }

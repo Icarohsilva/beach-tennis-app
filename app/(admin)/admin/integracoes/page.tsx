@@ -1,5 +1,6 @@
 // app/(admin)/admin/integracoes/page.tsx
-import { createAdminClient, getCurrentOrgId, getCurrentOrg } from '@/lib/supabase/server'
+import { VideoFeedSettingsCard } from '../configuracoes/MovedCards'
+import { createAdminClient, getCurrentOrgId, getCurrentOrg, getStaffContext } from '@/lib/supabase/server'
 import { IntegracoesClient } from './IntegracoesClient'
 import type { OrgIntegrationView, PendingCheckin } from '@/types'
 import { requirePlatformAccess } from '@/lib/billing/guard'
@@ -57,14 +58,20 @@ export default async function IntegracoesPage() {
   const totalpass = integrations.find((i) => i.partner === 'totalpass') ?? null
   const webhookUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/api/webhooks/wellhub`
 
+  const staff = await getStaffContext()
+
   return (
-    <IntegracoesClient
-      wellhub={wellhub}
-      totalpass={totalpass}
-      orgName={orgName}
-      pending={pending}
-      students={students}
-      webhookUrl={webhookUrl}
-    />
+    <div className="space-y-8">
+      <IntegracoesClient
+        wellhub={wellhub}
+        totalpass={totalpass}
+        orgName={orgName}
+        pending={pending}
+        students={students}
+        webhookUrl={webhookUrl}
+      />
+      {/* Professor também abre esta tela; o vídeo das quadras é do dono. */}
+      {staff?.isOwner && <VideoFeedSettingsCard />}
+    </div>
   )
 }

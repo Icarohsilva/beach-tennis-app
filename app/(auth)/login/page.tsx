@@ -5,16 +5,10 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
+import { safeNext, withNext } from '@/lib/auth/safeNext'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
-import { safeNext as sharedSafeNext } from '@/lib/utils/safeNext'
 import { AuthPhotoScreen } from '@/components/auth/AuthPhotoBackground'
-
-/** `next` vem da URL: só caminho desta origem (ver lib/utils/safeNext.ts). */
-function safeNext(raw: string | null): string | null {
-  const v = sharedSafeNext(raw, '')
-  return v || null
-}
 
 function LoginInner() {
   const searchParams = useSearchParams()
@@ -69,7 +63,7 @@ function LoginInner() {
     window.location.href = next ?? (isAdmin ? '/admin/dashboard' : '/home')
   }
 
-  const cadastroHref = inviteCode ? `/cadastro?convite=${encodeURIComponent(inviteCode)}` : '/cadastro'
+  const cadastroHref = withNext(inviteCode ? `/cadastro?convite=${encodeURIComponent(inviteCode)}` : '/cadastro', next)
 
   return (
     <Card>

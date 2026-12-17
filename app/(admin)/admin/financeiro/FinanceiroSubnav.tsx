@@ -3,24 +3,15 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
+import { FINANCEIRO_TABS, isFinanceiroTabActive } from '@/lib/nav/adminNav'
 
-const tabs = [
-  { href: '/admin/financeiro', label: 'Visão geral' },
-  { href: '/admin/financeiro/cobranca', label: 'Cobrança' },
-  { href: '/admin/financeiro/day-use', label: 'Day use' },
-  { href: '/admin/financeiro/planos', label: 'Planos e preços' },
-  { href: '/admin/financeiro/integracoes', label: 'Integrações' },
-]
-
+// As abas vêm do modelo de navegação: o menu lateral do computador mostra as mesmas.
 export function FinanceiroSubnav() {
   const pathname = usePathname()
   return (
     <div className="flex gap-1 border-b border-surface-border overflow-x-auto">
-      {tabs.map((tab) => {
-        const active =
-          tab.href === '/admin/financeiro'
-            ? pathname === tab.href
-            : pathname.startsWith(tab.href)
+      {FINANCEIRO_TABS.map((tab) => {
+        const active = isFinanceiroTabActive(tab.href, pathname)
         return (
           <Link
             key={tab.href}

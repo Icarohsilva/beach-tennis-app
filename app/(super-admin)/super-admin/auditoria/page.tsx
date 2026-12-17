@@ -16,6 +16,7 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   delete_org: 'Academia excluída',
   grant_courts_addon: 'Adicional de quadras liberado',
   revoke_courts_addon: 'Adicional de quadras revogado',
+  remove_from_duelos: 'Removido dos Duelos',
 }
 
 const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
@@ -28,6 +29,7 @@ const AUDIT_STYLE: Record<PlatformAuditAction, string> = {
   delete_org: 'bg-red-600/20 text-red-200',
   grant_courts_addon: 'bg-violet-500/15 text-violet-300',
   revoke_courts_addon: 'bg-amber-500/15 text-amber-300',
+  remove_from_duelos: 'bg-orange-500/15 text-orange-300',
 }
 
 // Resumo legível do payload — evita despejar JSON cru na tela.
@@ -44,6 +46,10 @@ function describe(action: PlatformAuditAction, details: Record<string, unknown>)
   if (action === 'delete_org') {
     const members = details.members
     return typeof members === 'number' ? `${members} vínculo(s) removido(s)` : null
+  }
+  if (action === 'remove_from_duelos') {
+    const n = details.reports_resolved
+    return typeof n === 'number' ? `${n} denúncia(s) resolvida(s)` : null
   }
   return null
 }
@@ -81,7 +87,9 @@ export default async function AuditoriaPage() {
                   {AUDIT_LABEL[e.action] ?? e.action}
                 </span>
                 <div className="min-w-0 flex-1">
-                  {e.organization_id ? (
+                  {e.action === 'remove_from_duelos' ? (
+                    <span className="text-sm font-semibold text-white">Duelos (módulo global)</span>
+                  ) : e.organization_id ? (
                     <Link
                       href={`/super-admin/${e.organization_id}`}
                       className="text-sm font-semibold text-white hover:text-brand-400"

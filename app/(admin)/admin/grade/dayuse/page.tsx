@@ -146,7 +146,7 @@ export default async function AdminDayUsePage() {
               Conectar Mercado Pago
             </Link>
             <Link
-              href="/admin/configuracoes"
+              href="/admin/financeiro/cobranca"
               className="text-xs text-brand-400 hover:text-brand-300"
             >
               Cadastrar chave PIX

@@ -197,5 +197,5 @@ function revalidateStudentPaths(studentId: string) {
   revalidatePath('/admin/alunos')
   revalidatePath('/admin/grade')
   // A lista de dependentes do responsável vive no /perfil dele.
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
 }

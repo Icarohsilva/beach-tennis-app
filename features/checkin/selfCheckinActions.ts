@@ -341,6 +341,8 @@ export async function confirmSelfAttendance(
   }
 
   revalidatePath('/home')
+
+  revalidatePath('/agenda')
   revalidatePath(`/admin/grade/${session.id}`)
 
   return { status: verdict.status, distanceM: verdict.distanceM }

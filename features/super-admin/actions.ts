@@ -44,6 +44,8 @@ export type PlatformAuditAction =
   | 'delete_org'
   | 'grant_courts_addon'
   | 'revoke_courts_addon'
+  // gravada por features/duelos/safetyActions.ts (sem academia)
+  | 'remove_from_duelos'
 
 // A auditoria NUNCA derruba a ação: se o insert falhar, a operação já foi feita
 // e reverter seria pior. Falha vai para o log do servidor.

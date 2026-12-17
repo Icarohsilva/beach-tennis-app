@@ -515,6 +515,7 @@ export async function bookSessionAs(
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   revalidatePath('/aulas')
   return {}
 }
@@ -592,6 +593,7 @@ export async function skipEnrollmentSession(bookingId: string): Promise<{ error?
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   revalidatePath('/aulas')
   return creditWarning ? { error: creditWarning } : {}
 }
@@ -689,6 +691,7 @@ export async function skipEnrollmentNoBooking(classId: string): Promise<{ error?
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   return {}
 }
 
@@ -756,6 +759,7 @@ export async function skipEnrollmentForSession(sessionId: string): Promise<{ err
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   revalidatePath('/aulas')
   return {}
 }
@@ -958,6 +962,7 @@ export async function cancelBookingAs(
 
   revalidatePath('/home')
   revalidatePath('/agendar')
+  revalidatePath('/agenda')
   revalidatePath('/aulas')
   return creditWarning ? { error: creditWarning } : {}
 }

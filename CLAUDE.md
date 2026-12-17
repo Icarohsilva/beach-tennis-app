@@ -90,7 +90,7 @@ Academy/school management app for any activity with classes and students — bea
 | Route Group | Protection | Purpose |
 |---|---|---|
 | `app/(auth)/` | Public | Login, cadastro, recuperar-senha |
-| `app/(dashboard)/` | Authenticated (cookie) + server-side user check | Student-facing UI with `BottomNav` |
+| `app/(dashboard)/` | Authenticated (cookie) + server-side user check | Student-facing UI with `StudentBottomNav` |
 | `app/(admin)/` | Authenticated + role=admin check | Admin panel with sidebar |
 | `app/(super-admin)/` | Authenticated + `profiles.is_platform_admin` | Painel da PLATAFORMA (dona do SaaS) — ver abaixo |
 | `app/experimental/` | Public | Legacy redirect to `/arenas` (a experimental é marcada na vitrine da arena e cria conta) |
@@ -570,7 +570,7 @@ são a fase 2. Spec: [docs/superpowers/specs/2026-12-08-retrospectiva-2026-desig
 - **Palco do deck** ([features/retrospectiva/RetroStage.tsx](features/retrospectiva/RetroStage.tsx))
   sobe por portal para o `<body>`: no app instalado o `PullToRefresh` embrulha a página num `div`
   com `transform`, que vira o bloco de contenção do `position: fixed` (o palco media 375x40) e prende
-  o z-index abaixo da `BottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
+  o z-index abaixo da `StudentBottomNav`. Como sai do `div` que carrega as variáveis `--brand-*`,
   `accentVars(DEFAULT_BRAND_COLOR)` (a escala padrão, areia da logo, e NÃO a da academia) é reposto na raiz. Aberto, a raiz do layout fica `inert` (modais
   `aria-modal`, como o InstallSheet, ficam de fora), o foco vai para o primeiro controle do deck e
   volta a quem o tinha na saída ([features/retrospectiva/stageIsolation.ts](features/retrospectiva/stageIsolation.ts)).
@@ -836,6 +836,164 @@ a ação é um link (`next/link`), embrulhe um `<Button>` dentro do `<Link>` em 
 o `<a>`. Dois botões lado a lado com pesos diferentes (abrir/remover) usam a MESMA forma e
 mudam só a cor.
 
+### Menus do painel admin
+
+O menu do admin tem **um modelo só**, [lib/nav/adminNav.ts](lib/nav/adminNav.ts) (puro e testado):
+14 itens em 4 grupos (Operação, Negócio, Comunidade, Academia), a barra do celular e as 5 abas do
+Financeiro (`FINANCEIRO_TABS`, que o `FinanceiroSubnav` também lê). Três consumidores o leem:
+`AdminSidebar` (computador), `AdminBottomNav` (celular) e o tour (pelo `data-tour` de cada item).
+**Item novo no menu entra ali**, com a `area` que o `canAccessArea` já conhece e, se for da barra,
+um `barLabel`; o layout `app/(admin)/layout.tsx` só chama `buildAdminNav({ isOwner, allowed })`.
+Esconder item do professor é decisão de `lib/org/permissions.ts`, nunca do modelo. Academia
+bloqueada (`allowed: false`) fica sem item nenhum, mas **o Sair não some** (menu lateral e faixa no
+celular).
+
+- **Computador (`md`+)** — `components/nav/AdminSidebar.tsx`: `sticky top-0 h-screen`, cabeçalho e
+  rodapé fixos (nome da pessoa, papel, Ajuda, Sair, links legais) e só a lista do meio rola. O Sair
+  morava no fim de uma coluna longa e exigia rolar a página inteira. Financeiro abre as 5 abas
+  quando a rota é `/admin/financeiro*`.
+- **Celular (`md:hidden`)** — `components/nav/AdminBottomNav.tsx`: pílula flutuante com Início,
+  Alunos, Grade, Quadras + **Mais**, que abre uma folha com Negócio, Comunidade e Academia (Sair no
+  cabeçalho, só a grade rola, Ajuda e Ferramentas como atalhos). Topo do celular: só logo e nome da
+  academia, sem sino. O hambúrguer (`AdminMobileNav`) foi removido.
+- **A folha e o `HelpButton`**: o Ajuda abre modais `fixed inset-0` de dentro da folha, e
+  `backdrop-filter` (`glass`), `transform`, `filter`, `contain` ou `will-change` da folha **ou de
+  qualquer ancestral** viram o bloco de contenção deles: o modal abriria do tamanho da folha. Por
+  isso a folha é **irmã** da pílula (que tem `glass`), nunca filha, e a animação `sheet-up` termina em
+  `transform: none`. O `PullToRefresh` só envolve o layout do **aluno**, então o admin não precisa de
+  portal (ao contrário do `RetroStage`).
+- **Tour**: `TourStep.menu: 'mais'` marca os passos cujo alvo mora na folha (Torneios, Financeiro,
+  Configurações). No celular o `element` de cada passo dispara `tour:admin-menu-open` ou
+  `tour:admin-menu-close` **antes** de medir o alvo, e a folha reage com `flushSync` para o alvo
+  existir no mesmo instante. No computador nenhum evento é disparado.
+- **Bancada**: blocos `admin-barra`, `admin-mais` (quadro com `transform`, que faz dele o bloco de
+  contenção dos `fixed` e simula a tela; 568px de altura, a do iPhone SE) e `admin-menu-lateral`
+  (só `md`+, com um irmão de 2400px para o `sticky` ter o que rolar). O que se mede: alvos de 44px e
+  rótulo em uma linha, atalho da folha não cortado, Sair visível com a folha acima da pílula e só a
+  grade rolando, nenhum ancestral do Ajuda com `transform`/`filter`/`backdrop-filter`/`contain`
+  (estilo calculado, não classe), e o Sair do menu lateral à vista depois de rolar a página.
+
+### Menus do aplicativo do aluno
+
+Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/studentNav.ts) (puro e testado):
+`buildStudentNav({ isStudent, isStaff, isPlatformAdmin })` devolve a barra (`bar`) e a folha (`more`), e
+`activeStudentIndex` diz qual aba acende (o índice `bar.length` é o Mais; `-1` é nenhuma).
+**Item novo no menu entra ali**, e o ícone em `components/nav/studentNavIcons.ts`.
+
+- **Barra** — `components/nav/StudentBottomNav.tsx`: pílula flutuante `glass` (`mx-auto max-w-md`: o
+  app do aluno não tem layout `md`, em tela larga ela não estica) com Home, Agenda, Arena, Duelos +
+  **Mais** (a Liga fica no Mais: o Duelos é global e serve a quem não tem arena); uma cápsula desliza sob a aba ativa. Rota fora da barra acende o Mais (aluno) ou nada
+  (visitante). Montada DEPOIS do `</main>` do layout, irmã do `PullToRefresh` e não filha: o
+  `transform` dele viraria o bloco de contenção dos `fixed`. Por isso não precisa de portal.
+- **Mais** — folha irmã da pílula (mesmo motivo do admin: nada de `glass`/`transform`/`filter` na
+  folha ou num ancestral, senão os modais do `HelpButton` abrem do tamanho dela): cabeçalho com
+  "Ver meu perfil" e **Sair**, grade de atalhos que é a única que rola, e rodapé com Ajuda e links
+  legais. Fecha ao trocar de rota, Esc, toque no fundo, segundo toque e `tour:replay`.
+- **Visitante** (conta sem vínculo de aluno) tem 4 itens (Explorar, Arena, Duelos, Perfil), sem Mais, e a
+  barra do TOPO mantém Plataforma/Ferramentas/Ajuda para ele.
+- **Agenda** (`/agenda`, `features/agenda/AgendaView.tsx`) saiu da `/home`: semana e mês da arena.
+  Home e `/agenda` montam os dados pela mesma `features/agenda/studentAgendaQuery.ts`. Toda action
+  que muda reserva, presença ou férias chama `revalidatePath('/agenda')` ao lado de `/home`.
+- **Tour do aluno** tem 5 passos (`tour-aluno-agenda`, `-arena`, `-mais`...).
+- **Bancada**: blocos `aluno-barra`, `aluno-barra-visitante` e `aluno-mais` (568px, pior caso com
+  professor e plataforma). Mede alvos de 44px, rótulo em uma linha, atalhos sem corte, Sair e
+  "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
+  pílula de no máximo 448px e centrada a 1280px.
+
+### Duelos (`/liga/duelos`)
+
+Desafio entre jogadores de **qualquer arena ou de nenhuma**: simples, dupla e mista, ranking próprio
+de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma tabela leva
+`organization_id`. Spec e plano em `docs/superpowers/specs|plans/2026-12-15-duelos*`.
+
+- **Tabelas** (`20261215120000_duelos.sql`): `duel_seasons`, `duel_profiles`, `duels`, `duel_seats`,
+  `duel_results`, `duel_points` (extrato, a verdade), `duel_standings` (cache), `duel_blocks`,
+  `duel_reports`. RLS ligada **sem nenhuma policy**: só service role. Pontos e standings são escritos
+  **só** por RPCs `security definer` com EXECUTE revogado de public/anon/authenticated; o app chama
+  por `createAdminClient().rpc`. Pontuação é calculada **no SQL** (12 vitória, 3 derrota, +4 de
+  zebra, amistoso 0; teto de 3 duelos valendo por par por mês BRT, acima disso `capped` e 0 ponto).
+  A cópia em `lib/duelos/points.ts`/`scoring.ts` existe para a tela e tem teste de paridade com a migração.
+- **Ordem de travas** (vale para toda RPC nova): trava a linha de `duels` (`for update`, `order by id`
+  se forem vários) **primeiro**, depois vagas e resultado; os advisory locks por jogador de
+  `duel_confirm_result` vêm depois do duelo, em ordem de `profile_id`. Aceite reescreve
+  `invite_token := 'used:'||token`; vaga só é reivindicável com status `open`/`invited` **e**
+  `expires_at` futuro e não nulo (fecha falhando). `duel_refresh_status` estende o prazo do duelo
+  para `greatest(expires_at, now()+72h)` quando a B1 aceita e a B2 ainda não (senão o cron expirava o
+  duelo antes de o capitão chamar o parceiro).
+- **Dupla/mista**: o criador convida A2 e B1; **o capitão adversário (B1) convida o próprio B2**, que
+  fica fechado até a B1 aceitar (`duel_invite_seat`, `lib/duelos/mixed.ts`). Mista exige um homem e
+  uma mulher por lado. Vaga recusada **ou vencida** reabre, por link ou busca.
+- **Consentimento e privacidade**: entrar nos Duelos é opt-in (`enterDuelos`, `DUEL_TERMS_VERSION`, hoje
+  `'2026-12-15-rascunho'`: **texto jurídico é rascunho**). `birth_date` é coletada e **nunca** exibida;
+  só nome, foto, cidade e esporte aparecem (`DUEL_PUBLIC_FIELDS`). Sem idade mínima por decisão do
+  dono: menor de idade exige revisão jurídica (LGPD art. 14) **antes** de divulgar. Busca só entre
+  quem entrou, mínimo 3 letras, 20 resultados; 5 duelos pendentes e 20 convites por dia.
+- **Notificação**: `notifyDuel` após escrita já gravada é sempre best-effort
+  (`.catch((e) => Sentry.captureException(e))`). `notifications.organization_id` agora é nulo.
+- **Manutenção**: cron diário `duelos-manutencao` (`0 6 * * *`, `features/duelos/maintenance.ts`)
+  expira vagas e resultados vencidos, avisa 24h antes e fecha temporada; as mudanças de estado são
+  RPCs SQL idempotentes, o TS só envia os avisos. Responde `truncated: true` se estourou o orçamento.
+- **Segurança**: `blockPlayer`/`reportDuelPlayer` (denúncias em `/super-admin/duelos`, tabela própria
+  `duel_reports`, não a fila de feedback), `removeFromDuelos` do super-admin **não bane** (a pessoa
+  volta ao aceitar os termos). Ids vindos do cliente passam por `isUuid` antes de tocar o banco.
+- **Exclusão de conta**: a exclusão soft (`permanentlyDeleteStudent`) retira a pessoa dos Duelos e
+  apaga `duel_profiles` (birth_date); a exclusão por academia (`platform_delete_organization` e
+  `scripts/excluir-academias.sql`) **preserva** quem tem `duel_profiles`. Quem só joga Duelos ainda
+  não tem caminho de exclusão total: definir o procedimento.
+- **Navegação**: Duelos é página própria, sem seletor Liga | Duelos (o `LigaDuelosTabs` saiu);
+  o Duelos é a aba da barra para TODOS (aluno e visitante) e acende em `/liga/duelos*`; a Liga
+  vai para o Mais (`lib/nav/studentNav.ts`). Sem item no menu do admin.
+- **Decisões aceitas** (ver ledger da revisão): o gênero na mista se deduz da própria regra do formato;
+  corrida residual entre bloqueio e aceite no duelo de um terceiro (milissegundos, os dois só
+  aparecem no mesmo duelo); busca lê o campo inteiro a cada pesquisa (~60 idas ao banco com 10 mil
+  jogadores: mover para view/RPC quando crescer); campeão só entre quem segue ativo.
+- **Antes de lançar**: aplicar as migrações `20261215120000` … `120800` com `supabase db push`
+  **antes** do deploy; revisão jurídica e versão dos termos; teste de fumaça no Supabase real dos
+  filtros com embed (`profiles!inner`, `organizations!inner`) da busca e do ranking; regra de rate
+  limit do Vercel Firewall em `searchPlayers` e nas actions de convite; decidir banimento.
+
+### Perfil do aluno em lista (`/perfil`)
+
+A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e
+testado em [lib/perfil/profileNav.ts](lib/perfil/profileNav.ts): `buildProfileGroups({ hasMembership,
+isDependent, hasPartner })` (grupos Minha conta, Treino e plano, Mais) e `isProfileSlugAvailable`.
+**Seção nova entra ali** e em `app/(dashboard)/perfil/sections.tsx` (`renderProfileSection`, que lê só os
+dados da própria seção; antes a página lia tudo para todos).
+
+- Rotas: `/perfil` (cabeçalho, cartão do bônus da Liga, `ProfileList`, Ferramentas, excluir conta e
+  **Sair** sempre no fim da lista) e `/perfil/[secao]`.
+- Seção que não se aplica ao aluno (`/perfil/dependentes` para dependente, `/perfil/pagamentos` para
+  parceiro) dá **404**, nunca tela vazia. Visitante (sem vínculo) só tem as 5 seções de identidade.
+- Toda action chama `revalidatePath('/perfil', 'layout')`: o `revalidatePath('/perfil')` simples não
+  invalida as rotas filhas, e salvar numa seção mostraria o valor velho ao voltar.
+- Bancada: bloco `perfil-lista` (todas as seções, rótulo de 40 letras, valores à direita): linhas de
+  44px, texto em até 2 linhas, valor sem empilhar a 320/375/414.
+
+### Configurações em hub (`/admin/configuracoes`)
+
+A página única de 11 blocos virou lista (celular) / sub-menu + bloco (computador). Modelo em
+[lib/admin/settingsNav.ts](lib/admin/settingsNav.ts): 6 seções que ficam (Personalização, Vitrine,
+Créditos e cancelamento, Grade automática, Presença pelo aluno, Zona de risco) em 3 grupos, e
+`MOVED_SETTINGS` com os 5 blocos que mudaram de casa. **Seção nova entra ali** e em
+`configuracoes/sections.tsx` (`renderSection`, que lê só as chaves da própria seção).
+
+- Rotas: `/admin/configuracoes` (índice: lista no celular, primeiro bloco no computador, porque
+  `redirect` não enxerga o breakpoint) e `/admin/configuracoes/[secao]`. Slug de bloco que mudou
+  de casa **redireciona** ao destino (link salvo e PWA antigo); slug desconhecido é 404.
+- `requirePlatformAccess` + `requireOwner` ficam no `layout.tsx` **e** em `renderSection`: o layout
+  não reexecuta a cada navegação entre filhas.
+- **Blocos movidos** (cartões em `configuracoes/MovedCards.tsx`): cobrança → Financeiro › Cobrança;
+  check-in Wellhub pelo app → `/admin/wellhub`; vídeo das quadras → Integrações; pesos e cortes da
+  Liga → `/admin/liga` (aparece também com a Liga desligada, que é onde se liga); desconto de
+  torneios → `/admin/torneios`. Liga, Torneios, Integrações e Wellhub **não são só do dono**: o
+  cartão só renderiza para `isOwner`, e as actions (`updateSystemSettings`,
+  `updateTournamentDiscountSettings`, `setAppCheckinEnabled`) usam `requireOwnerAction`
+  (`features/aulas/authGuards.ts`): antes qualquer `admin`, professor inclusive, gravava chamando
+  a action direto.
+- `MovedNotice` ("Mudou de lugar") é temporário: remova quando a base já souber os caminhos novos.
+  `MOVED_SETTINGS` continua servindo aos redirects.
+- Bancada: bloco `config-lista` (alvos de 44px, texto em até 2 linhas, nada cortado a 320px).
+
 ### Design System
 
 Tema escuro azul-marinho com areia dourada (identidade da logo da cúpula geodésica:
@@ -857,7 +1015,7 @@ de propósito: há botão e chip com texto **branco** em `bg-brand-500/600/700`,
 #D9B98C não se lê. O laranja antigo (`#f97316`) continua na allowlist: academia que o
 escolheu explicitamente segue laranja; só quem nunca escolheu cor muda.
 
-UI primitives live in [components/ui/](components/ui/): `Button`, `Card`, `Badge`, `Input`, `BottomNav`. Always use these rather than raw HTML elements for consistency.
+UI primitives live in [components/ui/](components/ui/): `Button`, `Card`, `Badge`, `Input`. Always use these rather than raw HTML elements for consistency.
 
 `CollapsibleCard` ([components/ui/CollapsibleCard.tsx](components/ui/CollapsibleCard.tsx)) é o
 card que abre pelo cabeçalho e **nasce fechado**. É `<details>` nativo, não estado em React:

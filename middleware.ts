@@ -108,7 +108,10 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/dayuse/') ||
     // Reserva pública de quadra (/reservar/[slug]): o link que a arena divulga.
     // Ver a página exige conta só na hora de pagar.
-    pathname.startsWith('/reservar/')
+    pathname.startsWith('/reservar/') ||
+    // Convite de duelo (/duelo/[token]): o link que um jogador manda no WhatsApp. Quem recebe
+    // ainda não tem conta, então ler o desafio e criar a conta têm de abrir sem sessão.
+    pathname.startsWith('/duelo/')
   ) {
     return finalizar(NextResponse.next())
   }
@@ -116,7 +119,10 @@ export function middleware(request: NextRequest) {
   // Protected routes: require a Supabase session cookie.
   // Regra de nomes (fragmentação e code-verifier) em lib/auth/sessionCookies.ts.
   if (!hasSessionCookie(cookieNames)) {
-    return finalizar(NextResponse.redirect(new URL('/login', request.url)))
+    // Guarda de onde a pessoa veio: depois de entrar (ou criar a conta) ela volta para lá.
+    const login = new URL('/login', request.url)
+    if (request.method === 'GET') login.searchParams.set('next', pathname + request.nextUrl.search)
+    return finalizar(NextResponse.redirect(login))
   }
 
   // Admin role check is handled by app/(admin)/layout.tsx (Server Component).

@@ -488,7 +488,7 @@ export async function addDependentSelf(
   }
 
   const { revalidatePath } = await import('next/cache')
-  revalidatePath('/perfil')
+  revalidatePath('/perfil', 'layout')
 
   return { dependentId: (newDep as { id: string }).id }
 }

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duelos — mockups (rascunho)</title>
+<style>
+  :root {
+    --bg: #0b1b33; --card: #13284a; --card2: #1a3560; --border: #24426b;
+    --text: #F3EDE2; --muted: #93a4bd; --sand: #D9B98C; --gold: #a8834f;
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #07111f; color: var(--text); font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 40px 0 4px; color: var(--sand); }
+  p.sub { color: var(--muted); margin: 0 0 16px; max-width: 760px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 340px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .opt { width: 340px; }
+  .opt h3 { margin: 0 0 6px; font-size: 15px; }
+  .opt h3 span { display: inline-block; background: var(--sand); color: #0b1b33; border-radius: 6px; padding: 1px 8px; margin-right: 6px; font-weight: 700; }
+  .tag { font-size: 12px; color: var(--sand); border: 1px solid var(--sand); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+
+  /* barra de navegação (320px = piso do app) */
+  .bar-label { font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  .bar { width: 320px; background: #0e2240; border: 1px solid var(--border); border-radius: 14px; display: flex; justify-content: space-around; align-items: flex-end; padding: 6px 4px 8px; }
+  .nav { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: #64748b; min-width: 52px; }
+  .nav i { font-style: normal; font-size: 18px; filter: grayscale(1) opacity(.7); }
+  .nav.hl { color: var(--sand); } .nav.hl i { filter: none; }
+  .nav.home i { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg,#a8834f,#6e532f); display: flex; align-items: center; justify-content: center; margin-top: -22px; border: 3px solid #0b1b33; filter: none; font-size: 20px; }
+  .nav.gone { opacity: .35; text-decoration: line-through; }
+
+  /* moldura de celular */
+  .phone { width: 340px; background: var(--bg); border: 1px solid var(--border); border-radius: 26px; padding: 14px 14px 12px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .phone .top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .phone h4 { margin: 0 0 8px; font-size: 17px; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+  .seg div { flex: 1; text-align: center; padding: 7px 0; border-radius: 9px; font-size: 13px; color: var(--muted); }
+  .seg .on { background: var(--card2); color: var(--text); font-weight: 600; }
+  .c { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .c.hero { background: linear-gradient(135deg,#16305a,#13284a); }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .big { font-size: 28px; font-weight: 800; color: var(--sand); line-height: 1.1; }
+  .stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .stats b { color: var(--text); }
+  .btn { display: block; text-align: center; border-radius: 12px; padding: 11px; font-weight: 700; font-size: 14px; background: linear-gradient(135deg,#a8834f,#7a5f35); color: #fff; border: 1px solid #c9a46b; box-shadow: 0 4px 12px rgba(168,131,79,.3); }
+  .btn.ghost { background: var(--card2); border: 1px solid var(--border); color: var(--text); box-shadow: none; }
+  .btn.sm { padding: 7px 10px; font-size: 12px; display: inline-block; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btns .btn { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+  .chip.on { background: var(--sand); color: #0b1b33; border-color: var(--sand); font-weight: 700; }
+  .rk { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .rk:first-of-type { border-top: 0; }
+  .rk .n { width: 22px; color: var(--sand); font-weight: 800; }
+  .rk .av { width: 26px; height: 26px; border-radius: 50%; background: var(--card2); border: 1px solid var(--border); flex: none; }
+  .rk .p { margin-left: auto; font-weight: 700; }
+  .rk.me { background: rgba(217,185,140,.08); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+  .pill.ok { background: rgba(74,222,128,.15); color: var(--ok); }
+  .pill.wait { background: rgba(251,191,36,.15); color: var(--warn); }
+  .pill.val { background: rgba(217,185,140,.18); color: var(--sand); }
+  .field { background: #0e2240; border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .slot { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .slot:first-of-type { border-top: 0; }
+  .slot .st { margin-left: auto; }
+  .vs { text-align: center; color: var(--muted); font-size: 12px; margin: 2px 0 8px; letter-spacing: .1em; }
+  .score { display: flex; justify-content: center; gap: 14px; align-items: center; font-size: 34px; font-weight: 800; margin: 8px 0; }
+  .score small { font-size: 12px; font-weight: 400; color: var(--muted); display: block; text-align: center; }
+  .legend { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Duelos — rascunho de telas</h1>
+<p class="sub">Wireframes com dados de exemplo, nas cores do app. Servem para discutir <b>onde o menu fica</b> e <b>como o fluxo se organiza</b>. Nada aqui é arte final.</p>
+
+<!-- ============ 1. MENU ============ -->
+<h2>1 · Onde o Duelos fica no menu</h2>
+<p class="sub">A barra do aluno já usa 320&nbsp;px com 5 itens (no iPhone SE sobram uns 22&nbsp;px). Um sexto item não cabe, então o Duelos precisa entrar dentro de um item existente ou tomar o lugar de um.</p>
+
+<div class="row">
+
+  <div class="opt">
+    <h3><span>A</span>Dentro da Liga <span class="tag" style="margin-left:0">minha escolha</span></h3>
+    <div class="bar-label">Aluno de arena</div>
+    <div class="bar">
+      <div class="nav"><i>🧭</i>Explorar</div>
+      <div class="nav"><i>📍</i>Arena</div>
+      <div class="nav home"><i>🏠</i></div>
+      <div class="nav hl"><i>🏆</i>Liga + Duelos</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <div class="bar-label">Conta sem arena</div>
+    <div class="bar">
+      <div class="nav"><i>🧭</i>Explorar</div>
+      <div class="nav"><i>📍</i>Arena</div>
+      <div class="nav hl"><i>⚔️</i>Duelos</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <p class="note">A aba Liga ganha um seletor <b>Liga | Duelos</b> no topo. A Liga é da arena e o Duelos é global, e o seletor deixa isso explícito. A aba existe mesmo com a Liga desligada pela arena. Quem não tem arena já tem uma barra de 3 itens e ganha o quarto.</p>
+  </div>
+
+  <div class="opt">
+    <h3><span>B</span>Dentro de Arena</h3>
+    <div class="bar-label">Aluno de arena</div>
+    <div class="bar">
+      <div class="nav"><i>🧭</i>Explorar</div>
+      <div class="nav hl"><i>📍</i>Arena + Duelos</div>
+      <div class="nav home"><i>🏠</i></div>
+      <div class="nav"><i>🏆</i>Liga</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <div class="bar-label">Conta sem arena</div>
+    <div class="bar">
+      <div class="nav"><i>🧭</i>Explorar</div>
+      <div class="nav hl"><i>📍</i>Arena + Duelos</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <p class="note">"Arena" hoje é onde ficam os torneios. O seletor seria <b>Torneios | Duelos</b>. Agrupa "tudo que é competir", mas o Duelos não é da arena, e o nome do item fica contraditório.</p>
+  </div>
+
+  <div class="opt">
+    <h3><span>C</span>Item próprio, no lugar do Explorar</h3>
+    <div class="bar-label">Aluno de arena</div>
+    <div class="bar">
+      <div class="nav hl"><i>⚔️</i>Duelos</div>
+      <div class="nav"><i>📍</i>Arena</div>
+      <div class="nav home"><i>🏠</i></div>
+      <div class="nav"><i>🏆</i>Liga</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <div class="bar-label">Conta sem arena</div>
+    <div class="bar">
+      <div class="nav gone"><i>🧭</i>Explorar</div>
+      <div class="nav"><i>📍</i>Arena</div>
+      <div class="nav hl"><i>⚔️</i>Duelos</div>
+      <div class="nav"><i>👤</i>Perfil</div>
+    </div>
+    <p class="note">O Duelos ganha destaque total. Em troca, o Explorar sai da barra e vira atalho na Home e no Perfil. Quem não tem arena perderia a porta principal para achar uma.</p>
+  </div>
+
+</div>
+
+<!-- ============ 2. TELAS ============ -->
+<h2>2 · As telas (considerando a opção A)</h2>
+<p class="sub">Cinco telas cobrem o ciclo inteiro: ver, criar, convidar, aceitar e fechar o placar.</p>
+
+<div class="row">
+
+  <!-- Tela 1: Duelos (home) -->
+  <div class="opt">
+    <h3><span>1</span>Aba Duelos</h3>
+    <div class="phone">
+      <div class="top"><span>9:41</span><span>🔔</span></div>
+      <div class="seg"><div>Liga</div><div class="on">Duelos</div></div>
+
+      <div class="c hero">
+        <div class="lbl">Temporada jan–mar · Beach Tennis · Simples</div>
+        <div class="big">12º <span style="font-size:14px;color:var(--muted);font-weight:400">de 214 · 340 pts</span></div>
+        <div class="stats"><span><b>9</b> vitórias</span><span><b>4</b> derrotas</span><span>faltam <b>12 pts</b> p/ 11º</span></div>
+      </div>
+
+      <div class="btn">⚔️ Desafiar</div>
+
+      <div class="lbl" style="margin-top:14px">Precisa de você</div>
+      <div class="c">
+        <div style="font-size:13px"><b>Lucas</b> te desafiou <span class="pill val">valendo</span></div>
+        <div style="font-size:12px;color:var(--muted)">Beach Tennis · Dupla mista · sáb 18h</div>
+        <div class="btns"><div class="btn sm">Aceitar</div><div class="btn ghost sm">Recusar</div></div>
+      </div>
+      <div class="c">
+        <div style="font-size:13px">Confirmar placar: <b>6 x 4</b> contra Marina</div>
+        <div style="font-size:12px;color:var(--muted)">Ela lançou há 3h · vence em 69h</div>
+        <div class="btns"><div class="btn sm">Confirmar</div><div class="btn ghost sm">Contestar</div></div>
+      </div>
+
+      <div class="lbl" style="margin-top:14px">Ranking</div>
+      <div class="chips"><span class="chip on">Beach Tennis</span><span class="chip">Padel</span></div>
+      <div class="chips"><span class="chip on">Simples</span><span class="chip">Dupla</span><span class="chip">Mista</span><span class="chip">Brasil ▾</span></div>
+      <div class="rk"><span class="n">1</span><span class="av"></span>Rafa Mendes<span class="p">820</span></div>
+      <div class="rk"><span class="n">2</span><span class="av"></span>Júlia Prado<span class="p">790</span></div>
+      <div class="rk"><span class="n">3</span><span class="av"></span>Bruno Tavares<span class="p">755</span></div>
+      <div class="rk me"><span class="n">12</span><span class="av"></span><b>Você</b><span class="p">340</span></div>
+    </div>
+    <p class="note">Primeiro o que exige ação, depois o ranking. O ranking filtra por esporte, formato e recorte (Brasil, cidade ou arena).</p>
+  </div>
+
+  <!-- Tela 2: Novo duelo -->
+  <div class="opt">
+    <h3><span>2</span>Novo duelo (dupla mista)</h3>
+    <div class="phone">
+      <div class="top"><span>‹ Voltar</span><span></span></div>
+      <h4>Novo duelo</h4>
+
+      <div class="lbl">Esporte</div>
+      <div class="chips"><span class="chip on">Beach Tennis</span><span class="chip">Padel</span><span class="chip">Tênis</span><span class="chip">+2</span></div>
+
+      <div class="lbl">Formato</div>
+      <div class="chips"><span class="chip">Simples</span><span class="chip">Dupla</span><span class="chip on">Mista</span></div>
+
+      <div class="lbl">Vale ponto?</div>
+      <div class="chips"><span class="chip on">Valendo ranking</span><span class="chip">Amistoso</span></div>
+
+      <div class="lbl">Contagem do placar</div>
+      <div class="field">Super tie-break de 10 pontos ▾</div>
+
+      <div class="lbl">Quando e onde (opcional)</div>
+      <div class="field">Sábado 18h, Arena Orla, quadra 2</div>
+
+      <div class="lbl">Quem joga</div>
+      <div class="c" style="padding:6px 12px">
+        <div class="slot"><span class="av rk" style="border:0;padding:0"><span class="av"></span></span><span><b>Você</b></span><span class="st pill ok">✓</span></div>
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span><span>Seu parceiro</span><span class="st"><span class="btn sm ghost">🔎 Buscar</span></span></div>
+        <div class="vs">CONTRA</div>
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span><span>Adversário<br><small style="color:var(--muted)">traz o parceiro dele</small></span><span class="st"><span class="btn sm ghost">🔎 Buscar</span></span></div>
+      </div>
+      <div class="btn ghost" style="margin-bottom:8px">📲 Convidar por WhatsApp (gera link)</div>
+      <div class="btn">Criar duelo</div>
+    </div>
+    <p class="note">Em mista, cada lado leva um homem e uma mulher. A busca só mostra o gênero que falta. Em simples só existem duas vagas.</p>
+  </div>
+
+  <!-- Tela 3: Link recebido -->
+  <div class="opt">
+    <h3><span>3</span>Link recebido (sem conta)</h3>
+    <div class="phone">
+      <div class="top"><span>arenaorbi.app/duelo/…</span><span></span></div>
+      <div style="text-align:center;margin:6px 0 12px">
+        <div style="font-size:32px">⚔️</div>
+        <h4 style="margin:4px 0">Marina te desafiou</h4>
+        <div style="color:var(--muted);font-size:13px">Beach Tennis · Dupla mista<br>Valendo ranking · sáb 18h</div>
+      </div>
+      <div class="c" style="font-size:13px">
+        <div class="lbl">Lado dela</div>
+        Marina + Davi
+        <div class="lbl" style="margin-top:8px">Seu lado</div>
+        Você + um parceiro que você traz
+      </div>
+      <div class="c">
+        <div class="lbl">Crie sua conta para aceitar</div>
+        <div class="field">Nome</div>
+        <div class="field">WhatsApp</div>
+        <div class="field">Sexo · Senha</div>
+        <div style="font-size:12px;color:var(--muted);margin:2px 0 8px">☑ Quero aparecer nos Duelos: meu nome, foto, cidade e posição no ranking ficam visíveis para outros jogadores.</div>
+        <div class="btn">Criar conta e aceitar</div>
+      </div>
+      <div style="text-align:center;font-size:13px;color:var(--sand)">Já tenho conta · Entrar</div>
+    </div>
+    <p class="note">Página pública, como a do day use. Quem já tem conta entra e aceita. O consentimento para aparecer nos Duelos acontece aqui.</p>
+  </div>
+
+  <!-- Tela 4: Detalhe / vagas -->
+  <div class="opt">
+    <h3><span>4</span>Detalhe do duelo (vagas)</h3>
+    <div class="phone">
+      <div class="top"><span>‹ Duelos</span><span class="pill wait">Falta 1 vaga</span></div>
+      <h4>Dupla mista · Beach Tennis</h4>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px"><span class="pill val">valendo</span> Super tie-break de 10 · sáb 18h, Arena Orla</div>
+
+      <div class="lbl">Lado de vocês</div>
+      <div class="c" style="padding:4px 12px">
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span><b>Você</b><span class="st pill ok">aceitou</span></div>
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span>Davi<span class="st pill ok">aceitou</span></div>
+      </div>
+      <div class="vs">CONTRA</div>
+      <div class="lbl">Lado adversário</div>
+      <div class="c" style="padding:4px 12px">
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span>Marina<span class="st pill ok">aceitou</span></div>
+        <div class="slot"><span class="av" style="width:26px;height:26px;border-radius:50%;background:var(--card2)"></span><span>Parceiro da Marina<br><small style="color:var(--muted)">convite enviado há 5h</small></span><span class="st pill wait">pendente</span></div>
+      </div>
+      <div class="c" style="font-size:12px;color:var(--muted)">O duelo só vale quando as 4 vagas estão aceitas. O link expira em 67h.</div>
+      <div class="btn ghost">Reenviar link por WhatsApp</div>
+    </div>
+    <p class="note">Cada pessoa vê o estado de todas as vagas. Quem recebe o convite escolhe aceitar ou não, e nada vale sem o aceite dos quatro.</p>
+  </div>
+
+  <!-- Tela 5: Placar -->
+  <div class="opt">
+    <h3><span>5</span>Placar: lançar e confirmar</h3>
+    <div class="phone">
+      <div class="top"><span>‹ Duelo</span><span></span></div>
+      <h4>Resultado</h4>
+      <div class="c">
+        <div class="lbl">Quem lança (qualquer jogador)</div>
+        <div style="font-size:13px;text-align:center">Você + Davi</div>
+        <div class="score">10 <small>x</small> 8</div>
+        <div style="font-size:13px;text-align:center">Marina + Lucas</div>
+        <div class="btn" style="margin-top:10px">Enviar para confirmação</div>
+      </div>
+      <div style="text-align:center;color:var(--muted);font-size:12px;margin:4px 0 10px">— depois, para o outro lado —</div>
+      <div class="c">
+        <div class="lbl">Confirmação · um do outro lado</div>
+        <div style="font-size:13px"><b>Davi</b> lançou: <b>10 x 8</b> para eles.</div>
+        <div style="font-size:12px;color:var(--muted);margin:4px 0">Sem resposta em 72h, o duelo não pontua para ninguém.</div>
+        <div class="btns"><div class="btn sm">Confirmar</div><div class="btn ghost sm">Contestar</div></div>
+      </div>
+      <div class="c" style="font-size:12px;color:var(--muted)">Confirmado: <span style="color:var(--ok)">+14 pts</span> para a dupla vencedora, <span style="color:var(--sand)">+3 pts</span> para a perdedora. O limite de pontos com esse mesmo par de adversários neste mês é 3 duelos.</div>
+    </div>
+    <p class="note">Contestar anula o duelo e ninguém pontua. Não existe árbitro, porque a pessoa pode nem ter arena.</p>
+  </div>
+
+</div>
+
+<p class="legend" style="margin-top:40px">Pontuação do exemplo (+14 e +3) é só ilustrativa. Os valores reais ficam para depois.</p>
+</body>
+</html>

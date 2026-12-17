@@ -31,9 +31,17 @@ const config: Config = {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(300%)' },
         },
+        // Entrada da folha "Mais" do admin. O quadro final é `transform: none` de propósito:
+        // um `transform` que sobrasse na folha viraria bloco de contenção dos modais `fixed`
+        // do Ajuda (eles ficariam presos à caixa dela). Use sempre com `motion-reduce:animate-none`.
+        'sheet-up': {
+          '0%': { transform: 'translateY(16px)', opacity: '0' },
+          '100%': { transform: 'none', opacity: '1' },
+        },
       },
       animation: {
         'nav-progress': 'nav-progress 1.1s ease-in-out infinite',
+        'sheet-up': 'sheet-up 220ms ease-out',
       },
       colors: {
         brand: {

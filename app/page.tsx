@@ -86,6 +86,7 @@ export default function LandingPage() {
             <a href="#como">Como funciona</a>
             <a href="#preco">Preço</a>
             <a href="#faq">FAQ</a>
+            <Link href="/login?next=/liga/duelos" className={s.navAluno} data-umami-event="link-duelos">Duelos</Link>
             <Link href="/arenas" className={s.navAluno} data-umami-event="link-sou-aluno">Sou aluno</Link>
           </div>
           <div className={s.navcta}>
@@ -476,6 +477,8 @@ export default function LandingPage() {
         <div className={s.wrap}>
           <p className={s.footerAluno}>
             Joga em uma arena? <Link href="/arenas" data-umami-event="link-sou-aluno-rodape">Encontre a sua</Link>
+            {' · '}
+            Quer desafiar alguém? <Link href="/login?next=/liga/duelos" data-umami-event="link-duelos-rodape">Entre nos Duelos</Link>
           </p>
         </div>
         <div className={s.wrap} id="legal">

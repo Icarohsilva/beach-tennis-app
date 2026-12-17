@@ -39,6 +39,17 @@ const BLOCOS = [
   'aluguel-balcao',
   'retro-card',
   'retro-org',
+  'admin-barra',
+  'admin-mais',
+  'aluno-barra',
+  'aluno-barra-visitante',
+  'aluno-mais',
+  'config-lista',
+  'duelos-home',
+  'duelos-novo',
+  'duelos-detalhe',
+  'duelos-dupla',
+  'perfil-lista',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -63,6 +74,15 @@ const FAIXA_DO_COMPARTILHAR_PX = 96
 const MOLDURAS_DO_DECK = 3
 // Os 5 cartões do dono, na grade e de novo na coluna de 224px.
 const CARTOES_DO_DONO = 5 * 2
+
+/** Atalhos da folha "Mais" do dono: Negócio (3) + Comunidade (4) + Academia (3). */
+const ATALHOS_DA_FOLHA = 10
+
+/** Atalhos da folha "Mais" do aluno no pior caso (staff e plataforma ligados): 5 + 2. */
+const ATALHOS_DA_FOLHA_ALUNO = 7
+
+/** Tempo da animação de entrada da folha (220 ms) com folga: medir no meio dela erra até 16px. */
+const ESPERA_DA_ANIMACAO_MS = 400
 
 for (const width of LARGURAS) {
   test.describe(`${width}px`, () => {
@@ -217,6 +237,266 @@ for (const width of LARGURAS) {
       })
     }
 
+
+    // ---- Menu do admin no celular (barra de baixo + folha "Mais") ----
+
+    // A pílula é o alvo de toque mais usado do painel: 44px é o mínimo confortável para o dedo, e
+    // o rótulo de uma linha é o que mantém as cinco colunas iguais (com quebra, "Quadras" desceria
+    // e a coluna ficaria mais alta que as vizinhas).
+    test('barra do admin: cinco alvos de pelo menos 44px e rótulo em uma linha', async ({ page }) => {
+      const alvos = page.locator('[data-rig="admin-barra"] nav :is(a, button)')
+      await expect(alvos).toHaveCount(5)
+      const caixas = await alvos.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: el.textContent ?? '', largura: r.width, altura: r.height }
+        }),
+      )
+      for (const c of caixas) {
+        expect(c.largura, `"${c.texto}" tem ${c.largura}px de largura em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(c.altura, `"${c.texto}" tem ${c.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="admin-barra"] nav :is(a, button) > span')
+      expect(linhas, 'rótulos da barra encontrados').toHaveLength(5)
+      linhas.forEach((n, i) => expect(n, `rótulo #${i} da barra ocupa ${n} linhas em ${width}px`).toBe(1))
+    })
+
+    // O ponto cego: atalho de grade com palavra comprida NÃO quebra no meio (sem `break-words`),
+    // ele passa da caixa do atalho. `scrollWidth` do atalho (e não do rótulo, que cresce junto
+    // com o texto) é o que acusa isso, e é por isso que o defeito aparece aqui e não em produção.
+    test('Mais do admin: rótulo de atalho nunca é cortado nem quebra a palavra', async ({ page }) => {
+      const atalhos = await page.$$eval('[data-rig="admin-mais"] [data-sheet-scroll] a', (els) =>
+        els.map((el) => ({ texto: el.textContent ?? '', cortado: el.scrollWidth > el.clientWidth + 1 })),
+      )
+      expect(atalhos, 'atalhos da folha encontrados').toHaveLength(ATALHOS_DA_FOLHA)
+      for (const a of atalhos) expect(a.cortado, `"${a.texto}" passa da caixa do atalho em ${width}px`).toBe(false)
+
+      const linhas = await linhasDeTexto(page, '[data-rig="admin-mais"] [data-sheet-scroll] a > span')
+      expect(linhas, 'rótulos de atalho medidos').toHaveLength(ATALHOS_DA_FOLHA)
+      linhas.forEach((n, i) => expect(n, `atalho #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    // O defeito que motivou tudo: o Sair no fim de uma lista longa. Aqui ele mora no cabeçalho da
+    // folha, e só a grade rola. O viewport é posto na altura do quadro (568, iPhone SE) porque a
+    // folha limita a própria altura em `100dvh`; em 900px de viewport a folha caberia inteira e
+    // a "grade que rola" não rolaria nada.
+    test('Mais do admin: Sair visível, folha acima da pílula e só a grade rola', async ({ page }) => {
+      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
+      await page.waitForTimeout(ESPERA_DA_ANIMACAO_MS)
+      const m = await page.evaluate(() => {
+        const bloco = document.querySelector('[data-rig="admin-mais"]')!
+        const tela = bloco.querySelector('[data-rig-tela]')!.getBoundingClientRect()
+        const folha = bloco.querySelector<HTMLElement>('[role="dialog"]')!
+        const caixaFolha = folha.getBoundingClientRect()
+        const pilula = bloco.querySelector('nav')!.getBoundingClientRect()
+        const sair = Array.from(folha.querySelectorAll('button'))
+          .find((b) => b.textContent?.trim() === 'Sair')!
+          .getBoundingClientRect()
+        const grade = folha.querySelector<HTMLElement>('[data-sheet-scroll]')!
+        return {
+          larguraDaTela: window.innerWidth,
+          tela: { topo: tela.top, base: tela.bottom },
+          folha: { topo: caixaFolha.top, base: caixaFolha.bottom },
+          pilulaTopo: pilula.top,
+          sair: { esq: sair.left, dir: sair.right, topo: sair.top, base: sair.bottom },
+          grade: { conteudo: grade.scrollHeight, caixa: grade.clientHeight },
+          folhaRola: folha.scrollHeight - folha.clientHeight,
+        }
+      })
+      const onde = `@ ${width}x${ALTURA_CELULAR_BAIXO}: ${JSON.stringify(m)}`
+      expect(m.sair.esq, `Sair sai pela esquerda ${onde}`).toBeGreaterThanOrEqual(0)
+      expect(m.sair.dir, `Sair sai pela direita ${onde}`).toBeLessThanOrEqual(m.larguraDaTela)
+      expect(m.sair.topo, `Sair acima do quadro ${onde}`).toBeGreaterThanOrEqual(m.tela.topo)
+      expect(m.sair.base, `Sair abaixo do pé do quadro ${onde}`).toBeLessThanOrEqual(m.tela.base)
+      expect(m.folha.topo, `folha sai pelo topo do quadro ${onde}`).toBeGreaterThanOrEqual(m.tela.topo)
+      expect(m.folha.base, `folha cobre a pílula ${onde}`).toBeLessThanOrEqual(m.pilulaTopo + 1)
+      expect(m.grade.conteudo, `a grade deveria ter mais conteúdo que caixa ${onde}`).toBeGreaterThan(m.grade.caixa)
+      expect(m.folhaRola, `a folha inteira rola (cabeçalho e rodapé deviam ficar parados) ${onde}`).toBeLessThanOrEqual(1)
+    })
+
+    // O `HelpButton` abre modais `fixed inset-0` de dentro da folha. `transform`, `filter`,
+    // `backdrop-filter`, `contain` (e `will-change` deles) em QUALQUER ancestral viram o bloco
+    // de contenção desses modais, e o modal abriria do tamanho da folha, preso. Os testes
+    // unitários leem classes; este lê o estilo calculado, que é o que o navegador de fato aplica.
+    test('Mais do admin: nenhum ancestral do Ajuda prende elementos fixos', async ({ page }) => {
+      await page.waitForTimeout(ESPERA_DA_ANIMACAO_MS)
+      const r = await page.evaluate(() => {
+        const bloco = document.querySelector('[data-rig="admin-mais"]')!
+        const tela = bloco.querySelector('[data-rig-tela]')!
+        const ajuda = Array.from(bloco.querySelectorAll('[role="dialog"] button')).find(
+          (b) => b.textContent?.trim() === 'Ajuda',
+        )
+        if (!ajuda) return { achouAjuda: false, chegouNoQuadro: false, presos: [] as string[], niveis: 0 }
+        const presos: string[] = []
+        let niveis = 0
+        let el: Element | null = ajuda.parentElement
+        for (; el && el !== tela; el = el.parentElement) {
+          niveis += 1
+          const e = getComputedStyle(el)
+          const nome = `<${el.tagName.toLowerCase()} ${(el.getAttribute('class') ?? '').split(/\s+/).slice(0, 3).join('.')}>`
+          if (e.transform !== 'none') presos.push(`${nome} transform: ${e.transform}`)
+          if (e.filter !== 'none') presos.push(`${nome} filter: ${e.filter}`)
+          if (e.backdropFilter && e.backdropFilter !== 'none') presos.push(`${nome} backdrop-filter: ${e.backdropFilter}`)
+          if (/paint|layout|strict|content/.test(e.contain)) presos.push(`${nome} contain: ${e.contain}`)
+          if (/transform|filter|perspective/.test(e.willChange)) presos.push(`${nome} will-change: ${e.willChange}`)
+        }
+        return { achouAjuda: true, chegouNoQuadro: el === tela, presos, niveis }
+      })
+      // Sem estes dois, a asserção passaria sobre uma subida que nunca começou ou não terminou.
+      expect(r.achouAjuda, 'botão Ajuda na folha da bancada').toBe(true)
+      expect(r.chegouNoQuadro, 'a subida chegou ao quadro da bancada').toBe(true)
+      expect(r.niveis, 'ancestrais medidos').toBeGreaterThanOrEqual(2)
+      expect(r.presos, `ancestral do Ajuda prende elementos fixos @ ${width}px:\n${r.presos.join('\n')}`).toEqual([])
+    })
+
+    // ---- Barra do aluno (pílula) e folha "Mais" ----
+
+    for (const [bloco, total] of [['aluno-barra', 5], ['aluno-barra-visitante', 4]] as const) {
+      test(`${bloco}: ${total} alvos de pelo menos 44px e rótulo em uma linha`, async ({ page }) => {
+        const alvos = page.locator(`[data-rig="${bloco}"] nav :is(a, button)`)
+        await expect(alvos).toHaveCount(total)
+        const caixas = await alvos.evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect()
+            return { texto: el.textContent ?? '', largura: r.width, altura: r.height }
+          }),
+        )
+        for (const c of caixas) {
+          expect(c.largura, `"${c.texto}" tem ${c.largura}px de largura em ${width}px`).toBeGreaterThanOrEqual(44)
+          expect(c.altura, `"${c.texto}" tem ${c.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+        }
+        const linhas = await linhasDeTexto(page, `[data-rig="${bloco}"] nav :is(a, button) > span`)
+        expect(linhas, 'rótulos da barra encontrados').toHaveLength(total)
+        linhas.forEach((n, i) => expect(n, `rótulo #${i} ocupa ${n} linhas em ${width}px`).toBe(1))
+      })
+    }
+
+    test('Mais do aluno: atalhos sem corte, em até 2 linhas', async ({ page }) => {
+      const atalhos = await page.$$eval('[data-rig="aluno-mais"] [data-sheet-scroll] a', (els) =>
+        els.map((el) => ({ texto: el.textContent ?? '', cortado: el.scrollWidth > el.clientWidth + 1 })),
+      )
+      expect(atalhos, 'atalhos da folha encontrados').toHaveLength(ATALHOS_DA_FOLHA_ALUNO)
+      for (const a of atalhos) expect(a.cortado, `"${a.texto}" passa da caixa do atalho em ${width}px`).toBe(false)
+      const linhas = await linhasDeTexto(page, '[data-rig="aluno-mais"] [data-sheet-scroll] a > span')
+      expect(linhas).toHaveLength(ATALHOS_DA_FOLHA_ALUNO)
+      linhas.forEach((n, i) => expect(n, `atalho #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('Mais do aluno: Sair e Ver meu perfil visíveis, folha acima da pílula, folha não rola', async ({ page }) => {
+      await page.setViewportSize({ width, height: ALTURA_CELULAR_BAIXO })
+      await page.waitForTimeout(ESPERA_DA_ANIMACAO_MS)
+      const m = await page.evaluate(() => {
+        const bloco = document.querySelector('[data-rig="aluno-mais"]')!
+        const tela = bloco.querySelector('[data-rig-tela]')!.getBoundingClientRect()
+        const folha = bloco.querySelector<HTMLElement>('[role="dialog"]')!
+        const caixaFolha = folha.getBoundingClientRect()
+        const pilula = bloco.querySelector('nav')!.getBoundingClientRect()
+        const box = (el: Element) => {
+          const r = el.getBoundingClientRect()
+          return { esq: r.left, dir: r.right, topo: r.top, base: r.bottom }
+        }
+        const sair = Array.from(folha.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Sair')!
+        const perfil = Array.from(folha.querySelectorAll('a')).find((a) => a.textContent?.includes('Ver meu perfil'))!
+        const grade = folha.querySelector<HTMLElement>('[data-sheet-scroll]')!
+        return {
+          larguraDaTela: window.innerWidth,
+          tela: { topo: tela.top, base: tela.bottom },
+          folha: { topo: caixaFolha.top, base: caixaFolha.bottom },
+          pilulaTopo: pilula.top,
+          sair: box(sair),
+          perfil: box(perfil),
+          grade: { conteudo: grade.scrollHeight, caixa: grade.clientHeight },
+          folhaRola: folha.scrollHeight - folha.clientHeight,
+        }
+      })
+      const onde = `@ ${width}x${ALTURA_CELULAR_BAIXO}: ${JSON.stringify(m)}`
+      for (const k of ['sair', 'perfil'] as const) {
+        expect(m[k].esq, `${k} sai pela esquerda ${onde}`).toBeGreaterThanOrEqual(0)
+        expect(m[k].dir, `${k} sai pela direita ${onde}`).toBeLessThanOrEqual(m.larguraDaTela)
+        expect(m[k].topo, `${k} acima do quadro ${onde}`).toBeGreaterThanOrEqual(m.tela.topo)
+        expect(m[k].base, `${k} abaixo do quadro ${onde}`).toBeLessThanOrEqual(m.tela.base)
+      }
+      expect(m.sair.esq, `Sair encosta no perfil ${onde}`).toBeGreaterThanOrEqual(m.perfil.dir)
+      expect(m.folha.topo, `folha sai pelo topo ${onde}`).toBeGreaterThanOrEqual(m.tela.topo)
+      expect(m.folha.base, `folha cobre a pílula ${onde}`).toBeLessThanOrEqual(m.pilulaTopo + 1)
+      // Seis atalhos cabem inteiros em 568px (ao contrário dos 10 do admin): a grade não precisa rolar,
+      // mas, se rolar, é ela, nunca a folha inteira (o cabeçalho com o Sair não pode sair da tela).
+      expect(m.grade.conteudo, `a grade perdeu conteúdo ${onde}`).toBeGreaterThanOrEqual(m.grade.caixa)
+      expect(m.folhaRola, `a folha inteira rola ${onde}`).toBeLessThanOrEqual(1)
+    })
+
+    test('Mais do aluno: nenhum ancestral do Ajuda prende elementos fixos', async ({ page }) => {
+      await page.waitForTimeout(ESPERA_DA_ANIMACAO_MS)
+      const r = await page.evaluate(() => {
+        const bloco = document.querySelector('[data-rig="aluno-mais"]')!
+        const tela = bloco.querySelector('[data-rig-tela]')!
+        const ajuda = Array.from(bloco.querySelectorAll('[role="dialog"] button')).find(
+          (b) => b.textContent?.trim() === 'Ajuda',
+        )
+        if (!ajuda) return { achouAjuda: false, chegouNoQuadro: false, presos: [] as string[], niveis: 0 }
+        const presos: string[] = []
+        let niveis = 0
+        let el: Element | null = ajuda.parentElement
+        for (; el && el !== tela; el = el.parentElement) {
+          niveis += 1
+          const e = getComputedStyle(el)
+          const nome = `<${el.tagName.toLowerCase()} ${(el.getAttribute('class') ?? '').split(/\s+/).slice(0, 3).join('.')}>`
+          if (e.transform !== 'none') presos.push(`${nome} transform: ${e.transform}`)
+          if (e.filter !== 'none') presos.push(`${nome} filter: ${e.filter}`)
+          if (e.backdropFilter && e.backdropFilter !== 'none') presos.push(`${nome} backdrop-filter: ${e.backdropFilter}`)
+          if (/paint|layout|strict|content/.test(e.contain)) presos.push(`${nome} contain: ${e.contain}`)
+          if (/transform|filter|perspective/.test(e.willChange)) presos.push(`${nome} will-change: ${e.willChange}`)
+        }
+        return { achouAjuda: true, chegouNoQuadro: el === tela, presos, niveis }
+      })
+      expect(r.achouAjuda, 'botão Ajuda na folha da bancada').toBe(true)
+      expect(r.chegouNoQuadro, 'a subida chegou ao quadro da bancada').toBe(true)
+      expect(r.niveis, 'ancestrais medidos').toBeGreaterThanOrEqual(2)
+      expect(r.presos, `ancestral do Ajuda prende elementos fixos @ ${width}px:\n${r.presos.join('\n')}`).toEqual([])
+    })
+
+    test('config-lista: linhas de 44px+, rótulo e dica em até 2 linhas, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="config-lista"] a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: (el.textContent ?? '').slice(0, 30), altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'linhas encontradas (6 seções + 5 avisos)').toBe(11)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="config-lista"] a span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('perfil-lista: linhas de 44px+, texto em até 2 linhas, valor à direita não corta nem empilha', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="perfil-lista"] a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const valor = el.querySelector('[data-valor]') as HTMLElement | null
+          return {
+            texto: (el.textContent ?? '').slice(0, 30),
+            altura: r.height,
+            cortado: el.scrollWidth > el.clientWidth + 1,
+            valorAltura: valor ? valor.getBoundingClientRect().height : 0,
+          }
+        }),
+      )
+      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(14)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+        // valor de ~12px de fonte: mais de 2 linhas (~32px) é a palavra-por-linha
+        expect(a.valorAltura, `valor de "${a.texto}" empilhou em ${width}px`).toBeLessThanOrEqual(34)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="perfil-lista"] a span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
     test('screenshot da bancada', async ({ page }, testInfo) => {
       // Caminho fixo, não só `testInfo.attach`: com o reporter `list` (CI) os anexos
       // não chegam ao disco, e em tarefa de responsividade o screenshot É o
@@ -231,3 +511,71 @@ for (const width of LARGURAS) {
     })
   })
 }
+
+// O menu lateral só existe de `md` para cima, então não entra no laço de larguras de celular.
+// 1280x720 é o notebook comum: alto o bastante para o menu do dono (14 itens) NÃO caber, o que
+// força a lista do meio a rolar e põe o rodapé (Sair) à prova.
+test.describe('admin no computador (1280x720)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('arenahub_cookie_notice_dismissed_v1', '1'))
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(BANCADA)
+    await page.waitForLoadState('networkidle')
+  })
+
+  const sair = (page: import('@playwright/test').Page) =>
+    page.locator('[data-rig="admin-menu-lateral"] aside').getByRole('button', { name: 'Sair' })
+
+  test('o menu lateral existe e o Sair aparece sem rolar a página', async ({ page }) => {
+    await expect(page.locator('[data-rig="admin-menu-lateral"] aside')).toHaveCount(1)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    const caixa = (await sair(page).boundingBox())!
+    expect(caixa, 'botão Sair do menu lateral').not.toBeNull()
+    expect(caixa.y, 'Sair acima da tela').toBeGreaterThanOrEqual(0)
+    expect(caixa.y + caixa.height, 'Sair abaixo da tela').toBeLessThanOrEqual(720)
+  })
+
+  // A prova do `sticky top-0 h-screen`: a página rola 1500px DENTRO do bloco do menu e o rodapé
+  // continua no lugar. Sem o `sticky` o menu subiria junto e o Sair ficaria 1500px acima.
+  test('depois de rolar a página o Sair continua à vista e o menu fica preso ao topo', async ({ page }) => {
+    const topoDoBloco = await page.evaluate(
+      () => document.querySelector('[data-rig="admin-menu-lateral"]')!.getBoundingClientRect().top + window.scrollY,
+    )
+    await page.evaluate((y) => window.scrollTo(0, y), topoDoBloco + 1500)
+    expect(await page.evaluate(() => window.scrollY), 'a página rolou de verdade').toBeGreaterThan(1400)
+
+    const menu = (await page.locator('[data-rig="admin-menu-lateral"] aside').boundingBox())!
+    expect(Math.abs(menu.y), `o menu devia estar colado no topo (y=${menu.y})`).toBeLessThanOrEqual(1)
+    const caixa = (await sair(page).boundingBox())!
+    expect(caixa.y, 'Sair acima da tela').toBeGreaterThanOrEqual(0)
+    expect(caixa.y + caixa.height, 'Sair abaixo da tela').toBeLessThanOrEqual(720)
+  })
+
+  test('a lista do meio rola quando não cabe', async ({ page }) => {
+    const nav = await page.locator('[data-rig="admin-menu-lateral"] aside nav').evaluate((el) => ({
+      conteudo: el.scrollHeight,
+      caixa: el.clientHeight,
+      overflowY: getComputedStyle(el).overflowY,
+    }))
+    expect(nav.conteudo, `a lista (${nav.conteudo}px) devia passar da caixa (${nav.caixa}px) a 720px de altura`).toBeGreaterThan(nav.caixa)
+    expect(nav.overflowY).toBe('auto')
+  })
+})
+
+// O app do aluno não tem layout `md`: em tela larga a pílula não pode esticar pela janela inteira.
+test.describe('aluno no computador (1280x720)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(BANCADA)
+  })
+
+  test('a pílula do aluno não passa de 448px e fica centrada', async ({ page }) => {
+    const m = await page.evaluate(() => {
+      const tela = document.querySelector('[data-rig="aluno-barra"] [data-rig-tela]')!.getBoundingClientRect()
+      const nav = document.querySelector('[data-rig="aluno-barra"] nav')!.getBoundingClientRect()
+      return { largura: nav.width, esq: nav.left - tela.left, dir: tela.right - nav.right }
+    })
+    expect(m.largura, JSON.stringify(m)).toBeLessThanOrEqual(448)
+    expect(Math.abs(m.esq - m.dir), JSON.stringify(m)).toBeLessThanOrEqual(1)
+  })
+})

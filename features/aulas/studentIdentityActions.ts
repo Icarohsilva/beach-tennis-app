@@ -5,12 +5,14 @@
 // cadastro permanentemente. Separado de adminActions.ts (operação: matrícula,
 // chamada, crédito) porque este arquivo é sobre QUEM a pessoa é no sistema.
 import { revalidatePath } from 'next/cache'
+import * as Sentry from '@sentry/nextjs'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAdmin } from './authGuards'
 import { canPermanentlyDelete } from '@/lib/aulas/studentIdentity'
 import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 import { sendEmail } from '@/lib/notifications/email'
 import { getSiteUrl } from '@/lib/utils/siteUrl'
+import { withdrawFromDuelos } from '@/features/duelos/withdraw'
 import type { Gender } from '@/types'
 
 function revalidateStudentPaths(studentId: string) {
@@ -266,6 +268,25 @@ export async function permanentlyDeleteStudent(studentId: string): Promise<{ err
   if (profileErr) {
     console.error('[permanentlyDeleteStudent] profiles.update falhou', profileErr)
     return { error: 'Login removido, mas houve um erro ao anonimizar o cadastro. Contate o suporte.' }
+  }
+
+  // 4. Duelos: os Duelos não são de academia, então a pessoa excluída sairia de lá só pelo nome
+  // anonimizado — com duelos abertos ainda esperando por ela e a data de nascimento guardada em
+  // `duel_profiles`. Sai como quem sai sozinho (duelos abertos cancelados e avisados) e a linha é
+  // apagada. Best-effort: a anonimização acima já foi gravada e não volta atrás por isto.
+  // `withdrawFromDuelos` registra no Sentry as próprias falhas; aqui só o que ele lança.
+  try {
+    await withdrawFromDuelos(adminClient, studentId, 'delete')
+  } catch (e) {
+    Sentry.captureException(e, { tags: { feature: 'duelos', scope: 'delete.withdraw' }, extra: { studentId } })
+  }
+  const { error: duelProfileErr } = await adminClient.from('duel_profiles').delete().eq('profile_id', studentId)
+  if (duelProfileErr) {
+    console.error('[permanentlyDeleteStudent] duel_profiles.delete falhou', duelProfileErr)
+    Sentry.captureException(new Error(duelProfileErr.message), {
+      tags: { feature: 'duelos', scope: 'delete.profile' },
+      extra: { studentId },
+    })
   }
 
   revalidateStudentPaths(studentId)

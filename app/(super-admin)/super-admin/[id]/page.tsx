@@ -56,6 +56,7 @@ const AUDIT_LABEL: Record<PlatformAuditAction, string> = {
   delete_org: 'Academia excluída',
   grant_courts_addon: 'Adicional de quadras liberado',
   revoke_courts_addon: 'Adicional de quadras revogado',
+  remove_from_duelos: 'Removido dos Duelos',
 }
 
 export default async function OrgDetailPage({ params }: { params: { id: string } }) {

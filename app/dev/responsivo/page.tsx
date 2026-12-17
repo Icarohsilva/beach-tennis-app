@@ -33,10 +33,27 @@ import { RentalBench } from './RentalBench'
 import { RetroCardView } from '@/features/retrospectiva/RetroCardView'
 import { OrgRetroView } from '@/features/retrospectiva/OrgRetroView'
 import { ShareCardButton } from '@/features/retrospectiva/ShareCardButton'
+import { AdminBottomNav } from '@/components/nav/AdminBottomNav'
+import { AdminSidebar } from '@/components/nav/AdminSidebar'
+import { buildAdminNav } from '@/lib/nav/adminNav'
+import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
+import { buildStudentNav } from '@/lib/nav/studentNav'
+import { SettingsNavList } from '@/app/(admin)/admin/configuracoes/SettingsNavList'
+import { ProfileList } from '@/app/(dashboard)/perfil/ProfileList'
+import { buildProfileGroups, type ProfileSlug } from '@/lib/perfil/profileNav'
+import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
 // Só o tipo (apagado na compilação): o módulo traz o Supabase, e a bancada não pode tocá-lo.
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
 import type { OrgStats, StudentStats } from '@/lib/retrospectiva/stats'
+import { DuelosHome } from '@/features/duelos/DuelosHome'
+import { NewDuelForm } from '@/features/duelos/NewDuelForm'
+import { EnterDuelosForm } from '@/features/duelos/EnterDuelosForm'
+import { SeatLinkPanel } from '@/features/duelos/SeatLinkPanel'
+import { DuelPlayerCardView } from '@/features/duelos/PlayerSearchField'
+import { DuelDetail } from '@/features/duelos/DuelDetail'
+import type { DuelInfo, DuelSeatInfo, PendingItem } from '@/lib/duelos/duelView'
+import type { DuelPlayerCard } from '@/lib/duelos/search'
 import type { Class, StandingRow } from '@/types'
 
 export const dynamic = 'force-static'
@@ -216,6 +233,35 @@ function MolduraDeck({ card }: { card: RetroCard }) {
 }
 
 /** Um bloco medido. O `data-rig` é o que o Playwright itera. */
+// Menu do admin no pior caso: o DONO vê o Mais mais cheio (10 atalhos na folha), e o nome da
+// academia tem 60 letras para apertar o cabeçalho da folha (nome truncado contra o Sair).
+const ADMIN_NAV = buildAdminNav({ isOwner: true, allowed: true })
+const ALUNO_NAV = buildStudentNav({ isStudent: true, isStaff: false, isPlatformAdmin: false })
+const ALUNO_NAV_VISITANTE = buildStudentNav({ isStudent: false, isStaff: false, isPlatformAdmin: false })
+// Pior caso da folha: professor E admin da plataforma (6 atalhos).
+const ALUNO_NAV_PIOR_CASO = buildStudentNav({ isStudent: true, isStaff: true, isPlatformAdmin: true })
+const ARENA_60 = 'Associação Esportiva e Recreativa de Beach Tennis Praia do S'
+
+/**
+ * A "tela do celular" da bancada. A barra e a folha do admin são `fixed`; o `transform` faz
+ * deste quadro o bloco de contenção delas, então `inset-x-0 bottom-0` resolve contra o quadro
+ * e não contra a página. Sem ele a barra grudaria no pé da janela do teste e ficaria fora de
+ * qualquer medição por bloco. Sem `mx` próprio: o pai desfaz o respiro do bloco (`-mx-4`) para o
+ * quadro ter a largura da tela, como o aparelho tem. A altura do quadro deve ser a do viewport
+ * do teste, porque a folha limita a própria altura em `100dvh`.
+ */
+function TelaDoCelular({ alturaPx, children }: { alturaPx: number; children: React.ReactNode }) {
+  return (
+    <div
+      data-rig-tela
+      className="relative overflow-hidden border-y border-surface-border bg-surface [transform:translateZ(0)]"
+      style={{ height: alturaPx }}
+    >
+      {children}
+    </div>
+  )
+}
+
 function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) {
   return (
     <section data-rig={nome} className="border-b border-surface-border p-4">
@@ -232,12 +278,156 @@ function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) 
   )
 }
 
+// ── Duelos: pior caso (nome de 60 letras, ranking de 5 linhas, cidade e arena compridas) ──
+const NOME_60 = 'Maria Fernanda Albuquerque Cavalcanti de Souza Menezes Pinhe'
+const DUELO_AGORA = '2026-12-16T15:00:00.000Z'
+const DUELO_EU = 'eu'
+const DUELO_CIDADE = 'São José dos Campos do Sul Fluminense'
+
+function vaga(over: Partial<DuelSeatInfo> & Pick<DuelSeatInfo, 'id' | 'side'>): DuelSeatInfo {
+  return {
+    seat: 1,
+    status: 'accepted',
+    expiresAt: null,
+    profileId: null,
+    name: null,
+    avatarUrl: null,
+    invitedAt: null,
+    hasLink: false,
+    ...over,
+  }
+}
+
+function duelo(over: Partial<DuelInfo> & Pick<DuelInfo, 'id' | 'status' | 'seats'>): DuelInfo {
+  return {
+    sport: 'beach_tennis',
+    format: 'singles',
+    ranked: true,
+    scoringMode: 'tiebreak',
+    scoringTarget: 10,
+    whenWhere: 'Sábado às 18h, quadra coberta da arena do bairro, ao lado do bar',
+    createdBy: DUELO_EU,
+    expiresAt: '2026-12-18T15:00:00.000Z',
+    createdAt: '2026-12-15T15:00:00.000Z',
+    result: null,
+    myPoints: null,
+    ...over,
+  }
+}
+
+const SEAT_EU = vaga({ id: 's-eu', side: 'A', profileId: DUELO_EU, name: 'Você' })
+const SEAT_ADV = vaga({ id: 's-adv', side: 'B', profileId: 'adv', name: NOME_60 })
+
+const DUELO_CONVITE = duelo({
+  id: 'd1',
+  status: 'pending_seats',
+  createdBy: 'adv',
+  seats: [
+    vaga({ id: 's-c', side: 'A', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 's-i', side: 'B', profileId: DUELO_EU, name: 'Você', status: 'invited', expiresAt: '2026-12-18T15:00:00.000Z' }),
+  ],
+})
+const DUELO_PLACAR = duelo({
+  id: 'd2',
+  status: 'awaiting_confirmation',
+  seats: [SEAT_EU, SEAT_ADV],
+  result: { submittedBy: 'adv', scoreA: 8, scoreB: 10, status: 'pending', confirmBy: '2026-12-18T15:00:00.000Z' },
+})
+const DUELO_ABERTO = duelo({ id: 'd3', status: 'scheduled', seats: [SEAT_EU, SEAT_ADV] })
+
+const DUELOS_PRECISA: PendingItem[] = [
+  { kind: 'invite', duel: DUELO_CONVITE, seatId: 's-i', deadline: '2026-12-18T15:00:00.000Z', opponentName: NOME_60, asPartner: false },
+  { kind: 'confirm', duel: DUELO_PLACAR, deadline: '2026-12-18T15:00:00.000Z', myScore: 10, theirScore: 8, opponentName: NOME_60 },
+]
+
+const DUELOS_RANKING: DuelPlayerCard[] = [DUELO_EU, 'a', 'b', 'c', 'd'].map((id, i) => ({
+  id,
+  name: i === 1 ? NOME_60 : `Jogador ${i + 1} ${NOME_LONGO}`,
+  avatarUrl: null,
+  city: DUELO_CIDADE,
+  sports: ['beach_tennis'],
+  arenas: [ARENA_60],
+  rank: { position: i + 1, points: 1234 - i * 100 },
+}))
+
+const DUELO_CARTA: DuelPlayerCard = { ...DUELOS_RANKING[1], rank: { position: 2, points: 1134 } }
+
+// Detalhe em três estados: placar a lançar, a confirmar (adversário lançou) e convite reenviável.
+const DUELO_PARA_LANCAR = duelo({ id: 'd4', status: 'scheduled', seats: [SEAT_EU, SEAT_ADV] })
+const DUELO_PARA_REENVIAR = duelo({
+  id: 'd5',
+  status: 'pending_seats',
+  seats: [SEAT_EU, vaga({ id: 's-o', side: 'B', status: 'open', hasLink: true })],
+})
+
+// Dupla e mista: 4 vagas com nomes de 60 letras. (1) o criador olha: parceiro aceito, capitão
+// adversário aceito e o parceiro dele com convite pendente; (2) o criador olha com a própria vaga de
+// parceiro aberta (botões de convite) e a B2 fechada até a B1 aceitar; (3) o capitão adversário olha
+// a B2 recusada, que reabre para ele.
+const VENCE = '2026-12-18T15:00:00.000Z'
+const DUPLA_PENDENTE = duelo({
+  id: 'd6',
+  format: 'mixed',
+  status: 'pending_seats',
+  seats: [
+    vaga({ id: 'dA1', side: 'A', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'dA2', side: 'A', seat: 2, profileId: 'p1', name: NOME_60 }),
+    vaga({ id: 'dB1', side: 'B', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 'dB2', side: 'B', seat: 2, profileId: 'p2', name: NOME_60, status: 'invited', expiresAt: VENCE }),
+  ],
+})
+const DUPLA_FECHADA = duelo({
+  id: 'd7',
+  format: 'doubles',
+  status: 'pending_seats',
+  seats: [
+    vaga({ id: 'fA1', side: 'A', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'fA2', side: 'A', seat: 2, status: 'open' }),
+    vaga({ id: 'fB1', side: 'B', profileId: 'adv', name: NOME_60, status: 'invited', expiresAt: VENCE }),
+    vaga({ id: 'fB2', side: 'B', seat: 2, status: 'open' }),
+  ],
+})
+const DUPLA_CAPITAO = duelo({
+  id: 'd8',
+  format: 'doubles',
+  status: 'pending_seats',
+  createdBy: 'adv',
+  seats: [
+    vaga({ id: 'cA1', side: 'A', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 'cA2', side: 'A', seat: 2, profileId: 'p1', name: NOME_60 }),
+    vaga({ id: 'cB1', side: 'B', profileId: DUELO_EU, name: 'Você' }),
+    vaga({ id: 'cB2', side: 'B', seat: 2, profileId: 'p2', name: NOME_60, status: 'declined' }),
+  ],
+})
+const DUPLA_PRECISA: PendingItem[] = [
+  { kind: 'invite', duel: DUPLA_PENDENTE, seatId: 'dB2', deadline: VENCE, opponentName: NOME_60, asPartner: true },
+]
+
 export default function BancadaResponsiva() {
   if (process.env.NODE_ENV === 'production') notFound()
 
   return (
     <div className="min-h-screen bg-surface text-white">
       <div className="mx-auto max-w-2xl">
+        {/* Menu lateral do admin (só md+). É o PRIMEIRO bloco para o teste medir o Sair sem rolar
+            a página, e o irmão de 2400px dá ao `sticky top-0 h-screen` o que rolar: sem ele a
+            bancada não distinguiria um menu fixo de um que sobe junto com a página. */}
+        <Bloco nome="admin-menu-lateral">
+          <div className="hidden md:flex">
+            <AdminSidebar
+              nav={ADMIN_NAV}
+              orgName={ARENA_60}
+              orgSlug="arena-sol"
+              logoUrl={null}
+              personName="Maria Fernanda Albuquerque Cavalcanti"
+              roleLabel="Dono"
+            />
+            <div className="h-[2400px] min-w-0 flex-1 border-l border-surface-border bg-surface-card/30 p-4 text-xs text-slate-500">
+              conteúdo da página (2400px) para o menu lateral ter o que rolar ao lado
+            </div>
+          </div>
+        </Bloco>
+
         <Bloco nome="hero-header">
           <HeroHeader
             name="Icaro"
@@ -359,6 +549,77 @@ export default function BancadaResponsiva() {
         <Bloco nome="aluguel-status"><RentalBench bloco="status" /></Bloco>
         <Bloco nome="aluguel-painel"><RentalBench bloco="painel" /></Bloco>
         <Bloco nome="aluguel-balcao"><RentalBench bloco="balcao" /></Bloco>
+        {/* Barra de baixo do admin (celular): quadro baixo, só a pílula. */}
+        <Bloco nome="admin-barra">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <AdminBottomNav nav={ADMIN_NAV} orgName={ARENA_60} orgSlug="arena-sol" roleLabel="Dono" />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* A folha "Mais" aberta, num quadro com a altura do iPhone SE (568px, a mesma que o
+            teste põe no viewport): é o celular mais baixo, onde a grade precisa rolar. */}
+        <Bloco nome="admin-mais">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={568}>
+              <AdminBottomNav
+                nav={ADMIN_NAV}
+                orgName={ARENA_60}
+                orgSlug="arena-sol"
+                roleLabel="Dono"
+                initialOpen
+              />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Barra de baixo do aluno: 5 alvos (aluno) e 4 (visitante, sem Mais). */}
+        <Bloco nome="aluno-barra">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <StudentBottomNav nav={ALUNO_NAV} userName={NOME_LONGO} orgName={ARENA_60} />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        <Bloco nome="aluno-barra-visitante">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={260}>
+              <StudentBottomNav nav={ALUNO_NAV_VISITANTE} userName={NOME_LONGO} orgName={ARENA_60} />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Folha "Mais" do aluno aberta no pior caso, no quadro de 568px (iPhone SE). */}
+        <Bloco nome="aluno-mais">
+          <div className="-mx-4">
+            <TelaDoCelular alturaPx={568}>
+              <StudentBottomNav nav={ALUNO_NAV_PIOR_CASO} userName={NOME_LONGO} orgName={ARENA_60} initialOpen />
+            </TelaDoCelular>
+          </div>
+        </Bloco>
+
+        {/* Configurações em hub: a lista de seções e o aviso "Mudou de lugar", como no celular. */}
+        <Bloco nome="config-lista">
+          <div className="space-y-6">
+            <SettingsNavList />
+            <MovedNotice />
+          </div>
+        </Bloco>
+
+        {/* Perfil em lista no pior caso: todas as seções, um rótulo de 40 letras e valores longos à direita. */}
+        <Bloco nome="perfil-lista">
+          <ProfileList
+            groups={buildProfileGroups({ hasMembership: true, isDependent: false, hasPartner: false }).map((g, gi) => ({
+              ...g,
+              items: g.items.map((it, ii) =>
+                gi === 0 && ii === 0 ? { ...it, label: 'Dados pessoais e de contato do aluno' } : it,
+              ),
+            }))}
+            values={{ plano: '128 créditos', frequencia: '23 este mês' } as Partial<Record<ProfileSlug, string>>}
+          />
+        </Bloco>
 
         {/* Cartões do deck do aluno no pior caso, um por moldura de 100dvh (a altura do viewport). */}
         <Bloco nome="retro-card">
@@ -402,6 +663,72 @@ export default function BancadaResponsiva() {
               </span>
             </div>
           </Card>
+        </Bloco>
+
+        {/* Duelos: home (resumo, pendências, ranking de 5 linhas), entrada/novo e detalhe. */}
+        <Bloco nome="duelos-home">
+          <DuelosHome
+            viewerId={DUELO_EU}
+            nowIso={DUELO_AGORA}
+            season={{ position: 2, total: 1234, points: 1134, wins: 12, losses: 3, pointsToNext: 100 }}
+            seasonBounds={{ startsOn: '2026-10-01', endsOn: '2026-12-31' }}
+            needsYou={DUELOS_PRECISA}
+            others={[DUELO_ABERTO]}
+            ranking={DUELOS_RANKING}
+            filters={{
+              sport: 'beach_tennis',
+              scopeKey: 'br',
+              city: DUELO_CIDADE,
+              arenas: [{ id: 'a1', name: ARENA_60 }],
+            }}
+          />
+        </Bloco>
+
+        <Bloco nome="duelos-novo">
+          <div className="space-y-6">
+            <EnterDuelosForm state="left" initialSports={['beach_tennis', 'padel', 'futevolei']} />
+            <NewDuelForm sports={['beach_tennis', 'padel', 'tenis', 'futevolei', 'volei_praia']} />
+            <DuelPlayerCardView player={DUELO_CARTA} />
+            <SeatLinkPanel
+              url="https://arenahub.website/duelo/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+              whatsappUrl="https://wa.me/?text=oi"
+            />
+          </div>
+        </Bloco>
+
+        <Bloco nome="duelos-detalhe">
+          <div className="space-y-6">
+            <DuelDetail duel={DUELO_PARA_LANCAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUELO_PLACAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUELO_PARA_REENVIAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+          </div>
+        </Bloco>
+
+        {/* Duelos em dupla e mista: novo duelo com "Quem joga", detalhe de 4 vagas e ranking por formato. */}
+        <Bloco nome="duelos-dupla">
+          <div className="space-y-6">
+            <NewDuelForm sports={['beach_tennis', 'padel']} initialFormat="doubles" />
+            <NewDuelForm sports={['beach_tennis', 'padel']} initialFormat="mixed" myGender={null} />
+            <DuelDetail duel={DUPLA_PENDENTE} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUPLA_FECHADA} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUPLA_CAPITAO} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelosHome
+              viewerId={DUELO_EU}
+              nowIso={DUELO_AGORA}
+              season={{ position: 2, total: 1234, points: 1134, wins: 12, losses: 3, pointsToNext: 100 }}
+              seasonBounds={{ startsOn: '2026-10-01', endsOn: '2026-12-31' }}
+              needsYou={DUPLA_PRECISA}
+              others={[DUPLA_FECHADA]}
+              ranking={DUELOS_RANKING}
+              filters={{
+                sport: 'beach_tennis',
+                format: 'mixed',
+                scopeKey: 'br',
+                city: DUELO_CIDADE,
+                arenas: [{ id: 'a1', name: ARENA_60 }],
+              }}
+            />
+          </div>
         </Bloco>
       </div>
     </div>

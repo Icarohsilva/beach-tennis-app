@@ -9,20 +9,12 @@ import { redirect } from 'next/navigation'
 import { createClient, createAdminClient, getActiveMembership, getActiveOrgId, getAuthUser, getMemberships } from '@/lib/supabase/server'
 import { hasStudentAccess } from '@/lib/org/activeOrg'
 import { formatDate } from '@/lib/utils/dateHelpers'
-import { addDaysISO } from '@/lib/utils/agenda'
 import { HeroHeader } from '@/features/home/HeroHeader'
 import { SpotlightRow } from '@/features/home/SpotlightRow'
-import { ArenaWeek } from '@/features/home/ArenaWeek'
-import { ArenaCalendar } from '@/features/home/ArenaCalendar'
-import { getArenaExtras, getArenaMonth } from '@/features/home/arenaMonthQuery'
-import { monthOf } from '@/lib/home/arenaAgenda'
 import type { AgendaSession } from '@/features/home/agendaTypes'
 import { SelfCheckinCard, type SelfCheckinCandidate } from '@/features/home/SelfCheckinCard'
 import { SelfCheckinModal } from '@/features/home/SelfCheckinModal'
-import { buildAgendaSessions, type SessionRowWithClass } from '@/features/home/sessionDetailQuery'
 import { Reveal } from '@/components/ui/Reveal'
-import { SectionHeader } from '@/components/ui/SectionHeader'
-import { EmptyState } from '@/components/ui/EmptyState'
 import { computeProgress } from '@/lib/checkin/progress'
 import { getMonthWindow } from '@/lib/utils/monthWindow'
 import { countDistinctCheckinDays } from '@/lib/checkin/monthlyProgress'
@@ -36,14 +28,11 @@ import { StudentFrequencyCard } from '@/features/relatorios/StudentFrequencyCard
 import { CalendarDays } from 'lucide-react'
 import { RecommendationBanner } from '@/features/financeiro/RecommendationBanner'
 import { PERIODICITY_LABELS } from '@/lib/billing/periodicity'
-import { getActivePlan } from '@/lib/billing/planEligibility'
-import { getQuotaSnapshot } from '@/features/aulas/quotaUsage'
-import { isQuotaEnforced } from '@/features/aulas/quotaSettings'
 import { getClassRules } from '@/features/aulas/classRulesQuery'
+import { getBookingContext, EMPTY_BOOKING_CONTEXT, loadWeekAgendaSessions } from '@/features/agenda/studentAgendaQuery'
+import { buttonClasses } from '@/components/ui/Button'
 import { RulesCard } from '@/features/home/RulesCard'
 import { brtToday } from '@/lib/utils/gridSchedule'
-import { getOrgHolidayRows } from '@/features/aulas/holidayQueries'
-import { holidaysBetween } from '@/lib/aulas/holidays'
 import { AppCheckinCard } from '@/features/checkin/AppCheckinCard'
 import { getAppCheckinState } from '@/features/checkin/appCheckinQueries'
 import { RetroEntryCard } from '@/features/retrospectiva/RetroEntryCard'
@@ -89,14 +78,10 @@ export default async function HomePage() {
 
   const membership = await getActiveMembership()
 
-  // Cota do plano — mesmo retrato exibido em /agendar. Só busca quando a
-  // academia ligou a regra e o aluno tem plano ativo (evita 2 queries à toa).
-  const plan = orgId ? await getActivePlan(adminClient, user.id, orgId) : null
-  const quotaOn = orgId ? await isQuotaEnforced(adminClient, orgId) : false
-  const quota =
-    quotaOn && plan && orgId
-      ? await getQuotaSnapshot(adminClient, user.id, orgId, plan, brtToday(new Date()))
-      : null
+  // Plano, cota e confirmação de presença da academia: a mesma leitura que a /agenda usa.
+  const { plan, quotaOn, quota, hasPlanQuota, selfCheckinEnabled } = orgId
+    ? await getBookingContext(adminClient, { orgId, userId: user.id, today })
+    : EMPTY_BOOKING_CONTEXT
 
   const { data: recRaw } = await adminClient
     .from('plan_recommendations')
@@ -196,47 +181,6 @@ export default async function HomePage() {
   const frequency = orgId
     ? await getStudentFrequency(orgId, user.id, frequencyWindow, today)
     : null
-  // ── Matrículas fixas do aluno (usadas na agenda) ──────────────────────────
-  const { data: studentEnrollmentsRaw } = await supabase
-    .from('enrollments')
-    .select('class_id')
-    .eq('student_id', user.id)
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-
-  const enrolledClassIds = new Set(
-    (studentEnrollmentsRaw ?? []).map((e: { class_id: string }) => e.class_id),
-  )
-
-  // ── Agenda dos próximos 7 dias ────────────────────────────────────────────
-  const weekEnd = addDaysISO(today, 6)
-  const { data: weekSessionsRaw } = await adminClient
-    .from('class_sessions')
-    .select(
-      'id, session_date, class_id, status, cancelled_reason, start_time, end_time, court, max_students, classes(name, start_time, end_time, type, sport, max_students, court)',
-    )
-    .eq('organization_id', orgId)
-    .gte('session_date', today)
-    .lte('session_date', weekEnd)
-    // Cancelada entra junto, marcada: some da agenda era o que fazia o aluno
-    // descobrir na quadra quando o aviso não chegava.
-    .in('status', ['scheduled', 'cancelled'])
-    .order('session_date', { ascending: true })
-
-  const weekSessionRows = (weekSessionsRaw ?? []) as unknown as SessionRowWithClass[]
-
-  // ── Confirmação de presença pelo app ──────────────────────────────────────
-  const { data: orgSelfCheckinRow } = orgId
-    ? await adminClient
-        .from('organizations')
-        .select('self_checkin_enabled')
-        .eq('id', orgId)
-        .maybeSingle()
-    : { data: null }
-
-  const selfCheckinEnabled =
-    (orgSelfCheckinRow as { self_checkin_enabled: boolean } | null)?.self_checkin_enabled ?? false
-
   // Regras do sistema para o modal do dashboard — derivadas da MESMA
   // configuração usada acima (lib/aulas/classRules.ts), nunca texto fixo.
   const ruleSections = orgId
@@ -249,23 +193,21 @@ export default async function HomePage() {
       })
     : []
 
-  // A ficha da aula (quem vai, fila, minha reserva, linhas dos dependentes) é
-  // montada em features/home/sessionDetailQuery.ts, e não aqui, porque o
-  // calendário do mês abre o MESMO modal por uma action — duas montagens
+  // A ficha da aula (quem vai, fila, minha reserva, linhas dos dependentes) é montada em
+  // features/agenda/studentAgendaQuery.ts: a /agenda abre o MESMO modal, e duas montagens
   // separadas divergiriam.
-  const agendaSessions: AgendaSession[] = await buildAgendaSessions(adminClient, {
-    orgId: orgId!,
-    userId: user.id,
-    partner: membership?.partner ?? null,
-    selfCheckinEnabled,
-    enrolledClassIds,
-    rows: weekSessionRows,
-    creditsBalance: membership?.credits_balance ?? 0,
-    // Com a cota desligada o plano é ilimitado, então ele sempre é um caminho
-    // possível; com ela ligada, só enquanto sobrar cota.
-    hasPlanQuota: plan !== null && (!quotaOn || (quota?.remaining ?? 0) > 0),
-    studentGender: profile?.gender ?? null,
-  })
+  const agendaSessions: AgendaSession[] = await loadWeekAgendaSessions(
+    { supabase, adminClient },
+    {
+      orgId: orgId!,
+      userId: user.id,
+      today,
+      partner: membership?.partner ?? null,
+      creditsBalance: membership?.credits_balance ?? 0,
+      gender: profile?.gender ?? null,
+      context: { plan, quotaOn, quota, hasPlanQuota, selfCheckinEnabled },
+    },
+  )
 
   // Destaque: as aulas do aluno vêm primeiro; sem nenhuma, oferece as que ainda
   // têm vaga. O card final é escolhido no cliente, pelo relógio do aluno.
@@ -282,21 +224,6 @@ export default async function HomePage() {
       ? mySessions.filter((s) => !s.cancelled)
       : agendaSessions.filter((s) => !s.cancelled && s.booked < s.capacity)
   ).slice(0, 6)
-
-  // ── Torneio e day use ─────────────────────────────────────────────────────
-  // A agenda da arena não é só aula: a faixa da semana recebe a janela de 7
-  // dias, e o calendário recebe o mês corrente (as setas dele trocam por action).
-  const currentMonth = monthOf(today)
-  const [weekExtras, monthEvents, orgHolidays] = orgId
-    ? await Promise.all([
-        getArenaExtras({ orgId, userId: user.id, from: today, to: weekEnd }),
-        getArenaMonth({ orgId, userId: user.id, monthISO: currentMonth }),
-        // Janela larga: o calendário troca de mês no cliente, e os feriados da
-        // academia são poucos por ano. Os nacionais o próprio calendário calcula.
-        getOrgHolidayRows(adminClient, orgId, addDaysISO(today, -62), addDaysISO(today, 400)),
-      ])
-    : [[], [], []]
-  const weekHolidays = holidaysBetween(today, weekEnd, orgHolidays)
 
   // Candidatas ao atalho de confirmação na home. Qual (se alguma) tem a janela
   // aberta é decisão do cliente, pelo relógio do aluno.
@@ -448,6 +375,11 @@ export default async function HomePage() {
         <SpotlightRow candidates={spotlightCandidates} todayISO={today}>
           <StudentFrequencyCard totals={frequency} periodLabel={formatDate(today, 'MMMM')} />
         </SpotlightRow>
+        {/* A agenda inteira (semana e mês) saiu da Home e vive em /agenda. */}
+        <Link href="/agenda" className={buttonClasses({ variant: 'ghost', className: 'mt-3 w-full gap-2' })}>
+          <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-brand-500" />
+          Ver agenda
+        </Link>
       </Reveal>
 
       {/* Retrospectiva 2026: do deploy até ENTRY_UNTIL e só para quem passa do piso de treinos
@@ -477,40 +409,6 @@ export default async function HomePage() {
           </Link>
         </Reveal>
       )}
-
-      {/* Agenda da semana — aula abre a ficha em modal (ver/entrar/sair);
-          torneio e day use levam para a página deles. */}
-      {(agendaSessions.length > 0 || weekExtras.length > 0) && (
-        <Reveal step={3} as="section">
-          <SectionHeader title="Agenda da academia" />
-          <ArenaWeek
-            todayISO={today}
-            sessions={agendaSessions}
-            events={weekExtras}
-            holidays={weekHolidays}
-          />
-        </Reveal>
-      )}
-
-      {/* Calendário do mês — o que a arena tem, não só o que o aluno marcou.
-          Tocar num dia abre o que há nele, com o caminho para entrar. */}
-      <Reveal step={4} as="section">
-        <SectionHeader title="Calendário da arena" />
-        {monthEvents.length === 0 ? (
-          <EmptyState
-            icon={CalendarDays}
-            title="Nada marcado neste mês"
-            description="Quando a academia abrir turmas, torneios ou day use, eles aparecem aqui."
-          />
-        ) : (
-          <ArenaCalendar
-            todayISO={today}
-            initialMonth={currentMonth}
-            initialEvents={monthEvents}
-            orgHolidays={orgHolidays}
-          />
-        )}
-      </Reveal>
     </div>
   )
 }
