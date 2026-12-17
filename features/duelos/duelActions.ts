@@ -212,7 +212,8 @@ function guardSeat<Q extends { eq(c: string, v: unknown): Q; is(c: string, v: nu
  * é o prazo do duelo inteiro esperar jogadores (o cron expira o que passar dele). Se as vagas não
  * gravam, o duelo é apagado: nada de duelo sem vaga.
  *
- * Na leva 1 só existe o formato simples.
+ * Na leva 1 só existe o formato simples. Devolve também o id da vaga do adversário (B1), por onde
+ * a tela convida (busca ou link) logo depois de criar.
  */
 export async function createDuel(input: {
   sport: string
@@ -220,7 +221,7 @@ export async function createDuel(input: {
   ranked: boolean
   scoringKey: string
   whenWhere?: string
-}): Promise<{ error?: string; duelId?: string }> {
+}): Promise<{ error?: string; duelId?: string; opponentSeatId?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para desafiar.' }
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
@@ -300,7 +301,10 @@ export async function createDuel(input: {
       status: mine ? 'accepted' : 'open',
     }
   })
-  const { error: seatsError } = await admin.from('duel_seats').insert(seats)
+  const { data: createdSeats, error: seatsError } = await admin
+    .from('duel_seats')
+    .insert(seats)
+    .select('id, side, seat')
   if (seatsError) {
     logFailure('create.seats', seatsError, { userId: user.id, duelId })
     // Sem vagas o duelo não serve para nada e ocuparia o limite de pendentes: some com ele.
@@ -309,8 +313,13 @@ export async function createDuel(input: {
     return { error: DUEL_GENERIC_ERROR }
   }
 
+  // A vaga do adversário (B1) volta junto: a tela de Desafiar convida por ela logo em seguida.
+  const opponent = ((createdSeats ?? []) as Array<{ id: string; side: string; seat: number }>).find(
+    (s) => s.side === 'B' && s.seat === 1,
+  )
+
   revalidatePath('/liga/duelos')
-  return { duelId }
+  return { duelId, opponentSeatId: opponent?.id }
 }
 
 // ---------------------------------------------------------------------------

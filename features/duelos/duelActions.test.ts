@@ -367,6 +367,8 @@ describe('createDuel', () => {
     expect(b1).toMatchObject({ role: 'captain', profile_id: null, status: 'open' })
     expect(b1.invite_token ?? null).toBeNull()
     expect(b1.expires_at ?? null).toBeNull()
+    // a tela convida em seguida pela vaga do adversário, então ela volta junto
+    expect(r.opponentSeatId).toBe(b1.id)
   })
 
   it('sem "quando e onde", grava nulo', async () => {

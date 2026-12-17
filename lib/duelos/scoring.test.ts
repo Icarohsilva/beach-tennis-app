@@ -1,7 +1,7 @@
 // lib/duelos/scoring.test.ts
 import { describe, it, expect } from 'vitest'
 import { TIEBREAK_POINTS } from '@/lib/torneios/matchScore'
-import { DUEL_SCORING_PRESETS, duelScoreRule, validateDuelScore } from './scoring'
+import { DUEL_SCORING_PRESETS, duelScoreHint, duelScoringLabel, duelScoreRule, validateDuelScore } from './scoring'
 
 const SUPER10 = { scoring_mode: 'tiebreak', scoring_target: 10 } as const
 const SET6 = { scoring_mode: 'set', scoring_target: 6 } as const
@@ -127,5 +127,18 @@ describe('validateDuelScore', () => {
       expect(validateDuelScore(d, 6.5, 4).ok).toBe(false)
       expect(validateDuelScore(d, Number.NaN, 4).ok).toBe(false)
     }
+  })
+})
+
+describe('duelScoreHint e duelScoringLabel', () => {
+  it('dica do modo do duelo, lembrando que não há empate', () => {
+    expect(duelScoreHint(SUPER10)).toMatch(/Tie-break até 10 pontos/)
+    expect(duelScoreHint(SET6)).toMatch(/Set até 6 games/)
+    expect(duelScoreHint(GAMES5)).toMatch(/Vence quem fizer 3/)
+    for (const d of [SUPER10, SET6, GAMES5]) expect(duelScoreHint(d)).toMatch(/não termina empatado/)
+  })
+  it('rótulo é o do preset quando existe', () => {
+    expect(duelScoringLabel(SUPER10)).toBe('Super tie-break de 10 pontos')
+    expect(duelScoringLabel({ scoring_mode: 'set', scoring_target: 4 })).toBe('4 games por set com tiebreak')
   })
 })

@@ -8,6 +8,8 @@
 // por causa de placar antigo já gravado; duelo é dado novo e não tem esse peso).
 import type { ScoringMode } from '@/types'
 import {
+  scoreHint,
+  scoringLabel,
   scoreRuleFrom,
   validateMatchScore,
   type MatchScoreRule,
@@ -71,4 +73,15 @@ export function validateDuelScore(d: DuelScoreConfig, a: number, b: number): Sco
     }
   }
   return { ok: true }
+}
+
+/** A frase que o jogador lê antes de digitar o placar: a do modo, mais a regra do duelo (sem empate). */
+export function duelScoreHint(d: DuelScoreConfig): string {
+  return `${scoreHint(duelScoreRule(d))} Duelo não termina empatado.`
+}
+
+/** Como o duelo conta, no texto do formulário (preset) ou no do torneio quando não há preset. */
+export function duelScoringLabel(d: DuelScoreConfig): string {
+  const preset = DUEL_SCORING_PRESETS.find((p) => p.mode === d.scoring_mode && p.target === d.scoring_target)
+  return preset ? preset.label : scoringLabel(duelScoreRule(d))
 }
