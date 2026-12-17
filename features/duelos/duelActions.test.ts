@@ -36,6 +36,7 @@ function resetDb() {
   selectCalls = []
   rpcCalls = []
   rpcResult = { data: [], error: null }
+  beforeRpc = null
   idSeq = 0
 }
 
@@ -153,10 +154,65 @@ function makeBuilder(table: string) {
   return b
 }
 
+/**
+ * `duel_invite_seat` falsa, com as regras da RPC de verdade (20261215120600_duelos_captain_flow.sql,
+ * provada em tests/sql/duelos.test.sql): quem convida cada vaga, B2 só depois de B1 aceita, vaga
+ * ocupada, reabertura de recusada/vencida e o token único. Aqui ela só deixa os testes do app verem
+ * o que a action manda e o que faz com cada resposta.
+ */
+function fakeInviteSeat(args: Row): { data: unknown; error: DbError | null } {
+  const f = takeFail('rpc:duel_invite_seat', 'update')
+  if (f) return { data: null, error: { message: f.message, code: f.code } }
+  const err = (message: string) => ({ data: null, error: { message } })
+  const seat = db.duel_seats.find((s) => s.id === args.p_seat)
+  if (!seat) return err('DUEL_SEAT_NOT_FOUND')
+  const duel = db.duels.find((d) => d.id === seat.duel_id)
+  if (!duel) return err('DUEL_SEAT_NOT_FOUND')
+  if (duel.status !== 'pending_seats') return err('DUEL_NOT_JOINABLE')
+  if (seat.side === 'A' && seat.seat === 1) return err('DUEL_SEAT_TAKEN')
+  if (seat.side === 'B' && seat.seat === 2) {
+    const b1 = db.duel_seats.find((s) => s.duel_id === seat.duel_id && s.side === 'B' && s.seat === 1)
+    if (!b1 || b1.status !== 'accepted' || !b1.profile_id) return err('DUEL_PARTNER_SEAT_CLOSED')
+    if (b1.profile_id !== args.p_actor) return err('DUEL_NOT_INVITER')
+  } else if (duel.created_by !== args.p_actor) {
+    return err('DUEL_NOT_INVITER')
+  }
+  const now = Date.parse(args.p_now as string)
+  const live = typeof seat.expires_at === 'string' && Date.parse(seat.expires_at) > now
+  if (seat.status === 'accepted' || (seat.status === 'invited' && seat.profile_id != null && live)) {
+    return err('DUEL_SEAT_TAKEN')
+  }
+  const reopened = seat.status === 'declined' || seat.status === 'expired' || seat.profile_id != null
+  if (args.p_profile != null) {
+    if (args.p_profile === args.p_actor) return err('DUEL_SELF_CHALLENGE')
+    if (db.duel_seats.some((s) => s !== seat && s.duel_id === seat.duel_id && s.profile_id === args.p_profile)) {
+      return err('DUEL_ALREADY_IN')
+    }
+  }
+  if (args.p_token != null && db.duel_seats.some((s) => s !== seat && s.invite_token === args.p_token)) {
+    return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } }
+  }
+  Object.assign(seat, {
+    status: args.p_profile == null ? 'open' : 'invited',
+    profile_id: args.p_profile ?? null,
+    invite_token: args.p_token ?? (reopened ? null : seat.invite_token ?? null),
+    invited_by: args.p_actor,
+    invited_at: new Date(now).toISOString(),
+    expires_at: new Date(now + 72 * 3600 * 1000).toISOString(),
+    reminded_at: null,
+  })
+  return { data: [{ duel_id: seat.duel_id, reopened }], error: null }
+}
+
+/** Chamado antes de cada RPC: a "corrida" que muda o banco entre a leitura da action e a RPC. */
+let beforeRpc: ((fn: string, args: Row) => void) | null = null
+
 const fakeAdmin = {
   from: (table: string) => makeBuilder(table),
   rpc: (fn: string, args: Row) => {
     rpcCalls.push({ fn, args })
+    beforeRpc?.(fn, args)
+    if (fn === 'duel_invite_seat') return Promise.resolve(fakeInviteSeat(args))
     return Promise.resolve(rpcResult)
   },
 }
@@ -227,6 +283,32 @@ function addSeat(duelId: string, side: 'A' | 'B', profileId: string | null, stat
   return s
 }
 
+function addSeatAt(duelId: string, side: 'A' | 'B', seat: 1 | 2, profileId: string | null, status: string, extra: Row = {}): Row {
+  return addSeat(duelId, side, profileId, status, {
+    id: `${duelId}-${side}${seat}`,
+    seat,
+    role: seat === 1 ? 'captain' : 'partner',
+    ...extra,
+  })
+}
+
+/** Dupla (ou mista) pendente minha: A1 minha aceita; A2, B1 e B2 abertas, sem dono e sem prazo. */
+function doublesDuel(format: 'doubles' | 'mixed' = 'doubles', id = 'duel-1') {
+  addDuel(id, 'pending_seats', ME, { format })
+  addSeatAt(id, 'A', 1, ME, 'accepted')
+  return {
+    a2: addSeatAt(id, 'A', 2, null, 'open'),
+    b1: addSeatAt(id, 'B', 1, null, 'open'),
+    b2: addSeatAt(id, 'B', 2, null, 'open'),
+  }
+}
+
+function setGender(id: string, gender: 'M' | 'F' | null) {
+  const p = db.profiles.find((x) => x.id === id)
+  if (p) p.gender = gender
+  else db.profiles.push({ id, full_name: `Pessoa ${id}`, deleted_at: null, gender })
+}
+
 /** Duelo pendente meu, com A1 aceita e B1 aberta. */
 function openDuel(id = 'duel-1') {
   addDuel(id)
@@ -278,16 +360,82 @@ describe('duelActions: só exporta ações assíncronas', () => {
 // ---------------------------------------------------------------------------
 
 describe('createDuel', () => {
-  it('recusa doubles na leva 1', async () => {
-    const r = await createDuel(createInput({ format: 'doubles' }))
-    expect(r.error).toMatch(/Dupla e mista chegam em breve/)
+  it('recusa formato inválido', async () => {
+    expect((await createDuel(createInput({ format: 'trio' as never }))).error).toBeTruthy()
     expect(db.duels).toHaveLength(0)
   })
 
-  it('recusa mixed e formato inválido', async () => {
-    expect((await createDuel(createInput({ format: 'mixed' }))).error).toMatch(/em breve/)
-    expect((await createDuel(createInput({ format: 'trio' as never }))).error).toBeTruthy()
+  it('dupla: cria as 4 vagas (A1 minha aceita; A2, B1 e B2 abertas) e devolve as vagas a convidar', async () => {
+    const r = await createDuel(createInput({ format: 'doubles' }))
+    expect(r.error).toBeUndefined()
+    expect(db.duels.find((d) => d.id === r.duelId)).toMatchObject({ format: 'doubles', status: 'pending_seats' })
+    const seats = db.duel_seats.filter((x) => x.duel_id === r.duelId)
+    expect(seats).toHaveLength(4)
+    const at = (side: string, seat: number) => seats.find((x) => x.side === side && x.seat === seat)!
+    expect(at('A', 1)).toMatchObject({ role: 'captain', profile_id: ME, status: 'accepted' })
+    expect(at('A', 2)).toMatchObject({ role: 'partner', profile_id: null, status: 'open' })
+    expect(at('B', 1)).toMatchObject({ role: 'captain', profile_id: null, status: 'open' })
+    expect(at('B', 2)).toMatchObject({ role: 'partner', profile_id: null, status: 'open' })
+    expect(r.opponentSeatId).toBe(at('B', 1).id)
+    expect(r.partnerSeatId).toBe(at('A', 2).id)
+    // sem parceiro escolhido, ninguém é convidado agora (a tela convida por busca ou link)
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('mista: criador sem gênero é recusado com o pedido de preencher', async () => {
+    setGender(ME, null)
+    const r = await createDuel(createInput({ format: 'mixed' }))
+    expect(r.error).toBe('Preencha o gênero para jogar mista.')
     expect(db.duels).toHaveLength(0)
+  })
+
+  it('mista: dois homens no mesmo lado (eu e o parceiro escolhido) é recusado', async () => {
+    addProfile(OPP)
+    setGender(ME, 'M')
+    setGender(OPP, 'M')
+    const r = await createDuel(createInput({ format: 'mixed', partnerId: OPP }))
+    expect(r.error).toMatch(/um homem e uma mulher/)
+    expect(db.duels).toHaveLength(0)
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('mista com parceira: cria e convida a A2 pela RPC (eu como quem convida) e avisa a parceira', async () => {
+    addProfile(OPP)
+    setGender(ME, 'M')
+    setGender(OPP, 'F')
+    const r = await createDuel(createInput({ format: 'mixed', partnerId: OPP }))
+    expect(r.error).toBeUndefined()
+    const a2 = db.duel_seats.find((x) => x.duel_id === r.duelId && x.side === 'A' && x.seat === 2)!
+    expect(rpcCalls).toEqual([
+      { fn: 'duel_invite_seat', args: { p_seat: a2.id, p_actor: ME, p_profile: OPP, p_token: null, p_now: NOW.toISOString() } },
+    ])
+    expect(a2).toMatchObject({ profile_id: OPP, status: 'invited', invited_by: ME, expires_at: IN_72H })
+    expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [OPP], kind: 'challenge_received', duelId: r.duelId })
+  })
+
+  it('dupla com parceiro indisponível (bloqueio, ou eu mesmo) não cria o duelo', async () => {
+    addProfile(OPP)
+    db.duel_blocks.push({ blocker_id: OPP, blocked_id: ME })
+    expect((await createDuel(createInput({ format: 'doubles', partnerId: OPP }))).error).toBeTruthy()
+    expect((await createDuel(createInput({ format: 'doubles', partnerId: ME }))).error).toBeTruthy()
+    expect(db.duels).toHaveLength(0)
+  })
+
+  it('simples não leva parceiro', async () => {
+    addProfile(OPP)
+    const r = await createDuel(createInput({ partnerId: OPP }))
+    expect(r.error).toBeTruthy()
+    expect(db.duels).toHaveLength(0)
+  })
+
+  it('se o convite do parceiro falha na RPC, o duelo é desfeito', async () => {
+    addProfile(OPP)
+    fails.push({ table: 'rpc:duel_invite_seat', op: 'update', message: 'boom' })
+    const r = await createDuel(createInput({ format: 'doubles', partnerId: OPP }))
+    expect(r.error).toBeTruthy()
+    expect(db.duels).toHaveLength(0)
+    expect(db.duel_seats).toHaveLength(0)
+    expect(notifyDuel).not.toHaveBeenCalled()
   })
 
   it('recusa esporte fora do perfil', async () => {
@@ -495,6 +643,7 @@ describe('inviteSeatBySearch', () => {
     const seat = openDuel()
     seat.profile_id = OTHER
     seat.status = 'invited'
+    seat.expires_at = IN_72H // convite por busca ainda no prazo
     expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toMatch(/ocupada/)
     expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: 'duel-1-A1', playerId: OPP })).error).toBeTruthy()
     addDuel('duel-2')
@@ -551,6 +700,7 @@ describe('createSeatLink', () => {
     const seat = openDuel()
     seat.profile_id = OPP
     seat.status = 'invited'
+    seat.expires_at = IN_72H // convite por busca ainda no prazo (vencido, a vaga reabre)
     expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBeTruthy()
     expect((await createSeatLink({ duelId: 'duel-1', seatId: 'duel-1-A1' })).error).toBeTruthy()
     expect(seat.invite_token).toBeNull()
@@ -598,7 +748,7 @@ describe('createSeatLink', () => {
 
   it('nunca põe o token no log', async () => {
     const seat = openDuel()
-    fails.push({ table: 'duel_seats', op: 'update', message: 'boom' })
+    fails.push({ table: 'rpc:duel_invite_seat', op: 'update', message: 'boom' })
     const r = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
     expect(r.error).toBeTruthy()
     const logged = JSON.stringify([vi.mocked(console.error).mock.calls, vi.mocked(Sentry.captureException).mock.calls])
@@ -684,46 +834,224 @@ describe('vaga recusada reabre', () => {
     expect(notifyDuel).not.toHaveBeenCalled()
   })
 
-  it('vaga expirada continua recusada nos dois caminhos', async () => {
+  it('vaga expirada reabre por link: aberta, sem dono, token novo e prazo novo', async () => {
     const seat = openDuel()
-    seat.status = 'expired'
-    // mensagem neutra e verdadeira: a vaga não tem jogador, ela venceu
-    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBe('Esta vaga venceu.')
-    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toBeTruthy()
-    expect(seat.status).toBe('expired')
+    Object.assign(seat, { status: 'expired', invite_token: 'd'.repeat(64), expires_at: '2026-12-14T00:00:00Z' })
+    const r = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+    expect(r.error).toBeUndefined()
+    const token = r.url!.split('/').pop()
+    expect(token).not.toBe('d'.repeat(64))
+    expect(seat).toMatchObject({ status: 'open', profile_id: null, invite_token: token, expires_at: IN_72H, reminded_at: null })
+  })
+
+  it('vaga expirada reabre por busca para o novo alvo', async () => {
+    const seat = openDuel()
+    Object.assign(seat, { status: 'expired', expires_at: '2026-12-14T00:00:00Z' })
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+    expect(r.error).toBeUndefined()
+    expect(seat).toMatchObject({ status: 'invited', profile_id: OPP, expires_at: IN_72H })
+  })
+
+  it('convite por busca vencido (ainda `invited`, antes do cron) reabre para outra pessoa', async () => {
+    const seat = openDuel()
+    Object.assign(seat, { status: 'invited', profile_id: OTHER, expires_at: '2026-12-15T14:00:00Z' })
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+    expect(r.error).toBeUndefined()
+    expect(seat).toMatchObject({ status: 'invited', profile_id: OPP })
+  })
+
+  it('convite por busca ainda no prazo não reabre', async () => {
+    const seat = openDuel()
+    Object.assign(seat, { status: 'invited', profile_id: OTHER, expires_at: IN_72H })
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })).error).toBeTruthy()
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })).error).toMatch(/ocupada/)
+    expect(seat.profile_id).toBe(OTHER)
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('a escrita da vaga passa pela RPC que trava o duelo, com a pessoa da sessão como quem convida', async () => {
+    const seat = declinedDuel()
+    await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+    await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+    expect(rpcCalls.map((c) => c.fn)).toEqual(['duel_invite_seat'])
+    expect(rpcCalls[0].args).toEqual({ p_seat: seat.id, p_actor: ME, p_profile: OPP, p_token: null, p_now: NOW.toISOString() })
   })
 
   it('corrida perdida (a vaga mudou entre ler e gravar): erro em português e nenhum aviso', async () => {
     const seat = declinedDuel()
-    // outra escrita tira a vaga do estado lido no meio do caminho: o update guardado acha 0 linhas
-    const realFrom = fakeAdmin.from
-    let reads = 0
-    fakeAdmin.from = (table: string) => {
-      const b = realFrom(table)
-      if (table === 'duel_seats') {
-        const update = b.update.bind(b)
-        b.update = (p: Row) => {
-          seat.status = 'accepted'
-          seat.profile_id = 'user-quem-pegou'
-          return update(p)
-        }
-        reads++
-      }
-      return b
+    // outra escrita toma a vaga entre a leitura da action e a RPC, que decide com o duelo travado
+    beforeRpc = () => {
+      seat.status = 'accepted'
+      seat.profile_id = 'user-quem-pegou'
     }
-    try {
-      const viaSearch = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
-      expect(viaSearch.error).toMatch(/ocupada/)
-      Object.assign(seat, { status: 'declined', profile_id: OTHER })
-      const viaLink = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
-      expect(viaLink.error).toMatch(/ocupada/)
-      expect(viaLink.url).toBeUndefined()
-    } finally {
-      fakeAdmin.from = realFrom
-    }
-    expect(reads).toBeGreaterThan(0)
+    const viaSearch = await inviteSeatBySearch({ duelId: 'duel-1', seatId: seat.id as string, playerId: OPP })
+    expect(viaSearch.error).toMatch(/ocupada/)
+    Object.assign(seat, { status: 'declined', profile_id: OTHER })
+    const viaLink = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+    expect(viaLink.error).toMatch(/ocupada/)
+    expect(viaLink.url).toBeUndefined()
     expect(seat).toMatchObject({ status: 'accepted', profile_id: 'user-quem-pegou' })
     expect(notifyDuel).not.toHaveBeenCalled()
+  })
+
+  it('o duelo cancelado entre a leitura e a RPC: NOT_JOINABLE vira o texto de duelo que não espera jogadores', async () => {
+    const seat = openDuel()
+    beforeRpc = () => {
+      db.duels[0].status = 'cancelled'
+    }
+    const r = await createSeatLink({ duelId: 'duel-1', seatId: seat.id as string })
+    expect(r.error).toBe('Este duelo não está mais aguardando jogadores.')
+    expect(seat.invite_token).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+describe('dupla e mista: quem convida cada vaga', () => {
+  const PARTNER = 'user-partner'
+  beforeEach(() => {
+    addProfile(OPP)
+    addProfile(OTHER)
+    addProfile(PARTNER)
+    db.profiles.push({ id: OTHER, full_name: 'Olga Reis', deleted_at: null })
+    db.profiles.push({ id: PARTNER, full_name: 'Paula Melo', deleted_at: null })
+  })
+
+  it('o criador convida o próprio parceiro (A2) por busca', async () => {
+    const { a2 } = doublesDuel()
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: a2.id as string, playerId: OTHER })
+    expect(r.error).toBeUndefined()
+    expect(a2).toMatchObject({ profile_id: OTHER, status: 'invited', invited_by: ME })
+  })
+
+  it('mista: na vaga que precisa de mulher, convidar um homem é recusado', async () => {
+    const { a2 } = doublesDuel('mixed')
+    setGender(ME, 'M')
+    setGender(OTHER, 'M')
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: a2.id as string, playerId: OTHER })
+    expect(r.error).toMatch(/jogadora/)
+    expect(a2.status).toBe('open')
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('mista: alvo sem gênero é recusado; com o gênero que falta, convida', async () => {
+    const { a2 } = doublesDuel('mixed')
+    setGender(ME, 'M')
+    setGender(OTHER, null)
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: a2.id as string, playerId: OTHER })).error).toMatch(/gênero/)
+    setGender(OTHER, 'F')
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: a2.id as string, playerId: OTHER })).error).toBeUndefined()
+    expect(a2).toMatchObject({ profile_id: OTHER, status: 'invited' })
+  })
+
+  it('mista: o capitão adversário (B1) pode ser de qualquer gênero', async () => {
+    const { b1 } = doublesDuel('mixed')
+    setGender(ME, 'M')
+    setGender(OPP, 'M')
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: b1.id as string, playerId: OPP })).error).toBeUndefined()
+  })
+
+  it('mista: capitão adversário sem gênero é recusado (a mista exige os quatro com gênero)', async () => {
+    const { b1 } = doublesDuel('mixed')
+    setGender(ME, 'M')
+    setGender(OPP, null)
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: b1.id as string, playerId: OPP })).error).toMatch(/gênero/)
+  })
+
+  it('o criador não convida o parceiro do adversário (B2)', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: b2.id as string, playerId: OTHER })
+    expect(r.error).toMatch(/capitão/)
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: b2.id as string })).error).toMatch(/capitão/)
+    expect(b2).toMatchObject({ status: 'open', profile_id: null, invite_token: null })
+    expect(rpcCalls).toHaveLength(0)
+  })
+
+  it('B2 não abre antes de B1 aceitar', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'invited', expires_at: IN_72H })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OPP } as never)
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: b2.id as string, playerId: PARTNER })
+    expect(r.error).toMatch(/depois que o capitão/)
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: b2.id as string })).error).toMatch(/depois que o capitão/)
+    expect(b2).toMatchObject({ status: 'open', profile_id: null, invite_token: null })
+  })
+
+  it('o capitão adversário, com B1 aceita, convida o próprio parceiro por busca; o convite conta para ele', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OPP } as never)
+    const r = await inviteSeatBySearch({ duelId: 'duel-1', seatId: b2.id as string, playerId: PARTNER })
+    expect(r.error).toBeUndefined()
+    expect(b2).toMatchObject({ profile_id: PARTNER, status: 'invited', invited_by: OPP, expires_at: IN_72H })
+    expect(rpcCalls[0].args).toMatchObject({ p_actor: OPP, p_profile: PARTNER })
+    expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [PARTNER], kind: 'challenge_received', duelId: 'duel-1' })
+  })
+
+  it('o capitão adversário gera o link do parceiro; o texto chama para fazer dupla', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OPP } as never)
+    const r = await createSeatLink({ duelId: 'duel-1', seatId: b2.id as string })
+    expect(r.error).toBeUndefined()
+    expect(b2).toMatchObject({ status: 'open', profile_id: null, invited_by: OPP, invite_token: r.url!.split('/').pop() })
+    const text = decodeURIComponent(r.whatsappUrl!.replace('https://wa.me/?text=', ''))
+    expect(text).toMatch(/^Bruno te chamou para fazer dupla num duelo de Beach Tennis/)
+  })
+
+  it('mista: o capitão adversário só convida o gênero que falta no lado dele', async () => {
+    const { b1, b2 } = doublesDuel('mixed')
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    setGender(OPP, 'M')
+    setGender(PARTNER, 'M')
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OPP } as never)
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: b2.id as string, playerId: PARTNER })).error).toMatch(/jogadora/)
+    setGender(PARTNER, 'F')
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: b2.id as string, playerId: PARTNER })).error).toBeUndefined()
+  })
+
+  it('B2 recusada reabre pelo capitão adversário', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    Object.assign(b2, { profile_id: PARTNER, status: 'declined', invited_by: OPP, invited_at: '2026-12-14T12:00:00Z', expires_at: '2026-12-17T12:00:00Z' })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OPP } as never)
+    const r = await createSeatLink({ duelId: 'duel-1', seatId: b2.id as string })
+    expect(r.error).toBeUndefined()
+    expect(b2).toMatchObject({ status: 'open', profile_id: null, invited_by: OPP, expires_at: IN_72H })
+  })
+
+  it('quem não joga o duelo não convida nenhuma vaga', async () => {
+    const { a2, b2 } = doublesDuel()
+    vi.mocked(getAuthUser).mockResolvedValue({ id: OTHER } as never)
+    expect((await inviteSeatBySearch({ duelId: 'duel-1', seatId: a2.id as string, playerId: PARTNER })).error).toBeTruthy()
+    expect((await createSeatLink({ duelId: 'duel-1', seatId: b2.id as string })).error).toBeTruthy()
+    expect(rpcCalls).toHaveLength(0)
+  })
+})
+
+describe('respondToSeat em dupla: quem é avisado', () => {
+  const PARTNER = 'user-partner'
+
+  it('o parceiro do adversário recusa: avisa o capitão que convidou (não o criador)', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    Object.assign(b2, { profile_id: PARTNER, status: 'declined', invited_by: OPP })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: PARTNER } as never)
+    rpcResult = { data: [{ duel_id: 'duel-1', scheduled: false }], error: null }
+    await respondToSeat(b2.id as string, false)
+    expect(notifyDuel).toHaveBeenCalledTimes(1)
+    expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [OPP], kind: 'seat_declined', duelId: 'duel-1' })
+  })
+
+  it('o parceiro do adversário aceita: avisa o capitão que convidou e o criador', async () => {
+    const { b1, b2 } = doublesDuel()
+    Object.assign(b1, { profile_id: OPP, status: 'accepted' })
+    Object.assign(b2, { profile_id: PARTNER, status: 'accepted', invited_by: OPP })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: PARTNER } as never)
+    rpcResult = { data: [{ duel_id: 'duel-1', scheduled: false }], error: null }
+    await respondToSeat(b2.id as string, true)
+    expect(notifyDuel).toHaveBeenCalledWith(fakeAdmin, { userIds: [ME, OPP], kind: 'seat_accepted', duelId: 'duel-1' })
   })
 })
 

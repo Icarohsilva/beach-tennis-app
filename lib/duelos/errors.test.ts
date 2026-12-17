@@ -31,12 +31,18 @@ describe('duelErrorMessage', () => {
       '20261215120200_duelos_seat_rpcs.sql',
       '20261215120300_duelos_result_rpcs.sql',
       '20261215120400_duelos_blocked_check.sql',
+      '20261215120600_duelos_captain_flow.sql',
     ]
       .map((f) => readFileSync(join(dir, f), 'utf8'))
       .join('\n')
     const raised = new Set(Array.from(sql.matchAll(/raise exception '(DUEL_[A-Z_]+)'/g), (m) => m[1]))
     expect(raised.size).toBeGreaterThan(5)
     for (const code of Array.from(raised)) expect(Object.keys(DUEL_ERROR_MESSAGES)).toContain(code)
+  })
+
+  it('as recusas do convite de dupla dizem quem convida cada vaga', () => {
+    expect(DUEL_ERROR_MESSAGES.DUEL_NOT_INVITER).toMatch(/capitão/)
+    expect(DUEL_ERROR_MESSAGES.DUEL_PARTNER_SEAT_CLOSED).toMatch(/aceitar/)
   })
 
   it('o bloqueio não diz quem bloqueou quem', () => {

@@ -64,7 +64,9 @@ export default async function DueloConvitePage({ params }: { params: { token: st
     <Shell>
       <p className="text-xs font-medium uppercase tracking-wide text-brand-400">Desafio de duelo</p>
       <h1 className="mt-1 text-lg font-semibold text-white">
-        {preview.challengerName} chamou você para um duelo
+        {preview.asPartner
+          ? `${preview.challengerName} chamou você para fazer dupla num duelo`
+          : `${preview.challengerName} chamou você para um duelo`}
       </h1>
       <dl className="mt-3 grid grid-cols-1 gap-2 text-sm">
         <Row label="Esporte" value={sportLabel(sport)} />

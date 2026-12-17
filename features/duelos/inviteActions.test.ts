@@ -24,6 +24,12 @@ function builder(table: string) {
       const hit = (db[table] ?? []).filter((r) => filters.every((f) => f(r)))
       return Promise.resolve({ data: hit[0] ?? null, error: null })
     },
+    then(resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) {
+      const out = dbError
+        ? { data: null, error: { message: dbError } }
+        : { data: (db[table] ?? []).filter((r) => filters.every((f) => f(r))), error: null }
+      return Promise.resolve(out).then(resolve, reject)
+    },
   }
   return b
 }
@@ -89,6 +95,7 @@ describe('getInvitePreview', () => {
     const p = await getInvitePreview(TOKEN)
     expect(p).toEqual({
       state: 'ok', challengerName: 'Maria L.', sport: 'beach_tennis', format: 'singles', ranked: true, whenWhere: 'Sábado, 9h',
+      asPartner: false,
     })
     expect(JSON.stringify(p)).not.toMatch(/31999990000|m@x\.com|birth/)
   })
@@ -137,6 +144,14 @@ describe('getInvitePreview', () => {
   it('vaga gravada como expired num duelo ainda pendente não vira ok (m1)', async () => {
     seed({ status: 'expired', expires_at: FUTURE })
     expect((await getInvitePreview(TOKEN))?.state).toBe('expired')
+  })
+
+  it('vaga de parceiro: asPartner e o nome de quem convidou (o capitão do lado), não o do criador', async () => {
+    seed({ side: 'B', seat: 2, invited_by: 'user-b1' }, { format: 'doubles' })
+    db.profiles.push({ id: 'user-b1', full_name: 'Bruno Alves' })
+    expect(await getInvitePreview(TOKEN)).toMatchObject({ state: 'ok', asPartner: true, challengerName: 'Bruno A.' })
+    seed({ side: 'A', seat: 2, invited_by: CREATOR }, { format: 'mixed' })
+    expect(await getInvitePreview(TOKEN)).toMatchObject({ state: 'ok', asPartner: true, challengerName: 'Maria L.' })
   })
 
   it('falha de leitura → null (e vai para o log)', async () => {
@@ -210,6 +225,58 @@ describe('acceptInvite', () => {
     vi.mocked(notifyDuel).mockRejectedValue(new Error('push fora do ar'))
     expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
     expect(Sentry.captureException).toHaveBeenCalled()
+  })
+
+  describe('mista: o gênero de quem aceita contra a vaga', () => {
+    /** Mista com o criador (homem) na A1 e a A2 (parceira dele) aberta pelo link. */
+    function mixedSeed(myGender: string | null) {
+      seed({ side: 'A', seat: 2, invited_by: CREATOR }, { format: 'mixed' })
+      db.duel_seats.push({ id: 's0', duel_id: 'd1', side: 'A', seat: 1, profile_id: CREATOR, status: 'accepted', invite_token: null })
+      db.profiles[0].gender = 'M'
+      db.profiles.push({ id: ME, full_name: 'Eu Mesmo', gender: myGender })
+    }
+
+    it('um homem na vaga que precisa de mulher é recusado, sem entrar nos Duelos nem chamar a RPC', async () => {
+      mixedSeed('M')
+      vi.mocked(getMyDuelProfile).mockResolvedValue(null)
+      const r = await acceptInvite(input)
+      expect(r.error).toMatch(/jogadora/)
+      expect(rpcCalls).toHaveLength(0)
+      expect(enterDuelos).not.toHaveBeenCalled()
+    })
+
+    it('sem gênero: pede para preencher', async () => {
+      mixedSeed(null)
+      expect(await acceptInvite(input)).toEqual({ error: 'Preencha o gênero para jogar mista.' })
+      expect(rpcCalls).toHaveLength(0)
+    })
+
+    it('com o gênero que falta: aceita pela RPC', async () => {
+      mixedSeed('F')
+      expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
+      expect(rpcCalls).toHaveLength(1)
+    })
+
+    it('capitão adversário (B1) de qualquer gênero aceita; sem gênero, não', async () => {
+      mixedSeed('M')
+      db.duel_seats[0] = { ...db.duel_seats[0], side: 'B', seat: 1 }
+      expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
+      db.profiles.find((p) => p.id === ME)!.gender = null
+      expect((await acceptInvite(input)).error).toBe('Preencha o gênero para jogar mista.')
+    })
+
+    it('leitura que falha recusa (falha fechada), sem chamar a RPC', async () => {
+      mixedSeed('F')
+      dbError = 'boom'
+      expect((await acceptInvite(input)).error).toBeTruthy()
+      expect(rpcCalls).toHaveLength(0)
+    })
+  })
+
+  it('aceite da vaga de parceiro avisa quem convidou e o criador', async () => {
+    seed({ side: 'B', seat: 2, invited_by: 'user-b1' }, { format: 'doubles' })
+    expect(await acceptInvite(input)).toEqual({ duelId: 'd1' })
+    expect(notifyDuel).toHaveBeenCalledWith(expect.anything(), { userIds: [CREATOR, 'user-b1'], kind: 'seat_accepted', duelId: 'd1' })
   })
 
   it('token vazio ou não-texto: erro sem chamar a RPC', async () => {

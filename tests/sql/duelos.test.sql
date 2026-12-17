@@ -1677,3 +1677,128 @@ do $$ begin
 end $$;
 select pg_temp.expect_state(format('insert into platform_admin_audit_log (actor_id, action) values (%L, %L)',
   pg_temp.z('01'), 'outra_coisa'), '23514');
+
+-- ===========================================================================================
+-- duel_invite_seat: quem convida cada vaga de dupla/mista, B2 só depois de B1, e a reabertura de
+-- vaga recusada ou vencida (supabase/migrations/20261215120600_duelos_captain_flow.sql)
+-- ===========================================================================================
+create function pg_temp.y(h text) returns uuid language sql immutable as
+  $$ select ('00000000-0000-0000-0006-0000000000' || h)::uuid $$;
+insert into profiles (id, full_name)
+  select pg_temp.y(lpad(to_hex(i), 2, '0')), 'Capitão ' || i from generate_series(1, 9) i;
+insert into duel_profiles (profile_id, sports, birth_date, consented_at, terms_version)
+  select pg_temp.y(lpad(to_hex(i), 2, '0')), array['padel'], '1990-01-01', now(), '2026-12-15'
+    from generate_series(1, 9) i;
+
+-- dupla 90: criador y01 na A1 (aceita); A2, B1 e B2 abertas SEM token e SEM prazo (como o app cria)
+insert into duels (id, sport, format, created_by) values (pg_temp.y('90'), 'padel', 'doubles', pg_temp.y('01'));
+insert into duel_seats (duel_id, side, seat, role, profile_id, status)
+select pg_temp.y('90'), x.side, x.seat, x.role,
+       case when x.side = 'A' and x.seat = 1 then pg_temp.y('01') end,
+       case when x.side = 'A' and x.seat = 1 then 'accepted' else 'open' end
+  from (values ('A', 1, 'captain'), ('A', 2, 'partner'), ('B', 1, 'captain'), ('B', 2, 'partner')) x(side, seat, role);
+create function pg_temp.yseat(sd text, st int) returns uuid language sql as
+  $$ select id from duel_seats where duel_id = pg_temp.y('90') and side = sd and seat = st $$;
+-- convite: por busca (p_profile) ou por link (p_token); `who` convida
+create function pg_temp.yinv_sql(sd text, st int, who text, target text, tok text) returns text language sql as
+  $$ select format('select * from duel_invite_seat(%L, %L, %L, %L, now())', pg_temp.yseat(sd, st), pg_temp.y(who),
+                   case when target is null then null else pg_temp.y(target) end, tok) $$;
+
+-- segurança: security definer, search_path fixo, ninguém fora do servidor executa
+do $$
+declare f text := 'duel_invite_seat(uuid, uuid, uuid, text, timestamptz)';
+begin
+  assert (select prosecdef from pg_proc where oid = f::regprocedure), f || ' não é security definer';
+  assert (select proconfig from pg_proc where oid = f::regprocedure) @> array['search_path=public'], f || ' sem search_path';
+  assert not has_function_privilege('anon', f, 'execute'), 'anon executa ' || f;
+  assert not has_function_privilege('authenticated', f, 'execute'), 'authenticated executa ' || f;
+end $$;
+
+-- A1 é do criador: não se convida. Busca E link ao mesmo tempo (ou nenhum dos dois) é inválido.
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 1, '01', '02', null), 'DUEL_SEAT_TAKEN');
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '01', '02', 'tok-y-x'), 'DUEL_INVITE_INVALID');
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '01', null, null), 'DUEL_INVITE_INVALID');
+-- quem não é o criador não convida A2 nem B1; ninguém convida a si mesmo
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '05', '02', null), 'DUEL_NOT_INVITER');
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 1, '05', null, 'tok-y-b1'), 'DUEL_NOT_INVITER');
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '01', '01', null), 'DUEL_SELF_CHALLENGE');
+-- B2 não abre antes de B1 aceitar, nem para o criador
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '01', null, 'tok-y-b2'), 'DUEL_PARTNER_SEAT_CLOSED');
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '01', '03', null), 'DUEL_PARTNER_SEAT_CLOSED');
+
+-- o criador convida o adversário (B1) por link: aberta, com token, prazo de 72 h e lembrete zerado
+do $$ begin
+  update duel_seats set reminded_at = now() - interval '1 day' where id = pg_temp.yseat('B', 1);
+  perform * from duel_invite_seat(pg_temp.yseat('B', 1), pg_temp.y('01'), null, 'tok-y-b1', now());
+  assert (select status = 'open' and profile_id is null and invite_token = 'tok-y-b1' and invited_by = pg_temp.y('01')
+                 and invited_at = now() and expires_at = now() + interval '72 hours' and reminded_at is null
+            from duel_seats where id = pg_temp.yseat('B', 1)), 'link da B1 não gravou como esperado';
+end $$;
+-- B1 convidada por link mas ainda não aceita: B2 segue fechada
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '01', null, 'tok-y-b2'), 'DUEL_PARTNER_SEAT_CLOSED');
+-- y02 aceita o link da B1
+do $$ begin perform * from duel_claim_seat('tok-y-b1', pg_temp.y('02')); end $$;
+-- agora B2 abre, mas só para o capitão adversário (y02), nunca para o criador
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '01', '03', null), 'DUEL_NOT_INVITER');
+-- quem já está no duelo não é convidado para outra vaga
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '02', '01', null), 'DUEL_ALREADY_IN');
+do $$
+declare r record;
+begin
+  select * into r from duel_invite_seat(pg_temp.yseat('B', 2), pg_temp.y('02'), pg_temp.y('03'), null, now());
+  assert r.duel_id = pg_temp.y('90') and r.reopened = false, 'retorno do convite por busca';
+  assert (select status = 'invited' and profile_id = pg_temp.y('03') and invited_by = pg_temp.y('02')
+                 and expires_at = now() + interval '72 hours'
+            from duel_seats where id = pg_temp.yseat('B', 2)), 'B2 não ficou convidada por y02';
+end $$;
+-- convite no prazo não é substituído
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '02', '04', null), 'DUEL_SEAT_TAKEN');
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '02', null, 'tok-y-b2'), 'DUEL_SEAT_TAKEN');
+
+-- y03 recusa: a vaga fica recusada com o registro de quem recusou; y02 reabre por link
+do $$ begin perform * from duel_respond_seat(pg_temp.yseat('B', 2), pg_temp.y('03'), false); end $$;
+do $$
+declare r record;
+begin
+  assert (select status = 'declined' and profile_id = pg_temp.y('03') from duel_seats where id = pg_temp.yseat('B', 2)),
+    'a recusa não ficou registrada';
+  select * into r from duel_invite_seat(pg_temp.yseat('B', 2), pg_temp.y('02'), null, 'tok-y-b2', now());
+  assert r.reopened, 'reabrir a recusada devolve reopened';
+  assert (select status = 'open' and profile_id is null and invite_token = 'tok-y-b2' and invited_by = pg_temp.y('02')
+            from duel_seats where id = pg_temp.yseat('B', 2)), 'a recusada não reabriu';
+end $$;
+
+-- vaga vencida reabre: a A2 com link vencido (cron ainda não passou) e depois marcada `expired`
+do $$
+declare r record;
+begin
+  update duel_seats set invite_token = 'tok-y-a2-velho', invited_at = now() - interval '4 days',
+                        expires_at = now() - interval '1 day'
+   where id = pg_temp.yseat('A', 2);
+  select * into r from duel_invite_seat(pg_temp.yseat('A', 2), pg_temp.y('01'), null, 'tok-y-a2', now());
+  assert (select status = 'open' and invite_token = 'tok-y-a2' and expires_at = now() + interval '72 hours'
+            from duel_seats where id = pg_temp.yseat('A', 2)), 'link vencido não foi trocado';
+  update duel_seats set status = 'expired', expires_at = now() - interval '1 hour' where id = pg_temp.yseat('A', 2);
+  select * into r from duel_invite_seat(pg_temp.yseat('A', 2), pg_temp.y('01'), pg_temp.y('04'), null, now());
+  assert r.reopened, 'vaga expired reabre';
+  -- reabrir por busca mata o link antigo: ele não pode reviver com outro dono
+  assert (select status = 'invited' and profile_id = pg_temp.y('04') and invite_token is null
+            from duel_seats where id = pg_temp.yseat('A', 2)), 'a expirada não reabriu para y04';
+  -- convite por busca vencido (ainda `invited`, antes do cron) também reabre
+  update duel_seats set expires_at = now() - interval '1 minute' where id = pg_temp.yseat('A', 2);
+  select * into r from duel_invite_seat(pg_temp.yseat('A', 2), pg_temp.y('01'), pg_temp.y('05'), null, now());
+  assert r.reopened and (select profile_id from duel_seats where id = pg_temp.yseat('A', 2)) = pg_temp.y('05'),
+    'convite vencido não reabriu';
+end $$;
+
+-- as quatro aceitas: o duelo agenda; e duelo que não espera jogadores não aceita convite
+do $$ begin
+  perform * from duel_respond_seat(pg_temp.yseat('A', 2), pg_temp.y('05'), true);
+  perform * from duel_claim_seat('tok-y-b2', pg_temp.y('06'));
+  assert (select status from duels where id = pg_temp.y('90')) = 'scheduled', 'com as 4 aceitas o duelo agenda';
+end $$;
+select pg_temp.expect_error(pg_temp.yinv_sql('B', 2, '02', '07', null), 'DUEL_NOT_JOINABLE');
+update duels set status = 'cancelled' where id = pg_temp.y('90');
+select pg_temp.expect_error(pg_temp.yinv_sql('A', 2, '01', '07', null), 'DUEL_NOT_JOINABLE');
+select pg_temp.expect_error(format('select * from duel_invite_seat(%L, %L, %L, null, now())',
+  gen_random_uuid(), pg_temp.y('01'), pg_temp.y('02')), 'DUEL_SEAT_NOT_FOUND');

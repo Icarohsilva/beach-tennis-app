@@ -1,7 +1,7 @@
 // lib/duelos/errors.ts
 // Tradução dos códigos que as RPCs dos Duelos levantam (`raise exception 'DUEL_...'`) para o texto
 // que a pessoa lê. Pura, sem I/O. A MENSAGEM da exceção é o código (ver os cabeçalhos de
-// `20261215120200_duelos_seat_rpcs.sql`, `20261215120300_duelos_result_rpcs.sql` e `20261215120400_duelos_blocked_check.sql`); o PostgREST a
+// `20261215120200_duelos_seat_rpcs.sql`, `20261215120300_duelos_result_rpcs.sql`, `20261215120400_duelos_blocked_check.sql` e `20261215120600_duelos_captain_flow.sql`); o PostgREST a
 // devolve em `error.message`. Código desconhecido nunca vaza para a tela: vira o texto genérico.
 
 export const DUEL_ERROR_MESSAGES = {
@@ -24,6 +24,10 @@ export const DUEL_ERROR_MESSAGES = {
   DUEL_BLOCKED: 'Este desafio não está disponível para você.',
   DUEL_SELF_BLOCK: 'Você não pode bloquear a si mesmo.',
   DUEL_PLAYER_NOT_FOUND: 'Jogador não encontrado.',
+  // convite de vaga (20261215120600_duelos_captain_flow.sql)
+  DUEL_INVITE_INVALID: 'Convite inválido. Atualize a tela e tente de novo.',
+  DUEL_NOT_INVITER: 'Quem convida o parceiro do adversário é o capitão do lado dele.',
+  DUEL_PARTNER_SEAT_CLOSED: 'A vaga do parceiro abre depois que o capitão adversário aceitar o desafio.',
 } as const
 
 export type DuelErrorCode = keyof typeof DUEL_ERROR_MESSAGES
