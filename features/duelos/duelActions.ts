@@ -33,6 +33,7 @@ import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 import { DUEL_SCORING_PRESETS } from '@/lib/duelos/scoring'
 import { duelErrorCode, duelErrorMessage, DUEL_GENERIC_ERROR } from '@/lib/duelos/errors'
+import { isUuid } from '@/lib/duelos/ids'
 import {
   canTransition,
   DUEL_LIMITS,
@@ -102,7 +103,6 @@ function brtDayStartIso(now: Date): string {
   return new Date(`${brtToday(now)}T00:00:00-03:00`).toISOString()
 }
 
-const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const asGender = (g: unknown): Gender | null => (g === 'M' || g === 'F' ? g : null)
 
 // ---------------------------------------------------------------------------
@@ -326,7 +326,8 @@ async function loadInvitable(
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para convidar.' }
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  if (!isText(raw.duelId) || !isText(raw.seatId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(raw.duelId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(raw.seatId)) return { error: SEAT_NOT_FOUND }
 
   if (!(await getMyDuelProfile(user.id))) return { error: NEEDS_PROFILE }
 
@@ -402,7 +403,7 @@ export async function createDuel(input: {
   }
   let partnerId: string | null = null
   if (raw.partnerId !== undefined && raw.partnerId !== null && raw.partnerId !== '') {
-    if (!isText(raw.partnerId)) return { error: PLAYER_UNAVAILABLE }
+    if (!isUuid(raw.partnerId)) return { error: PLAYER_UNAVAILABLE }
     if (format === 'singles') return { error: 'Duelo simples não tem parceiro.' }
     if (raw.partnerId === user.id) return { error: 'Você não pode ser o próprio parceiro.' }
     partnerId = raw.partnerId
@@ -557,11 +558,12 @@ export async function inviteSeatBySearch(input: {
   seatId: string
   playerId: string
 }): Promise<{ error?: string }> {
+  // Antes de ler o duelo: id que não é uuid nem chega ao banco (o Postgres responderia 22P02).
+  const playerId = (input as { playerId?: unknown } | null)?.playerId
+  if (!isUuid(playerId)) return { error: (await getAuthUser()) ? PLAYER_UNAVAILABLE : 'Faça login para convidar.' }
   const loaded = await loadInvitable(input)
   if ('error' in loaded) return { error: loaded.error }
   const { userId, admin, duel, seat, seats } = loaded
-  const playerId = (input as { playerId?: unknown }).playerId
-  if (!isText(playerId)) return { error: PLAYER_UNAVAILABLE }
   if (playerId === userId) return { error: SELF_INVITE }
   const now = new Date()
   if (seatInviteState(seat, now) === 'taken') return { error: SEAT_TAKEN }
@@ -715,7 +717,7 @@ async function respondMixedError(admin: Admin, seatId: string, userId: string): 
 export async function respondToSeat(seatId: string, accept: boolean): Promise<{ error?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para responder ao convite.' }
-  if (!isText(seatId)) return { error: duelErrorMessage('DUEL_SEAT_NOT_FOUND') }
+  if (!isUuid(seatId)) return { error: duelErrorMessage('DUEL_SEAT_NOT_FOUND') }
   if (typeof accept !== 'boolean') return { error: duelErrorMessage('DUEL_ANSWER_REQUIRED') }
 
   const admin = createAdminClient()
@@ -774,7 +776,7 @@ export async function respondToSeat(seatId: string, accept: boolean): Promise<{ 
 export async function cancelDuel(duelId: string): Promise<{ error?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para cancelar o duelo.' }
-  if (!isText(duelId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(duelId)) return { error: DUEL_NOT_FOUND }
 
   const admin = createAdminClient()
   const { duel, failed } = await readDuel(admin, duelId)

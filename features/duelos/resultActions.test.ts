@@ -47,7 +47,7 @@ import { notifyDuel } from '@/features/duelos/notify'
 import { DUEL_GENERIC_ERROR } from '@/lib/duelos/errors'
 
 const ME = 'p1'
-const D = 'duel-1'
+const D = '00000000-0000-4000-8000-00000000d001'
 
 function addDuel(over: Row = {}) {
   db.duels.push({ id: D, status: 'scheduled', scoring_mode: 'tiebreak', scoring_target: 10, ...over })
@@ -217,5 +217,18 @@ describe('contestDuelResult', () => {
     expect((await contestDuelResult(D)).error).toContain('prazo')
     vi.mocked(getAuthUser).mockResolvedValue(null as never)
     expect((await contestDuelResult(D)).error).toBeTruthy()
+  })
+})
+
+describe('duelId que não é uuid', () => {
+  it.each(['duel-1', 'x', "1' or '1'='1"])('%j: "Duelo não encontrado." sem banco nem Sentry', async (bad) => {
+    const from = vi.spyOn(fakeAdmin, 'from')
+    expect(await submitDuelResult(bad, 10, 3)).toEqual({ error: 'Duelo não encontrado.' })
+    expect(await confirmDuelResult(bad)).toEqual({ error: 'Duelo não encontrado.' })
+    expect(await contestDuelResult(bad)).toEqual({ error: 'Duelo não encontrado.' })
+    expect(from).not.toHaveBeenCalled()
+    expect(rpcCalls).toHaveLength(0)
+    expect(Sentry.captureException).not.toHaveBeenCalled()
+    from.mockRestore()
   })
 })

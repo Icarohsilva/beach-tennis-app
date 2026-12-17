@@ -107,6 +107,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('@/features/duelos/notify', () => ({ notifyDuel: vi.fn() }))
 
+import { createHash } from 'crypto'
 import * as Sentry from '@sentry/nextjs'
 import * as actions from './safetyActions'
 import { blockPlayer, reportDuelPlayer, removeFromDuelos, markDuelReportRead } from './safetyActions'
@@ -114,10 +115,16 @@ import { getAuthUser } from '@/lib/supabase/server'
 import { notifyDuel } from '@/features/duelos/notify'
 import { DUEL_ERROR_MESSAGES } from '@/lib/duelos/errors'
 
-const ME = 'user-me'
-const OPP = 'user-opp'
-const OTHER = 'user-other'
-const ADMIN = 'user-admin'
+/** Id de fixture com forma de uuid (as actions recusam o que não é uuid antes do banco). Mesmo nome, mesmo id. */
+function uid(name: string): string {
+  const h = createHash('md5').update(name).digest('hex')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
+const ME = uid('user-me')
+const OPP = uid('user-opp')
+const OTHER = uid('user-other')
+const ADMIN = uid('user-admin')
 
 const statusOf = (id: string) => db.duels.find((d) => d.id === id)?.status
 
@@ -163,7 +170,7 @@ describe('blockPlayer', () => {
   })
 
   it('jogador que não existe (ou id inválido) é recusado antes da RPC', async () => {
-    expect((await blockPlayer('nao-existe')).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
+    expect((await blockPlayer(uid('nao-existe'))).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
     expect((await blockPlayer('' as never)).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
     expect((await blockPlayer(42 as never)).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
     expect(rpcCalls).toHaveLength(0)
@@ -172,8 +179,8 @@ describe('blockPlayer', () => {
   it('chama a RPC com a identidade da SESSÃO e avisa os outros jogadores de cada duelo cancelado (scheduled)', async () => {
     rpcResult = {
       data: [
-        { cancelled_duel: 'd1', notify_ids: [OPP] },
-        { cancelled_duel: 'd2', notify_ids: [OPP, OTHER] },
+        { cancelled_duel: uid('d1'), notify_ids: [OPP] },
+        { cancelled_duel: uid('d2'), notify_ids: [OPP, OTHER] },
       ],
       error: null,
     }
@@ -182,12 +189,12 @@ describe('blockPlayer', () => {
     expect(rpcCalls).toEqual([{ fn: 'duel_block_player', args: { p_by: ME, p_target: OPP } }])
     expect(notifyDuel).toHaveBeenCalledTimes(2)
     const calls = vi.mocked(notifyDuel).mock.calls.map(([, input]) => input)
-    expect(calls).toContainEqual({ userIds: [OPP], kind: 'cancelled', duelId: 'd1' })
-    expect(calls).toContainEqual({ userIds: [OPP, OTHER], kind: 'cancelled', duelId: 'd2' })
+    expect(calls).toContainEqual({ userIds: [OPP], kind: 'cancelled', duelId: uid('d1') })
+    expect(calls).toContainEqual({ userIds: [OPP, OTHER], kind: 'cancelled', duelId: uid('d2') })
   })
 
   it('duelo cancelado sem ninguém a avisar não dispara aviso; sem duelo, só bloqueia', async () => {
-    rpcResult = { data: [{ cancelled_duel: 'd1', notify_ids: [] }], error: null }
+    rpcResult = { data: [{ cancelled_duel: uid('d1'), notify_ids: [] }], error: null }
     expect(await blockPlayer(OPP)).toEqual({})
     rpcResult = { data: [], error: null }
     expect(await blockPlayer(OPP)).toEqual({})
@@ -195,7 +202,7 @@ describe('blockPlayer', () => {
   })
 
   it('falha do aviso não falha o bloqueio: vai para o Sentry', async () => {
-    rpcResult = { data: [{ cancelled_duel: 'd1', notify_ids: [OPP] }], error: null }
+    rpcResult = { data: [{ cancelled_duel: uid('d1'), notify_ids: [OPP] }], error: null }
     vi.mocked(notifyDuel).mockRejectedValue(new Error('push caiu'))
     const r = await blockPlayer(OPP)
     expect(r).toEqual({})
@@ -216,14 +223,14 @@ describe('blockPlayer', () => {
 describe('reportDuelPlayer', () => {
   beforeEach(() => {
     db.duels = [
-      { id: 'd1', created_by: ME, status: 'finished' },
-      { id: 'd2', created_by: OTHER, status: 'scheduled' },
+      { id: uid('d1'), created_by: ME, status: 'finished' },
+      { id: uid('d2'), created_by: OTHER, status: 'scheduled' },
     ]
     db.duel_seats = [
-      { duel_id: 'd1', profile_id: ME, status: 'accepted' },
-      { duel_id: 'd1', profile_id: OPP, status: 'accepted' },
-      { duel_id: 'd2', profile_id: OTHER, status: 'accepted' },
-      { duel_id: 'd2', profile_id: OPP, status: 'accepted' },
+      { duel_id: uid('d1'), profile_id: ME, status: 'accepted' },
+      { duel_id: uid('d1'), profile_id: OPP, status: 'accepted' },
+      { duel_id: uid('d2'), profile_id: OTHER, status: 'accepted' },
+      { duel_id: uid('d2'), profile_id: OPP, status: 'accepted' },
     ]
   })
 
@@ -256,26 +263,26 @@ describe('reportDuelPlayer', () => {
 
   it('denunciar a si mesmo, ou jogador que não existe, é recusado', async () => {
     expect((await reportDuelPlayer({ playerId: ME, reason: 'x' })).error).toBeTruthy()
-    expect((await reportDuelPlayer({ playerId: 'nao-existe', reason: 'x' })).error).toBe(
+    expect((await reportDuelPlayer({ playerId: uid('nao-existe'), reason: 'x' })).error).toBe(
       DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND,
     )
     expect(db.duel_reports).toHaveLength(0)
   })
 
   it('com duelo dos dois, grava o duelo junto', async () => {
-    const r = await reportDuelPlayer({ playerId: OPP, duelId: 'd1', reason: 'Placar falso' })
+    const r = await reportDuelPlayer({ playerId: OPP, duelId: uid('d1'), reason: 'Placar falso' })
     expect(r).toEqual({})
-    expect(db.duel_reports[0]).toMatchObject({ duel_id: 'd1', reported_id: OPP })
+    expect(db.duel_reports[0]).toMatchObject({ duel_id: uid('d1'), reported_id: OPP })
   })
 
   it('duelo que não é dos dois (ou não existe) é recusado', async () => {
-    const notMine = await reportDuelPlayer({ playerId: OPP, duelId: 'd2', reason: 'Placar falso' })
+    const notMine = await reportDuelPlayer({ playerId: OPP, duelId: uid('d2'), reason: 'Placar falso' })
     expect(notMine.error).toMatch(/duelo/i)
-    const missing = await reportDuelPlayer({ playerId: OPP, duelId: 'd9', reason: 'Placar falso' })
+    const missing = await reportDuelPlayer({ playerId: OPP, duelId: uid('d9'), reason: 'Placar falso' })
     expect(missing.error).toMatch(/duelo/i)
     // o denunciado não está no duelo, só quem denuncia
-    db.duels.push({ id: 'd3', created_by: ME, status: 'pending_seats' })
-    const onlyMe = await reportDuelPlayer({ playerId: OPP, duelId: 'd3', reason: 'x' })
+    db.duels.push({ id: uid('d3'), created_by: ME, status: 'pending_seats' })
+    const onlyMe = await reportDuelPlayer({ playerId: OPP, duelId: uid('d3'), reason: 'x' })
     expect(onlyMe.error).toMatch(/duelo/i)
     expect(db.duel_reports).toHaveLength(0)
   })
@@ -307,22 +314,22 @@ describe('removeFromDuelos', () => {
     vi.mocked(getAuthUser).mockResolvedValue({ id: ADMIN } as never)
     db.duel_profiles = [{ profile_id: OPP, left_at: null }]
     db.duels = [
-      { id: 'd1', status: 'scheduled', created_by: ME },
-      { id: 'd2', status: 'awaiting_confirmation', created_by: ME },
-      { id: 'd3', status: 'scheduled', created_by: ME },
+      { id: uid('d1'), status: 'scheduled', created_by: ME },
+      { id: uid('d2'), status: 'awaiting_confirmation', created_by: ME },
+      { id: uid('d3'), status: 'scheduled', created_by: ME },
     ]
     db.duel_seats = [
-      { duel_id: 'd1', profile_id: ME, status: 'accepted' },
-      { duel_id: 'd1', profile_id: OPP, status: 'accepted' },
-      { duel_id: 'd2', profile_id: ME, status: 'accepted' },
-      { duel_id: 'd2', profile_id: OPP, status: 'accepted' },
-      { duel_id: 'd3', profile_id: ME, status: 'accepted' },
-      { duel_id: 'd3', profile_id: OTHER, status: 'accepted' },
+      { duel_id: uid('d1'), profile_id: ME, status: 'accepted' },
+      { duel_id: uid('d1'), profile_id: OPP, status: 'accepted' },
+      { duel_id: uid('d2'), profile_id: ME, status: 'accepted' },
+      { duel_id: uid('d2'), profile_id: OPP, status: 'accepted' },
+      { duel_id: uid('d3'), profile_id: ME, status: 'accepted' },
+      { duel_id: uid('d3'), profile_id: OTHER, status: 'accepted' },
     ]
     db.duel_reports = [
-      { id: 'r1', reporter_id: ME, reported_id: OPP, status: 'novo' },
-      { id: 'r2', reporter_id: OTHER, reported_id: OPP, status: 'lido' },
-      { id: 'r3', reporter_id: OPP, reported_id: ME, status: 'novo' },
+      { id: uid('r1'), reporter_id: ME, reported_id: OPP, status: 'novo' },
+      { id: uid('r2'), reporter_id: OTHER, reported_id: OPP, status: 'lido' },
+      { id: uid('r3'), reporter_id: OPP, reported_id: ME, status: 'novo' },
     ]
   })
 
@@ -331,7 +338,7 @@ describe('removeFromDuelos', () => {
     const r = await removeFromDuelos(OPP)
     expect(r.error).toMatch(/acesso negado/i)
     expect(db.duel_profiles[0].left_at).toBeNull()
-    expect(statusOf('d1')).toBe('scheduled')
+    expect(statusOf(uid('d1'))).toBe('scheduled')
     expect(db.duel_reports.map((x) => x.status)).toEqual(['novo', 'lido', 'novo'])
     expect(db.platform_admin_audit_log).toHaveLength(0)
   })
@@ -347,11 +354,11 @@ describe('removeFromDuelos', () => {
     expect(r).toEqual({})
     // sair: left_at, duelo aberto cancelado com aviso, placar lançado e duelo de outros intactos
     expect(db.duel_profiles[0].left_at).toBe('2026-12-15T15:00:00.000Z')
-    expect(statusOf('d1')).toBe('cancelled')
-    expect(statusOf('d2')).toBe('awaiting_confirmation')
-    expect(statusOf('d3')).toBe('scheduled')
+    expect(statusOf(uid('d1'))).toBe('cancelled')
+    expect(statusOf(uid('d2'))).toBe('awaiting_confirmation')
+    expect(statusOf(uid('d3'))).toBe('scheduled')
     expect(notifyDuel).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(notifyDuel).mock.calls[0][1]).toEqual({ userIds: [ME], kind: 'cancelled', duelId: 'd1' })
+    expect(vi.mocked(notifyDuel).mock.calls[0][1]).toEqual({ userIds: [ME], kind: 'cancelled', duelId: uid('d1') })
     // só as denúncias CONTRA ele
     expect(db.duel_reports.map((x) => x.status)).toEqual(['resolvido', 'resolvido', 'novo'])
     expect(db.platform_admin_audit_log).toHaveLength(1)
@@ -370,7 +377,7 @@ describe('removeFromDuelos', () => {
   })
 
   it('jogador inexistente é recusado', async () => {
-    expect((await removeFromDuelos('nao-existe')).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
+    expect((await removeFromDuelos(uid('nao-existe'))).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
     expect(db.platform_admin_audit_log).toHaveLength(0)
   })
 
@@ -378,7 +385,7 @@ describe('removeFromDuelos', () => {
     fail = { table: 'platform_admin_audit_log', op: 'insert', message: 'check' }
     const r = await removeFromDuelos(OPP)
     expect(r).toEqual({})
-    expect(statusOf('d1')).toBe('cancelled')
+    expect(statusOf(uid('d1'))).toBe('cancelled')
     expect(Sentry.captureException).toHaveBeenCalled()
   })
 
@@ -394,21 +401,42 @@ describe('removeFromDuelos', () => {
 describe('markDuelReportRead', () => {
   beforeEach(() => {
     db.duel_reports = [
-      { id: 'r1', reporter_id: ME, reported_id: OPP, status: 'novo' },
-      { id: 'r2', reporter_id: ME, reported_id: OTHER, status: 'resolvido' },
+      { id: uid('r1'), reporter_id: ME, reported_id: OPP, status: 'novo' },
+      { id: uid('r2'), reporter_id: ME, reported_id: OTHER, status: 'resolvido' },
     ]
   })
 
   it('só is_platform_admin marca', async () => {
-    const r = await markDuelReportRead('r1')
+    const r = await markDuelReportRead(uid('r1'))
     expect(r.error).toMatch(/acesso negado/i)
     expect(db.duel_reports[0].status).toBe('novo')
   })
 
   it('marca a nova como lida e não rebaixa a resolvida', async () => {
     vi.mocked(getAuthUser).mockResolvedValue({ id: ADMIN } as never)
-    expect(await markDuelReportRead('r1')).toEqual({})
-    expect(await markDuelReportRead('r2')).toEqual({})
+    expect(await markDuelReportRead(uid('r1'))).toEqual({})
+    expect(await markDuelReportRead(uid('r2'))).toEqual({})
     expect(db.duel_reports.map((x) => x.status)).toEqual(['lido', 'resolvido'])
+  })
+})
+
+describe('ids que não são uuid', () => {
+  // A resposta é a de id inexistente; a consulta com o id nunca sai (só a conferência de quem chama).
+  const BAD = ['user-opp', 'x', "1' or '1'='1"]
+
+  it.each(BAD)('%j: "não encontrado" sem consultar o id nem ir ao Sentry', async (bad) => {
+    const from = vi.spyOn(fakeAdmin, 'from')
+    expect((await blockPlayer(bad)).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
+    expect((await reportDuelPlayer({ playerId: bad, reason: 'x' })).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
+    expect((await reportDuelPlayer({ playerId: OPP, duelId: bad, reason: 'x' })).error).toBe('Este duelo não é entre vocês dois.')
+    expect(from).not.toHaveBeenCalled()
+    vi.mocked(getAuthUser).mockResolvedValue({ id: ADMIN } as never)
+    expect((await removeFromDuelos(bad)).error).toBe(DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND)
+    expect(await markDuelReportRead(bad)).toEqual({ error: 'Denúncia não encontrada.' })
+    // só a leitura do próprio super-admin
+    expect(from.mock.calls.map((c) => c[0]).every((t) => t === 'profiles')).toBe(true)
+    expect(rpcCalls).toHaveLength(0)
+    expect(Sentry.captureException).not.toHaveBeenCalled()
+    from.mockRestore()
   })
 })

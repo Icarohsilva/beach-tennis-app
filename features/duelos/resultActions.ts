@@ -12,6 +12,7 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { validateDuelScore } from '@/lib/duelos/scoring'
 import { duelErrorCode, duelErrorMessage, DUEL_GENERIC_ERROR } from '@/lib/duelos/errors'
+import { isUuid } from '@/lib/duelos/ids'
 import { notifyDuel } from '@/features/duelos/notify'
 import type { ScoringMode } from '@/types'
 
@@ -32,8 +33,6 @@ function notifyBestEffort(admin: Admin, scope: string, input: Parameters<typeof 
     Sentry.captureException(e, { tags: { feature: 'duelos', scope }, extra: { duelId: input.duelId } }),
   )
 }
-
-const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 
 interface Loaded {
   scoring: { scoring_mode: ScoringMode; scoring_target: number }
@@ -82,7 +81,7 @@ function rpcFailure(scope: string, error: { message?: string }, duelId: string, 
 export async function submitDuelResult(duelId: string, scoreA: number, scoreB: number): Promise<{ error?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para lançar o placar.' }
-  if (!isText(duelId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(duelId)) return { error: DUEL_NOT_FOUND }
   if (!Number.isInteger(scoreA) || !Number.isInteger(scoreB) || scoreA < 0 || scoreB < 0) {
     return { error: duelErrorMessage('DUEL_SCORE_INVALID') }
   }
@@ -123,7 +122,7 @@ export async function submitDuelResult(duelId: string, scoreA: number, scoreB: n
 export async function confirmDuelResult(duelId: string): Promise<{ error?: string; points?: number }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para confirmar o placar.' }
-  if (!isText(duelId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(duelId)) return { error: DUEL_NOT_FOUND }
 
   const admin = createAdminClient()
   const { data, error } = await admin.rpc('duel_confirm_result', { p_duel: duelId, p_by: user.id })
@@ -164,7 +163,7 @@ export async function confirmDuelResult(duelId: string): Promise<{ error?: strin
 export async function contestDuelResult(duelId: string): Promise<{ error?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para contestar o placar.' }
-  if (!isText(duelId)) return { error: DUEL_NOT_FOUND }
+  if (!isUuid(duelId)) return { error: DUEL_NOT_FOUND }
 
   const admin = createAdminClient()
   const { error } = await admin.rpc('duel_contest_result', { p_duel: duelId, p_by: user.id })

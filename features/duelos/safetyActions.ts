@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/nextjs'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { DUEL_ERROR_MESSAGES, DUEL_GENERIC_ERROR, duelErrorMessage } from '@/lib/duelos/errors'
+import { isUuid } from '@/lib/duelos/ids'
 import { notifyDuel } from '@/features/duelos/notify'
 import { withdrawFromDuelos } from '@/features/duelos/withdraw'
 
@@ -23,10 +24,6 @@ function logFailure(scope: string, error: unknown, extra?: Record<string, unknow
   const err = error instanceof Error ? error : new Error((error as { message?: string })?.message ?? String(error))
   console.error(`[duelos/${scope}]`, err.message, extra)
   Sentry.captureException(err, { tags: { feature: 'duelos', scope }, extra })
-}
-
-function isText(v: unknown): v is string {
-  return typeof v === 'string' && v.trim() !== ''
 }
 
 /** O perfil existe? `null` quando a consulta falhou (quem chama devolve o erro genérico). */
@@ -77,7 +74,7 @@ async function requirePlatformAdmin(admin: Admin): Promise<{ userId: string } | 
 export async function blockPlayer(playerId: string): Promise<{ error?: string }> {
   const user = await getAuthUser()
   if (!user) return { error: 'Faça login para bloquear um jogador.' }
-  if (!isText(playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
+  if (!isUuid(playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
   if (playerId === user.id) return { error: DUEL_ERROR_MESSAGES.DUEL_SELF_BLOCK }
 
   const admin = createAdminClient()
@@ -136,13 +133,13 @@ export async function reportDuelPlayer(input: {
   if (length < 1 || length > MAX_REASON) {
     return { error: `Conte o motivo da denúncia em até ${MAX_REASON} caracteres.` }
   }
-  if (!isText(raw.playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
+  if (!isUuid(raw.playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
   const playerId = raw.playerId
   if (playerId === user.id) return { error: 'Você não pode denunciar a si mesmo.' }
-  if (raw.duelId !== undefined && raw.duelId !== null && !isText(raw.duelId)) {
+  if (raw.duelId !== undefined && raw.duelId !== null && !isUuid(raw.duelId)) {
     return { error: 'Este duelo não é entre vocês dois.' }
   }
-  const duelId = isText(raw.duelId) ? raw.duelId : null
+  const duelId = isUuid(raw.duelId) ? raw.duelId : null
 
   const admin = createAdminClient()
   const exists = await profileExists(admin, playerId, 'report.target')
@@ -223,7 +220,7 @@ export async function removeFromDuelos(playerId: string): Promise<{ error?: stri
   const admin = createAdminClient()
   const gate = await requirePlatformAdmin(admin)
   if ('error' in gate) return { error: gate.error }
-  if (!isText(playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
+  if (!isUuid(playerId)) return { error: DUEL_ERROR_MESSAGES.DUEL_PLAYER_NOT_FOUND }
 
   const exists = await profileExists(admin, playerId, 'remove.target')
   if (exists === null) return { error: DUEL_GENERIC_ERROR }
@@ -274,7 +271,7 @@ export async function markDuelReportRead(reportId: string): Promise<{ error?: st
   const admin = createAdminClient()
   const gate = await requirePlatformAdmin(admin)
   if ('error' in gate) return { error: gate.error }
-  if (!isText(reportId)) return { error: 'Denúncia não encontrada.' }
+  if (!isUuid(reportId)) return { error: 'Denúncia não encontrada.' }
 
   const { error } = await admin.from('duel_reports').update({ status: 'lido' }).eq('id', reportId).eq('status', 'novo')
   if (error) {

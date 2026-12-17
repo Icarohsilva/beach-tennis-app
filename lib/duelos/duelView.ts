@@ -13,6 +13,7 @@ import type { Gender, ScoringMode } from '@/types'
 import { canOpenPartnerSeat, neededGender, seatInviter } from './mixed'
 import {
   canTransition,
+  DUEL_LIMITS,
   isDuelSport,
   seatState,
   type DuelFormat,
@@ -252,12 +253,12 @@ export function pendingSeatsNote(d: Pick<DuelInfo, 'format'>): string {
 
 /**
  * O texto depois de confirmar um placar. Zero ponto num duelo valendo só acontece no teto do par
- * (derrota vale 3): "+0 pontos" pareceria erro, então diz o motivo.
+ * (derrota vale 3; o teto é `DUEL_LIMITS.pairMonthlyCap`): "+0 pontos" pareceria erro, então diz o motivo.
  */
 export function confirmedPointsText(points: number | undefined): string {
   if (typeof points !== 'number') return 'Placar confirmado.'
   if (points <= 0) {
-    return 'Placar confirmado. Este duelo não somou pontos para você: já houve 3 duelos valendo contra o mesmo adversário neste mês.'
+    return `Placar confirmado. Este duelo não somou pontos para você: já houve ${DUEL_LIMITS.pairMonthlyCap} duelos valendo contra o mesmo adversário neste mês.`
   }
   return `Placar confirmado: +${points} pontos para você.`
 }
