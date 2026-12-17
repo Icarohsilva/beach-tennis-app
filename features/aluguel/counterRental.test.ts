@@ -124,6 +124,14 @@ describe('createCounterRental', () => {
     expect(rpc).toHaveBeenCalledWith('book_rental_atomic', expect.objectContaining({ p_base_cents: 9000 }))
   })
 
+  it('valor manual acima de R$ 5.000,00 é recusado', async () => {
+    world.bands = []
+    expect((await createCounterRental(input({ manualBaseCents: 500_001 }))).error).toMatch(/passa de R\$ 5\.000,00/)
+    expect(rpc).not.toHaveBeenCalled()
+    await createCounterRental(input({ manualBaseCents: 500_000 }))
+    expect(rpc).toHaveBeenCalledWith('book_rental_atomic', expect.objectContaining({ p_base_cents: 500_000 }))
+  })
+
   it('com faixa, o valor manual é ignorado', async () => {
     await createCounterRental(input({ manualBaseCents: 1 }))
     expect(rpc).toHaveBeenCalledWith('book_rental_atomic', expect.objectContaining({ p_base_cents: 12000 }))

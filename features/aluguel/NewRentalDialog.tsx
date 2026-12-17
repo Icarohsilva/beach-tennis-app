@@ -4,7 +4,7 @@
 // com desconto avulso (com motivo) e a baixa na hora. Mostra o total ANTES de salvar; o preço
 // da tabela vem das faixas do espaço, e só quando elas não cobrem o horário a dona digita o
 // valor. A conta que vale é a do servidor (`createCounterRental`).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
@@ -68,6 +68,7 @@ export function NewRentalDialog({ open, spaceNumber, spaces, date, start, onClos
   const [paid, setPaid] = useState<PaidChoice>('arena')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
 
   // Cada abertura nasce limpa, no espaço e horário tocados.
   useEffect(() => {
@@ -79,6 +80,18 @@ export function NewRentalDialog({ open, spaceNumber, spaces, date, start, onClos
     setDiscountOn(false); setDiscountKind('percent'); setDiscountValue(''); setDiscountReason('')
     setPaid('arena'); setError(null); setBusy(false)
   }, [open, spaceNumber, start])
+
+  // Foco inicial no nome (o resto já vem do toque) e Escape fecha, salvo enquanto salva (a
+  // confirmação de conflito aberta por cima também conta como salvando).
+  useEffect(() => {
+    if (!open) return
+    nameRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, busy, onClose])
 
   const space = spaces.find((s) => String(s.number) === number) ?? spaces[0]
   const durations = space?.rental_enabled && space.rental_durations.length > 0 ? space.rental_durations : FALLBACK_DURATIONS
@@ -154,8 +167,8 @@ export function NewRentalDialog({ open, spaceNumber, spaces, date, start, onClos
 
         <div className="mt-4 grid grid-cols-1 gap-3">
           <div>
-            <label className={LABEL}>Espaço</label>
-            <SpaceSelect name="space" spaces={spaces} value={number} onChange={setNumber} />
+            <label htmlFor="nr-space" className={LABEL}>Espaço</label>
+            <SpaceSelect id="nr-space" name="space" spaces={spaces} value={number} onChange={setNumber} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -175,7 +188,7 @@ export function NewRentalDialog({ open, spaceNumber, spaces, date, start, onClos
 
           <div>
             <label htmlFor="nr-name" className={LABEL}>Nome do cliente</label>
-            <input id="nr-name" className={FIELD} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+            <input id="nr-name" ref={nameRef} className={FIELD} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <label htmlFor="nr-phone" className={LABEL}>WhatsApp (opcional)</label>

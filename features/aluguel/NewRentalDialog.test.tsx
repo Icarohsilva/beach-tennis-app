@@ -67,6 +67,14 @@ describe('NewRentalDialog', () => {
     expect(opts).toEqual(['60', '90', '120'])
   })
 
+  it('foco inicial no nome, rótulo do espaço ligado ao select e Escape fecha', () => {
+    const { onClose } = show()
+    expect(document.activeElement).toBe(screen.getByLabelText('Nome do cliente'))
+    expect(screen.getByLabelText('Espaço').tagName).toBe('SELECT')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalled()
+  })
+
   it('salva com o que foi digitado e fecha', async () => {
     const { onCreate, onClose } = show()
     fireEvent.change(screen.getByLabelText('Nome do cliente'), { target: { value: 'Carlos' } })

@@ -595,6 +595,8 @@ export async function cancelRentalAsArena(rentalId: string, reason: string): Pro
 
 const TIME_RE = /^([01]\d|2[0-3]):(00|30)$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Teto do valor digitado à mão (sem faixa de preço): pega zero a mais digitado sem querer. */
+const MAX_MANUAL_BASE_CENTS = 500_000
 const COUNTER_METHODS = ['dinheiro', 'pix', 'maquininha'] as const
 type CounterMethod = (typeof COUNTER_METHODS)[number]
 
@@ -645,6 +647,8 @@ export async function createCounterRental(i: {
   }
 
   if (typeof i.spaceId !== 'string' || !UUID_RE.test(i.spaceId)) return { error: 'Espaço não encontrado.' }
+  // Data passada ou horário fora do funcionamento do espaço são aceitos DE PROPÓSITO: o balcão
+  // também serve para registrar aluguel que já aconteceu ou fora do horário de abertura.
   if (!realDate(i.date) || typeof i.start !== 'string' || !TIME_RE.test(i.start)) {
     return { error: 'Horário inválido. Escolha outro.' }
   }
@@ -686,6 +690,7 @@ export async function createCounterRental(i: {
     if (typeof manual !== 'number' || !Number.isInteger(manual) || manual <= 0) {
       return { error: 'Informe o valor do aluguel.' }
     }
+    if (manual > MAX_MANUAL_BASE_CENTS) return { error: 'O valor do aluguel passa de R$ 5.000,00. Confira.' }
     baseCents = manual
   }
   const discount = bestDiscount({ baseCents, studentPct: 0, coupon: null, admin: adminOffer })

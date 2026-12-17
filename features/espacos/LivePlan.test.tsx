@@ -21,4 +21,14 @@ describe('LivePlan', () => {
     expect(screen.getByText('Aluguel · até 21:00')).toBeTruthy()
     expect(screen.getByText('Carlos')).toBeTruthy()
   })
+
+  it('espaço alugado não tem a cor do livre', () => {
+    const { container } = render(
+      <LivePlan spaces={[{ number: 1, name: 'Quadra 1' }, { number: 2, name: 'Quadra 2' }]} blocks={[aluguel]} range={['17:00', '22:00']} date="2026-12-14" />,
+    )
+    const rented = container.querySelector('[data-space="1"]')!.className
+    const free = container.querySelector('[data-space="2"]')!.className
+    expect(rented).not.toContain('emerald')
+    expect(free).toContain('emerald')
+  })
 })
