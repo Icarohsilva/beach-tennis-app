@@ -9,6 +9,8 @@ import { ArenaCalendar } from '@/features/home/ArenaCalendar'
 import type { AgendaSession } from '@/features/home/agendaTypes'
 import type { ArenaEvent } from '@/lib/home/arenaAgenda'
 import type { HolidayMap } from '@/lib/aulas/holidays'
+import { ScheduleHub } from './ScheduleHub'
+import type { HubGroup } from '@/lib/agenda/scheduleHub'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { cn } from '@/lib/utils/cn'
 
@@ -20,6 +22,7 @@ interface Props {
   monthEvents: ArenaEvent[]
   currentMonth: string
   orgHolidays: { date: string; name: string }[]
+  hub: HubGroup[]
 }
 
 type Vista = 'semana' | 'mes'
@@ -29,7 +32,7 @@ const TABS: { id: Vista; label: string }[] = [
   { id: 'mes', label: 'Mês' },
 ]
 
-export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, monthEvents, currentMonth, orgHolidays }: Props) {
+export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, monthEvents, currentMonth, orgHolidays, hub }: Props) {
   const [vista, setVista] = useState<Vista>('semana')
 
   return (
@@ -58,6 +61,8 @@ export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, month
           ))}
         </div>
       </div>
+
+      <ScheduleHub groups={hub} onPickWeek={() => setVista('semana')} />
 
       {vista === 'semana' ? (
         sessions.length > 0 || weekEvents.length > 0 ? (

@@ -15,6 +15,7 @@ const base = {
   monthEvents: [],
   currentMonth: '2026-12',
   orgHolidays: [],
+  hub: [],
 }
 const evento = { id: 'e1' } as never
 const aula = { id: 's1' } as never
