@@ -1,6 +1,6 @@
 // features/aulas/gridGeneration.test.ts
 import { describe, it, expect, vi } from 'vitest'
-import { generateGrid } from './gridGeneration'
+import { generateGrid, hasLiveRentalOverlap } from './gridGeneration'
 
 vi.mock('./creditReconciliation', () => ({
   reconcileAllActiveEnrollments: vi.fn().mockResolvedValue({
@@ -349,6 +349,15 @@ describe('generateGrid — aluguel no horário da aula cancelada', () => {
       expect(r.sessionsReopened).toBe(1)
       expect(r.rentalBlocked).toBe(0)
     }
+  })
+
+  it('hasLiveRentalOverlap: reabertura manual enxerga aluguel sobreposto na quadra e no horário', async () => {
+    const { client } = makeClient([], null, 0, [], [rentalAt('23:00:00', '23:59:00', 1)])
+    const slot = { date: '2026-07-21', court: 1, start: '20:30:00', end: '21:30:00' }
+    expect(await hasLiveRentalOverlap(client, 'org-1', slot)).toBe(true)
+    expect(await hasLiveRentalOverlap(client, 'org-1', { ...slot, court: 2 })).toBe(false)
+    expect(await hasLiveRentalOverlap(client, 'org-1', { ...slot, start: '21:00:00', end: '22:00:00' })).toBe(false)
+    expect(await hasLiveRentalOverlap(client, 'org-1', { ...slot, court: null })).toBe(false)
   })
 
   it('só a sessão que bate com o aluguel fica de fora; a outra volta, por id', async () => {

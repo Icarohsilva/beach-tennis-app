@@ -207,7 +207,18 @@ async function reopenCancelledSessions(
 
   const reopened: string[] = []
   let blockedByRental = 0
-  const rentals = await liveRentalsByDate(client, orgId, Array.from(classIdsByDate.keys()))
+  let rentals: Map<string, { spaceNumber: number; start: string; end: string }[]>
+  try {
+    rentals = await liveRentalsByDate(client, orgId, Array.from(classIdsByDate.keys()))
+  } catch (err) {
+    // Sem saber se há aluguel NÃO se reabre (é justamente o que se evita), mas a falha não
+    // derruba a geração: as sessões novas já estão gravadas e a reabertura é retentável
+    // na próxima passada.
+    console.error('[generateGrid] leitura dos aluguéis falhou; reabertura adiada', {
+      orgId, error: err instanceof Error ? err.message : String(err),
+    })
+    return { reopened: [], blockedByRental: 0 }
+  }
 
   for (const [date, classIds] of Array.from(classIdsByDate.entries())) {
     // chunk porque a lista de ids vai na URL do PostgREST.
@@ -314,4 +325,25 @@ async function liveRentalsByDate(
     out.set(per.date, list)
   }
   return out
+}
+
+/**
+ * Há aluguel VIVO sobrepondo esta aula (quadra e horário EFETIVOS da data) ou não? Usado ao
+ * REABRIR uma aula à mão: a aula cancelada não ocupa o espaço, então o horário pôde ser alugado,
+ * e reabrir por cima gravaria a aula como `forced` sem ninguém ver (a mesma proteção que
+ * `generateGrid` aplica na reabertura em lote). Falha de leitura propaga: reabrir sem saber é o
+ * que se evita.
+ */
+export async function hasLiveRentalOverlap(
+  client: AdminClient,
+  orgId: string,
+  slot: { date: string; court: number | null; start: string; end: string },
+): Promise<boolean> {
+  if (slot.court == null) return false
+  const rentals = await liveRentalsByDate(client, orgId, [slot.date])
+  const start = slot.start.slice(0, 5)
+  const end = slot.end.slice(0, 5)
+  return (rentals.get(slot.date) ?? []).some(
+    (rt) => rt.spaceNumber === slot.court && rt.start < end && start < rt.end,
+  )
 }

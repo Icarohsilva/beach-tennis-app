@@ -795,7 +795,10 @@ mapa, maquete 3D, foto 360°) é outro PR; a reserva mostra só `spaces.photo_ur
   feriado; `findDateConflicts` de criação segue tratando cancelada como livre. Do outro lado, `generateGrid`
   NÃO reabre aula cancelada cujo espaço tem aluguel vivo sobreposto: fica cancelada, conta em `rentalBlocked`
   (resposta da geração, texto do botão da grade e do cron, `console.warn`) e o admin decide. Sem isso a
-  reabertura gravaria a aula `forced` por cima do aluguel pago, em silêncio.
+  reabertura gravaria a aula `forced` por cima do aluguel pago, em silêncio. O botão **Reabrir** manual
+  (`setSessionCancelled`) tem a mesma trava (`hasLiveRentalOverlap`, pela quadra e horário EFETIVOS da data):
+  recusa e manda cancelar o aluguel antes; se a conferência falha, também recusa. Falha na leitura dos
+  aluguéis dentro da geração só adia a reabertura (log), não derruba a geração.
 - **Detalhes do 2A**: espaço com horário de funcionamento todo `null` vale como não cadastrado
   (`rentalWindow` → `'any'`); `cancelRentalAsArena` recusa cancelar com comprovante em análise (o caminho é
   `rejectRentalReceipt`); `getAvailabilityAction`/`quoteRental`/`bookRental` aplicam `isArenaPublic` em
@@ -803,7 +806,7 @@ mapa, maquete 3D, foto 360°) é outro PR; a reserva mostra só `spaces.photo_ur
 - **Pendências conhecidas, sem correção no 2A**: cancelamento pelo próprio aluno de aluguel `on_site` não
   devolve o uso do cupom; comprovante em análise segura o horário sem prazo; enumeração de cupons por
   `quoteRental` (mitigar com o rate limit do Firewall); estorno de aluguel expirado não tem nova tentativa;
-  o professor não lê aluguel por RLS (só pela agenda do servidor); pagamento duplicado do Mercado Pago (acima).
+  o professor LÊ aluguéis (com telefone do cliente), cupons e preços por RLS (`auth_admin_org_ids` inclui professor): lacuna conhecida, fechar na fase seguinte; pagamento duplicado do Mercado Pago (acima).
 - **Pendências**: indicadores do dia na agenda; mensalidade e racha (fases 3+); caixa (fase 6) com as
   duas fontes; cobrança do adicional (fase 7); editor do mapa/3D/360° (2B); lista de conflitos que
   rotula aluguel só como "Aluguel".

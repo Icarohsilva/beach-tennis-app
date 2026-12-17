@@ -31,6 +31,7 @@ import { promoteFromWaitlist } from './waitlistActions'
 import { refundSessionBookings } from './cancelSessionBookings'
 import { restoreSessionBookings } from './reopenSessionBookings'
 import { reconcileAllActiveEnrollments } from './creditReconciliation'
+import { hasLiveRentalOverlap } from './gridGeneration'
 import { getApprovedVacations } from './vacationQueries'
 import { isOnVacation } from '@/lib/aulas/vacation'
 import { expectedStudentIds } from './sessionUtils'
@@ -1489,7 +1490,7 @@ export async function setSessionCancelled(
 
   const { data: session } = await adminClient
     .from('class_sessions')
-    .select('id, status, session_date, class_id, class:classes(name, sport)')
+    .select('id, status, session_date, class_id, court, start_time, end_time, class:classes(name, sport, court, start_time, end_time)')
     .eq('id', sessionId)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -1504,10 +1505,39 @@ export async function setSessionCancelled(
   }
 
   const clsRaw = Array.isArray(session.class) ? session.class[0] : session.class
-  const cls = clsRaw as { name: string; sport: string | null } | null
+  const cls = clsRaw as {
+    name: string; sport: string | null; court: number | null; start_time: string; end_time: string
+  } | null
   const className = cls?.name ?? 'sua aula'
   const sessionDate = (session as { session_date: string }).session_date
   const classId = (session as { class_id: string }).class_id
+
+  // Reabrir não se encaixa por cima de um aluguel: a aula cancelada não ocupava a quadra, então
+  // o horário pôde ser alugado (e pago), e reabrir gravaria a aula como `forced` sem aviso a
+  // quem alugou. Quem quer a aula de volta cancela o aluguel antes, em Aluguéis, que devolve o
+  // pagamento e avisa.
+  if (!cancelled && cls) {
+    const s = session as { court: number | null; start_time: string | null; end_time: string | null }
+    let overlap: boolean
+    try {
+      overlap = await hasLiveRentalOverlap(adminClient, orgId, {
+        date: sessionDate,
+        court: s.court ?? cls.court,
+        start: s.start_time ?? cls.start_time,
+        end: s.end_time ?? cls.end_time,
+      })
+    } catch (err) {
+      console.error('[setSessionCancelled] conferência de aluguel falhou', {
+        sessionId, error: err instanceof Error ? err.message : String(err),
+      })
+      return { error: 'Não deu para conferir se há aluguel neste horário. Tente de novo.' }
+    }
+    if (overlap) {
+      return {
+        error: 'Esse horário está alugado. Cancele o aluguel em Aluguéis (ele devolve o pagamento e avisa quem alugou) antes de reabrir a aula.',
+      }
+    }
+  }
 
   // Quem avisar tem de ser levantado ANTES de mexer nas reservas: o estorno
   // cancela as confirmadas, e depois disso elas sumiriam da lista de esperados.
