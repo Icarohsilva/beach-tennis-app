@@ -21,11 +21,11 @@ const step = (x, n, t) => `<g><circle cx="${x}" cy="1160" r="30" fill="#D9B98C"/
 const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
   <defs><radialGradient id="g" cx="0.5" cy="0.3" r="0.9"><stop offset="0" stop-color="#1c3b6b"/><stop offset="1" stop-color="#0b1b33"/></radialGradient></defs>
   <rect width="${W}" height="${H}" fill="url(#g)"/>
-  <rect x="${W / 2 - 110}" y="70" width="220" height="56" rx="28" fill="none" stroke="#D9B98C" stroke-width="3"/>
-  <text x="${W / 2}" y="108" text-anchor="middle" font-family="Inter" font-weight="800" font-size="28" letter-spacing="6" fill="#D9B98C">NOVIDADE</text>
+  <rect x="${W / 2 - 270}" y="70" width="540" height="56" rx="28" fill="none" stroke="#D9B98C" stroke-width="3"/>
+  <text x="${W / 2}" y="108" text-anchor="middle" font-family="Inter" font-weight="800" font-size="26" letter-spacing="5" fill="#D9B98C">NOVIDADE NO ARENAORBI</text>
   <text x="${W / 2}" y="270" text-anchor="middle" font-family="Inter" font-weight="800" font-size="150" fill="#F3EDE2">Duelos</text>
-  <text x="${W / 2}" y="350" text-anchor="middle" font-family="Inter" font-weight="700" font-size="50" fill="#F3EDE2">Desafie quem quiser.</text>
-  <text x="${W / 2}" y="410" text-anchor="middle" font-family="Inter" font-weight="500" font-size="38" fill="#D9B98C">Com ou sem arena, pelo link do WhatsApp.</text>
+  <text x="${W / 2}" y="350" text-anchor="middle" font-family="Inter" font-weight="700" font-size="46" fill="#F3EDE2">Desafie qualquer jogador pra uma partida.</text>
+  <text x="${W / 2}" y="410" text-anchor="middle" font-family="Inter" font-weight="500" font-size="38" fill="#D9B98C">Pelo link do WhatsApp. Não precisa ter arena.</text>
   ${step(220, 1, 'Crie a conta')}${step(540, 2, 'Entre nos Duelos')}${step(860, 3, 'Desafie e jogue')}
   <text x="${W / 2 + 40}" y="1315" text-anchor="middle" font-family="Inter" font-weight="800" font-size="52" fill="#F3EDE2">Arena<tspan fill="#D9B98C">Orbi</tspan></text>
 </svg>`)
