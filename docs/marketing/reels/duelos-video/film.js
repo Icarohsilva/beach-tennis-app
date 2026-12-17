@@ -56,14 +56,14 @@
     court(ctx, t); ball(ctx, t); players(ctx, t, false);
     const tp = UI.pop(t, ev.doorOpen + 0.05, 0.4, 2);
     if (tp > 0) {
-      ctx.save(); ctx.translate(W / 2, 330); ctx.scale(tp, tp); ctx.rotate(-0.03);
-      G.text(ctx, 'Duelos', 0, 0, { size: 190, align: 'center', color: NAVY });
+      ctx.save(); ctx.translate(W / 2, 360); ctx.scale(tp, tp); ctx.rotate(-0.03);
+      G.text(ctx, 'DUELOS', 0, 0, { size: 170, fam: 'Bungee', weight: 400, align: 'center', color: SAND_LIGHT, stroke: NAVY, strokeW: 16 });
       ctx.restore();
     }
     if (t >= ev.question) {
       const p = UI.pop(t, ev.question, 0.35, 2);
       ctx.save(); ctx.translate(W / 2, 560); ctx.scale(p, p); ctx.rotate(0.03);
-      G.text(ctx, 'Bora duelar?', 0, 0, { size: 170, align: 'center', color: '#E4572E' });
+      G.text(ctx, 'BORA DUELAR?', 0, 0, { size: 92, fam: 'Bungee', weight: 400, align: 'center', color: '#FFD166', stroke: NAVY, strokeW: 12 });
       ctx.restore();
     }
   }
@@ -129,7 +129,7 @@
     UI.navBar(ctx, w, h, NAV, 'Liga');
   }
   function signupScreen(ctx, w, h, t) {
-    UI.header(ctx, w, 'Quem recebe o link', { kicker: 'Passo 3' });
+    UI.header(ctx, w, 'Jogar sem arena', { kicker: 'Passo 3' });
     UI.card(ctx, 16, 150, w - 32, 140, 22);
     UI.text(ctx, 'CONTA SÓ PARA DUELAR', 36, 184, { size: 12, weight: 700, color: UI.theme.accent, spacing: 2 });
     const f1 = clamp((t - T(3, 0.5)) / 0.7), f2 = clamp((t - T(3, 1.5)) / 0.7);
@@ -137,14 +137,32 @@
     UI.text(ctx, name.slice(0, Math.round(name.length * f1)) || 'Nome', 36, 224, { size: 22, weight: 700, color: f1 > 0 ? UI.theme.ink : UI.theme.muted });
     UI.text(ctx, wpp.slice(0, Math.round(wpp.length * f2)) || 'WhatsApp', 36, 264, { size: 22, weight: 700, color: f2 > 0 ? UI.theme.ink : UI.theme.muted });
     S.steps.forEach((s) => {
-      const y = 316 + s.i * 90;
-      UI.card(ctx, 16, y, w - 32, 76, 18, { shadow: false });
+      const y = 306 + s.i * 82;
+      UI.card(ctx, 16, y, w - 32, 70, 18, { shadow: false });
       const p = clamp((t - s.t) / 0.18);
       UI.check(ctx, 52, y + 38, 20, p);
       UI.text(ctx, s.text, 88, y + 45, { size: 17, weight: 600, color: p > 0 ? UI.theme.muted : UI.theme.ink, maxW: 300 });
       const glow = pulse(t, s.t, 6);
       if (glow > 0.03) { ctx.save(); ctx.strokeStyle = `rgba(46,158,107,${glow})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(14, y - 2, w - 28, 80, 20); ctx.stroke(); ctx.restore(); }
     });
+    // a busca: quem não tem link procura o adversário pelo nome (só aparece quem entrou nos Duelos)
+    const sy = 650, sa = UI.fadeIn(t, S.steps[2].t, 0.2);
+    if (sa > 0) {
+      ctx.save(); ctx.globalAlpha *= sa;
+      UI.card(ctx, 16, sy, w - 32, 56, 16, { shadow: false });
+      const q = 'Rafa', nTyped = Math.round(q.length * clamp((t - S.steps[2].t) / 0.5));
+      UI.text(ctx, nTyped ? q.slice(0, nTyped) : 'Buscar jogador pelo nome', 36, sy + 36, { size: 19, weight: 700, color: nTyped ? UI.theme.ink : UI.theme.muted });
+      const hit = clamp((t - S.steps[2].t - 0.5) / 0.2);
+      if (hit > 0) {
+        ctx.globalAlpha *= hit;
+        UI.card(ctx, 16, sy + 66, w - 32, 70, 16);
+        ctx.fillStyle = P2.shirt; ctx.beginPath(); ctx.arc(54, sy + 101, 22, 0, Math.PI * 2); ctx.fill();
+        UI.text(ctx, 'R', 54, sy + 108, { size: 18, weight: 800, color: '#FFFFFF', align: 'center' });
+        UI.text(ctx, 'Rafa · Beach tennis', 88, sy + 108, { size: 17, weight: 700, maxW: 170 });
+        UI.pill(ctx, w - 130, sy + 83, 'Desafiar', { bg: UI.theme.accent, size: 14, h: 36, weight: 800 });
+      }
+      ctx.restore();
+    }
     UI.navBar(ctx, w, h, NAV, 'Liga');
   }
   function chatScreen(ctx, w, h, t) {
