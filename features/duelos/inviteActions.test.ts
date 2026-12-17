@@ -131,9 +131,19 @@ describe('getInvitePreview', () => {
 
   it('quem tomou a vaga reabrindo o link: already_in com o duelo; outra pessoa: taken', async () => {
     seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: ME })
-    expect(await getInvitePreview(TOKEN, ME)).toEqual({ state: 'already_in', duelId: 'd1' })
-    expect(await getInvitePreview(TOKEN, 'user-other')).toEqual({ state: 'taken' })
+    expect(await getInvitePreview(TOKEN)).toEqual({ state: 'already_in', duelId: 'd1' })
+    vi.mocked(getAuthUser).mockResolvedValue({ id: 'user-other' } as never)
     expect(await getInvitePreview(TOKEN)).toEqual({ state: 'taken' })
+    vi.mocked(getAuthUser).mockResolvedValue(null as never)
+    expect(await getInvitePreview(TOKEN)).toEqual({ state: 'taken' })
+  })
+
+  it('quem vê vem da sessão, não de um argumento (a action é endpoint público)', async () => {
+    seed({ invite_token: 'used:' + TOKEN, status: 'accepted', profile_id: ME })
+    vi.mocked(getAuthUser).mockResolvedValue(null as never)
+    // um segundo argumento forjado com o id de quem aceitou não revela o duelo
+    expect(await (getInvitePreview as (...a: unknown[]) => Promise<unknown>)(TOKEN, ME)).toEqual({ state: 'taken' })
+    expect(getAuthUser).toHaveBeenCalled()
   })
 
   it('vaga recusada → unavailable (texto neutro, nunca "outra pessoa aceitou")', async () => {

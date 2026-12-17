@@ -26,7 +26,7 @@ const STATE_MESSAGE = {
 
 export default async function DueloConvitePage({ params }: { params: { token: string } }) {
   const user = await getAuthUser()
-  const preview = await getInvitePreview(params.token, user?.id)
+  const preview = await getInvitePreview(params.token)
 
   if (!preview) {
     return (

@@ -89,8 +89,11 @@ type DuelRow = {
  * O que o convite mostra, ou `null` se a leitura falhou (a página diz "tente de novo": dizer
  * "não encontrado" para um erro nosso mandaria a pessoa pedir um link novo à toa). Token
  * desconhecido ou que não é texto é `not_found`, nunca exceção.
+ *
+ * Quem vê vem da sessão (`getAuthUser`), nunca de argumento: a action é endpoint público, e um id
+ * passado pelo cliente deixaria qualquer um perguntar "fulano está neste duelo?".
  */
-export async function getInvitePreview(token: string, viewerId?: string | null): Promise<InvitePreview | null> {
+export async function getInvitePreview(token: string): Promise<InvitePreview | null> {
   const t = cleanToken(token)
   if (!t) return { state: 'not_found' }
 
@@ -108,6 +111,7 @@ export async function getInvitePreview(token: string, viewerId?: string | null):
   if (!seat) return { state: 'not_found' }
 
   // Quem já está no duelo (reabriu o próprio link) é levado a ele, em vez de ouvir "outra pessoa".
+  const viewerId = (await getAuthUser())?.id ?? null
   if (viewerId) {
     const { data: mine, error: mineError } = await admin
       .from('duel_seats')
