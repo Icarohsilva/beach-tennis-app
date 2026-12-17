@@ -583,6 +583,12 @@ export async function cancelRentalAsArena(rentalId: string, reason: string): Pro
     }
   }
   if (rental.status !== 'holding' && rental.status !== 'confirmed') return { error: 'Esse aluguel expirou.' }
+  // Comprovante em análise: a tela só oferece confirmar ou recusar, e aqui o servidor faz
+  // valer. Cancelar por este caminho pularia a conferência; recusar (rejectRentalReceipt)
+  // cancela do mesmo jeito, com o motivo registrado como recusa.
+  if (rental.status === 'holding' && rental.payment_method === 'pix_manual' && rental.receipt_uploaded_at) {
+    return { error: 'Há um comprovante em análise. Confirme ou recuse o comprovante em vez de cancelar.' }
+  }
 
   const motivo = cleanReason(reason)
   if (!motivo) return { error: 'Informe o motivo do cancelamento.' }

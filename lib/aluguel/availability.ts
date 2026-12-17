@@ -12,10 +12,13 @@ const DAY_END = 1440
 /**
  * Janela em que o espaço aceita aluguel naquele dia da semana (0 = domingo).
  * `'any'`: o espaço não cadastrou horário em dia nenhum, então só as faixas de preço
- * decidem. Com cadastro, dia sem horário é fechado (`null`).
+ * decidem. Vale para `{}` e também para os sete dias `null` (espaço da fase 1 salvo assim):
+ * sem nenhuma janela cadastrada não há o que respeitar, e tratar como "fechado" zeraria os
+ * horários sem a arena ter pedido. Com pelo menos um dia cadastrado, dia sem horário é
+ * fechado (`null`).
  */
 export function rentalWindow(opening: OpeningHours, dayOfWeek: number): [string, string] | 'any' | null {
-  if (Object.keys(opening ?? {}).length === 0) return 'any'
+  if (Object.values(opening ?? {}).every((v) => v == null)) return 'any'
   return dayHours(opening, dayOfWeek)
 }
 

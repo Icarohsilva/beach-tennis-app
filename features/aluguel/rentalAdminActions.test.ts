@@ -209,7 +209,23 @@ describe('markRentalPaidOnSite', () => {
 })
 
 describe('cancelRentalAsArena', () => {
+  it('comprovante em análise: recusa cancelar e não toca em nada (recusar é pelo rejectRentalReceipt)', async () => {
+    rental = base() // holding + PIX manual + comprovante enviado
+    const r = await cancelRentalAsArena('r1', 'chuva')
+    expect(r.error).toMatch(/comprovante em análise/)
+    expect(ops).toEqual([])
+    expect(openRefundForRental).not.toHaveBeenCalled()
+    // O caminho certo segue funcionando para o mesmo aluguel.
+    expect(await rejectRentalReceipt('r1', 'valor não bate')).toEqual({})
+  })
+
+  it('PIX sem comprovante enviado ainda pode ser cancelado', async () => {
+    rental = base({ receipt_uploaded_at: null })
+    expect((await cancelRentalAsArena('r1', 'chuva')).error).toBeUndefined()
+  })
+
   it('exige motivo', async () => {
+    rental = base({ status: 'confirmed', payment_status: 'paid' })
     expect((await cancelRentalAsArena('r1', '')).error).toBe('Informe o motivo do cancelamento.')
   })
 

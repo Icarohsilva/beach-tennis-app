@@ -46,6 +46,9 @@ describe('freeStarts', () => {
 describe('rentalWindow', () => {
   it("'any' sem horário cadastrado em dia nenhum", () => {
     expect(rentalWindow({}, 1)).toBe('any')
+    // Espaço da fase 1 salvo com os sete dias nulos: o mesmo que não cadastrado.
+    const allNull = { '0': null, '1': null, '2': null, '3': null, '4': null, '5': null, '6': null }
+    expect(rentalWindow(allNull, 3)).toBe('any')
   })
   it('janela do dia, ou null quando fechado', () => {
     expect(rentalWindow({ '1': ['09:00', '12:00'] }, 1)).toEqual(['09:00', '12:00'])

@@ -23,6 +23,7 @@ import type { AdminClient } from '@/features/espacos/queries'
 import type { RentalPaymentMethod } from '@/types'
 import { getDayAvailability } from './availabilityQuery'
 import { getRentalOrgSettings, type RentalOrgSettings } from './settingsQuery'
+import { isArenaPublic } from './queries'
 
 export interface RentalQuote {
   baseCents: number
@@ -77,6 +78,9 @@ export async function resolveOrgBySlug(admin: AdminClient, slug: string): Promis
 export async function resolveRentalOrg(admin: AdminClient, slug: string): Promise<OrgRef | { error: string }> {
   const org = await resolveOrgBySlug(admin, slug)
   if (!org) return { error: 'Arena não encontrada.' }
+  // A mesma régua da página `/reservar/[slug]` (404 para arena não listada): as actions são
+  // chamáveis direto, e arena fora da vitrine não pode ser cotada nem reservada por elas.
+  if (!(await isArenaPublic(admin, org.id))) return { error: 'Arena não encontrada.' }
   const blocked = await courtsAddonError(org.id)
   if (blocked) return { error: blocked }
   return org

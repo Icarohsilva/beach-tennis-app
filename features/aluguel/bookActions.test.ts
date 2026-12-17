@@ -25,6 +25,7 @@ import { getActivePlan } from '@/lib/billing/planEligibility'
 import { getWalletBalance } from '@/features/wallet/walletQueries'
 import { getConnectedMpToken } from '@/lib/billing/gatewayAccounts'
 import { mpCreatePreference } from '@/lib/billing/mpClient'
+import { mpExpirationIso } from '@/lib/billing/mpExpiration'
 import { notifyUsers } from '@/lib/notifications/dispatch'
 import { computeMarketplaceFee } from '@/lib/billing/fees'
 import { RENTAL_BUSY_RETRY_MESSAGE, RENTAL_SLOT_TAKEN_MESSAGE } from '@/lib/aluguel/messages'
@@ -39,6 +40,9 @@ interface World {
   paymentInsertError?: boolean
   rentalUpdateError?: boolean
   expireError?: boolean
+  orgStatus?: string
+  orgListed?: boolean
+  orgCity?: string | null
 }
 
 let world: World
@@ -55,7 +59,10 @@ function fakeAdmin() {
     const b: Record<string, unknown> = {}
     const rows = (): Record<string, unknown>[] => {
       if (table === 'organizations') {
-        return [{ id: 'o1', name: 'Arena Sol', slug: 'arena-sol', owner_id: 'owner1', platform_fee_pct: 5 }]
+        return [{
+          id: 'o1', name: 'Arena Sol', slug: 'arena-sol', owner_id: 'owner1', platform_fee_pct: 5,
+          status: world.orgStatus ?? 'active', is_listed: world.orgListed ?? true, city: world.orgCity === undefined ? 'BH' : world.orgCity,
+        }]
       }
       if (table === 'spaces') return world.space ? [world.space] : []
       if (table === 'rental_coupons') return world.coupons.filter((c) => c.code === filters.code)
@@ -179,6 +186,18 @@ describe('bookRental — portas de entrada', () => {
     expect(bookCall()).toBeUndefined()
   })
 
+  it('arena fora da vitrine (a mesma régua da página): disponibilidade, cotação e reserva recusam', async () => {
+    for (const over of [{ orgListed: false }, { orgStatus: 'suspended' }, { orgCity: null }] as Partial<World>[]) {
+      Object.assign(world, { orgStatus: undefined, orgListed: undefined, orgCity: undefined }, over)
+      expect(await getAvailabilityAction({ slug: 'arena-sol', date: '2027-01-04', durationMin: 60, sport: null }))
+        .toEqual({ error: 'Arena não encontrada.' })
+      expect(await quoteRental(QUOTE_INPUT)).toEqual({ error: 'Arena não encontrada.' })
+      expect(await bookRental(BASE_INPUT)).toEqual({ error: 'Arena não encontrada.' })
+    }
+    expect(getDayAvailability).not.toHaveBeenCalled()
+    expect(bookCall()).toBeUndefined()
+  })
+
   it('sem o adicional: recusa e não chama o RPC', async () => {
     vi.mocked(courtsAddonError).mockResolvedValue(COURTS_ADDON_REQUIRED_MESSAGE)
     expect(await bookRental(BASE_INPUT)).toEqual({ error: COURTS_ADDON_REQUIRED_MESSAGE })
@@ -275,6 +294,10 @@ describe('bookRental — métodos de pagamento', () => {
     expect(pref[1].notification_url).toContain('?org=o1')
     expect(pref[1].marketplace_fee).toBe(computeMarketplaceFee(50, 5))
     expect(pref[1].items[0].unit_price).toBe(50)
+    // O link morre com o hold: pagar depois do prazo viraria pagamento tardio e estorno.
+    expect(pref[1].expires).toBe(true)
+    expect(pref[1].expiration_date_to).toBe(mpExpirationIso(new Date(args.p_hold_until as string)))
+    expect(pref[1].expiration_date_to).toMatch(/-03:00$/)
 
     const pix = updates.find((u) => u.table === 'rentals')
     expect(pix?.row).toEqual({ refund_pix_key: 'ana@pix.com' })
@@ -536,6 +559,13 @@ describe('resumeRentalCheckout', () => {
     const pref = vi.mocked(mpCreatePreference).mock.calls[0][1]
     expect(pref.external_reference).toBe('pay9')
     expect(pref.items[0].unit_price).toBe(50)
+    expect(pref.expires).toBe(true)
+    expect(pref.expiration_date_to).toBe(mpExpirationIso(new Date(world.rental.hold_until as string)))
+  })
+
+  it('mpExpirationIso: instante certo com offset de Brasília', () => {
+    expect(mpExpirationIso(new Date('2026-12-10T21:30:15.123Z'))).toBe('2026-12-10T18:30:15.123-03:00')
+    expect(mpExpirationIso(new Date('2026-12-11T01:00:00.000Z'))).toBe('2026-12-10T22:00:00.000-03:00')
   })
 
   it('de outra pessoa: recusa', async () => {

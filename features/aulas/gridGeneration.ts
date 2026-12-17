@@ -61,7 +61,7 @@ export interface GenerateGridResult {
    * horário delas. Reabrir gravaria a aula como encaixe forçado por cima do aluguel pago,
    * em silêncio; a aula fica cancelada e o admin decide (cancelar o aluguel ou deixar).
    */
-  rentalBlocked: number
+  rentalBlocked?: number
   /**
    * Feriados da janela que a geração pulou (nem criou nem reabriu aula). Vai
    * para a resposta do admin: sem isso "gerei a semana e a quinta ficou vazia"

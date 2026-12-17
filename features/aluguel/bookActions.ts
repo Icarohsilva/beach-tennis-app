@@ -5,6 +5,7 @@
 import { revalidatePath } from 'next/cache'
 import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { mpCreatePreference } from '@/lib/billing/mpClient'
+import { mpExpirationIso } from '@/lib/billing/mpExpiration'
 import { computeMarketplaceFee } from '@/lib/billing/fees'
 import { getConnectedMpToken } from '@/lib/billing/gatewayAccounts'
 import { getSiteUrl } from '@/lib/utils/siteUrl'
@@ -104,6 +105,8 @@ async function createCheckout(i: {
   slug: string
   rentalId: string
   title: string
+  /** Fim do hold: o link de pagamento morre junto, senão paga-se depois de perder o horário. */
+  holdUntil: Date
 }): Promise<string> {
   const back = `${getSiteUrl()}/reservar/${i.slug}/r/${i.rentalId}`
   const pref = await mpCreatePreference(i.token, {
@@ -112,6 +115,8 @@ async function createCheckout(i: {
     notification_url: `${getSiteUrl()}/api/webhooks/mercadopago?org=${i.orgId}`,
     back_urls: { success: back, pending: back, failure: back },
     marketplace_fee: computeMarketplaceFee(i.amount, i.feePct),
+    expires: true,
+    expiration_date_to: mpExpirationIso(i.holdUntil),
   })
   return pref.init_point
 }
@@ -228,6 +233,7 @@ export async function bookRental(i: {
           slug: org.slug,
           rentalId,
           title: chargeTitle(space.name, i.date, i.start),
+          holdUntil: new Date(args.p_hold_until as string),
         })
       } catch (e) {
         // O horário segue seguro até o prazo; a página da reserva oferece "Pagar"
@@ -307,6 +313,7 @@ export async function resumeRentalCheckout(rentalId: string): Promise<{ checkout
       slug,
       rentalId: rental.id,
       title: chargeTitle(spaceName, rental.date, rental.start_time),
+      holdUntil: new Date(rental.hold_until),
     })
     return { checkoutUrl }
   } catch (e) {

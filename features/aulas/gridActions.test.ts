@@ -76,6 +76,7 @@ describe('generateGridDay / generateGridWeek', () => {
       semCota: 0,
       comPendenciaCheckin: 0,
       holidaysSkipped: [],
+      rentalBlocked: 0,
     })
   })
 
@@ -116,6 +117,7 @@ describe('generateGridDay / generateGridWeek', () => {
       semCota: 0,
       comPendenciaCheckin: 0,
       holidaysSkipped: [],
+      rentalBlocked: 0,
     })
     // A falha do roster não pode bloquear o push: sessionsCreated>0 ainda notifica.
     expect(notifyGridGenerated).toHaveBeenCalledTimes(1)

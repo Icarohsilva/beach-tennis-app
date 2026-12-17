@@ -685,7 +685,8 @@ ocupa (quadra, salão, quiosque); a agenda é uma só.
   `useConfirmConflicts` (o mesmo desenho de `useGenerateWithHoliday`). Escritor novo de
   quadra/horário entra nesta lista: o que ficar de fora grava `forced` sem ninguém ver.
   `moveSessionOnAgenda` faz a própria checagem e chama `updateSessionOverride` com
-  `allowConflicts: true` para não consultar duas vezes.
+  `allowConflicts: true`. **Conflito com aluguel nunca é forçável** (ver "Aluguel de quadras"): o aluguel
+  tem de ser cancelado antes, porque forçar por cima deixaria o locatário pago sem aviso nem estorno.
 - **Torneio só ocupa a agenda quando declara quadras E início e fim** (card "Quadras e
   horário"): a data sozinha não diz que quadra nem por quanto tempo, e ocupar o dia inteiro
   de todas travaria a arena. Com quadras marcadas, esse card **é dono** de `start_time`: o
@@ -753,8 +754,13 @@ mapa, maquete 3D, foto 360°) é outro PR; a reserva mostra só `spaces.photo_ur
   aluno.
 - **Pagamento tardio vira estorno**: pagamento do Mercado Pago que chega depois do prazo deixa o
   `payments` pago, a reserva `expired` e abre estorno `arena_cancelou` (o horário pode já ter sido
-  vendido). Vale também para pagamento duplicado de uma mesma reserva (`resumeRentalCheckout` pode
-  gerar mais de uma preferência).
+  vendido). **Isto NÃO cobre pagamento duplicado** de uma mesma reserva: `resumeRentalCheckout` pode
+  gerar mais de uma preferência para o mesmo `payments.id`, e o segundo pagamento aprovado colide com
+  `unique (rental_id)` do estorno e só alerta o Sentry, sem abrir estorno. Pendência documentada, precisa
+  de desenho próprio (devolver pelo `payment_id` do gateway). Mitigação em vigor: a preferência nasce
+  com `expires: true` e `expiration_date_to` = `hold_until` (`mpExpirationIso`,
+  [lib/billing/mpExpiration.ts](lib/billing/mpExpiration.ts)), então o link morre junto com o horário e
+  a retomada só existe dentro do prazo.
 - **Aluguel não muda de horário nem de espaço** (trigger recusa): mover = cancelar e criar. Uso de
   cupom volta quando a reserva cai sem ter sido paga (hold vencido ou cancelada em `holding`);
   cancelar reserva confirmada não devolve o uso. Desconto não acumula; crédito de AULA não paga quadra,
@@ -778,6 +784,26 @@ mapa, maquete 3D, foto 360°) é outro PR; a reserva mostra só `spaces.photo_ur
   chamadas por visitante e leem o banco a cada chamada. Antes de divulgar `/reservar/[slug]`, ponha
   uma regra de rate limit do **Vercel Firewall** nelas (a rota `/reservar/*`); não existe limite por
   usuário no código.
+- **Aluguel não se encaixa à força.** `conflictOutcome` recusa `allowConflicts` quando QUALQUER conflito é
+  aluguel (`ConflictSummary.rental`): o dono recebe `RENTAL_CONFLICT_MESSAGE` mandando cancelar o aluguel
+  antes em `/admin/aluguel` (devolve o pagamento e avisa quem reservou). Vale em `createClass`/`updateClass`,
+  `createDayUseSlot`/`createDayUseRecurrence`, `updateTournamentCourts`, `updateSessionOverride` e
+  `moveSessionOnAgenda`; conflito com aula e day use segue confirmável. Por isso o dono consulta o conflito
+  também ao confirmar (só professor com a flag pula a consulta) e o corte de 20 linhas nunca esconde um aluguel.
+- **Aula cancelada não libera o horário do aluguel.** A geração noturna REABRE a sessão cancelada, então
+  `loadBusyForDate` (a leitura do aluguel) mantém a projeção da turma ativa mesmo com a sessão cancelada, salvo
+  feriado; `findDateConflicts` de criação segue tratando cancelada como livre. Do outro lado, `generateGrid`
+  NÃO reabre aula cancelada cujo espaço tem aluguel vivo sobreposto: fica cancelada, conta em `rentalBlocked`
+  (resposta da geração, texto do botão da grade e do cron, `console.warn`) e o admin decide. Sem isso a
+  reabertura gravaria a aula `forced` por cima do aluguel pago, em silêncio.
+- **Detalhes do 2A**: espaço com horário de funcionamento todo `null` vale como não cadastrado
+  (`rentalWindow` → `'any'`); `cancelRentalAsArena` recusa cancelar com comprovante em análise (o caminho é
+  `rejectRentalReceipt`); `getAvailabilityAction`/`quoteRental`/`bookRental` aplicam `isArenaPublic` em
+  `resolveRentalOrg`, a mesma régua da página; registrar o estorno de aluguel (`markRefundPaid`) é só do dono.
+- **Pendências conhecidas, sem correção no 2A**: cancelamento pelo próprio aluno de aluguel `on_site` não
+  devolve o uso do cupom; comprovante em análise segura o horário sem prazo; enumeração de cupons por
+  `quoteRental` (mitigar com o rate limit do Firewall); estorno de aluguel expirado não tem nova tentativa;
+  o professor não lê aluguel por RLS (só pela agenda do servidor); pagamento duplicado do Mercado Pago (acima).
 - **Pendências**: indicadores do dia na agenda; mensalidade e racha (fases 3+); caixa (fase 6) com as
   duas fontes; cobrança do adicional (fase 7); editor do mapa/3D/360° (2B); lista de conflitos que
   rotula aluguel só como "Aluguel".

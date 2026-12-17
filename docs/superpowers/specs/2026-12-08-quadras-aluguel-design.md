@@ -343,12 +343,28 @@ em relação a este documento:
   `rentals.payment_status`/`paid_method`. **A fase 6 (caixa) tem de ler as duas fontes.**
 - **Desconto não acumula: vale o maior** (aluno, cupom ou avulso); empate: aluno > avulso > cupom.
 - **Os "indicadores do dia" da agenda** (pendência da fase 1) continuam fora.
+- **Aluguel não se encaixa à força**: aula, day use e torneio por cima de um aluguel são recusados mesmo
+  com `allowConflicts` (o dono cancela o aluguel antes em `/admin/aluguel`, que devolve e avisa).
+  Encaixe sobre aula e day use segue confirmável.
+- **Aula cancelada não libera o horário do aluguel**: a disponibilidade mantém a projeção da turma ativa
+  com sessão cancelada (a geração a reabre), e a geração não reabre aula sobre aluguel vivo
+  (`rentalBlocked`).
+- **A preferência do Mercado Pago expira com o hold** (`expires` + `expiration_date_to`).
+
+Pagamento duplicado de uma mesma reserva (mais de uma preferência para o mesmo `payments.id`) NÃO abre
+estorno: o segundo pagamento colide com `unique (rental_id)` e só alerta o Sentry. Pendência, precisa de
+desenho próprio.
+
+Pendências conhecidas e adiadas: cancelamento pelo aluno de aluguel `on_site` não devolve o uso do cupom;
+comprovante em análise segura o horário sem limite de tempo; enumeração de cupons por `quoteRental`
+(rate limit do Firewall); estorno de aluguel expirado sem nova tentativa; professor sem leitura de aluguel
+por RLS.
 
 Pendências que sobraram do 2A: rate limit (Vercel Firewall) em `getAvailabilityAction`/`quoteRental`;
 fase 6 tratar aluguel pago na arena e depois cancelado e ler as duas fontes de baixa; o estorno de day use
 (`refunds.ts`) ainda conta `on_site` pago como gateway; lista de conflitos rotula aluguel só como
-"Aluguel"; possível deadlock estreito entre o webhook e a baixa da arena (lock do espaço × lock da linha)
-sem retry; `getStudentRefunds` sem filtro por aluguel.
+"Aluguel"; deadlock estreito entre o webhook e a baixa da arena (lock do espaço × lock da linha): a reserva, a baixa
+e o webhook repetem UMA vez ao receber 40P01 (a mensagem "tente de novo" cobre o que persistir); `getStudentRefunds` sem filtro por aluguel.
 
 ## 9. O que fica com o builder
 

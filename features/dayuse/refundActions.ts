@@ -7,7 +7,7 @@
 // Escrita sempre por service role: o estorno diz quanto a academia DEVE, então
 // nenhuma policy de insert/update existe em `dayuse_refunds` (ver a migração).
 import { revalidatePath } from 'next/cache'
-import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
+import { createAdminClient, getAuthUser, getStaffContext } from '@/lib/supabase/server'
 import { requireAdmin } from '@/features/aulas/authGuards'
 import { notifyUsers } from '@/lib/notifications/dispatch'
 import { canSwitchToCredit, type RefundStatus } from '@/lib/dayuse/refundRules'
@@ -169,13 +169,18 @@ export async function markRefundPaid(
   const admin = createAdminClient()
   const { data: refundRaw } = await admin
     .from('dayuse_refunds')
-    .select('id, organization_id, student_id, amount_cents, status')
+    .select('id, organization_id, student_id, amount_cents, status, rental_id')
     .eq('id', refundId)
     .eq('organization_id', orgId)
     .maybeSingle()
   if (!refundRaw) return { error: 'Estorno não encontrado.' }
   const refund = refundRaw as {
-    student_id: string; amount_cents: number; status: RefundStatus
+    student_id: string; amount_cents: number; status: RefundStatus; rental_id?: string | null
+  }
+  // Estorno de ALUGUEL é dinheiro do painel do dono (todas as ações do aluguel são só do
+  // dono/co-dono); o estorno de day use segue com o professor, como sempre foi.
+  if (refund.rental_id && !(await getStaffContext())?.isOwner) {
+    return { error: 'Só o dono pode registrar o estorno de um aluguel.' }
   }
   if (refund.status === 'creditado') {
     return { error: 'O aluno converteu este estorno em crédito. Não há PIX a fazer.' }
