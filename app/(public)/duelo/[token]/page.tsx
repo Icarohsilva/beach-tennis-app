@@ -74,6 +74,9 @@ export default async function DueloConvitePage({
       <Shell>
         <h1 className="text-lg font-semibold text-white">{m.title}</h1>
         <p className="mt-2 text-sm text-slate-400">{m.body}</p>
+        <Link href={user ? '/inicio' : '/'} className="mt-4 block">
+          <Button size="lg" variant="ghost" className="w-full">Ir para o início</Button>
+        </Link>
       </Shell>
     )
   }
@@ -96,7 +99,7 @@ export default async function DueloConvitePage({
         {preview.whenWhere && <Row label="Quando e onde" value={preview.whenWhere} />}
       </dl>
       <div className="mt-5">
-        <InviteDecision>
+        <InviteDecision homeHref={user ? '/inicio' : '/'}>
           {user ? (
             <DuelAcceptForm token={params.token} sport={sport} needsProfile={!hasProfile} />
           ) : searchParams?.criar === '1' ? (
