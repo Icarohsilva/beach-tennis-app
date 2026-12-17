@@ -1,7 +1,7 @@
 'use client'
 
 // components/nav/StudentBottomNav.tsx
-// Barra de baixo do aplicativo do aluno: pílula flutuante com Home, Agenda, Arena, Liga e
+// Barra de baixo do aplicativo do aluno: pílula flutuante com Home, Agenda, Arena, Duelos e
 // "Mais" (que abre uma folha com o resto). Quem não é aluno vê só 3 itens, no mesmo visual.
 //
 // Mesmo cuidado do `AdminBottomNav`: a folha NÃO pode prender elementos `fixed`, porque o
