@@ -38,6 +38,9 @@ import { buildAdminNav } from '@/lib/nav/adminNav'
 import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
 import { buildStudentNav } from '@/lib/nav/studentNav'
 import { SettingsNavList } from '@/app/(admin)/admin/configuracoes/SettingsNavList'
+import { TournamentTabs } from '@/features/torneios/TournamentTabs'
+import { ScheduleHub } from '@/features/agenda/ScheduleHub'
+import { buildScheduleHub } from '@/lib/agenda/scheduleHub'
 import { ProfileList } from '@/app/(dashboard)/perfil/ProfileList'
 import { buildProfileGroups, type ProfileSlug } from '@/lib/perfil/profileNav'
 import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
@@ -465,6 +468,16 @@ export default function BancadaResponsiva() {
             <SettingsNavList />
             <MovedNotice />
           </div>
+        </Bloco>
+
+        {/* Abas do torneio do aluno (Sobre · Classificação · Jogos): três rótulos em uma linha aos 320px. */}
+        <Bloco nome="torneio-abas">
+          <TournamentTabs active="classificacao" />
+        </Bloco>
+
+        {/* Painel "Agendar" da agenda do aluno, aberto, com todas as linhas. */}
+        <Bloco nome="agendar-hub">
+          <ScheduleHub groups={buildScheduleHub({ dayUseAvailable: true })} initialOpen />
         </Bloco>
 
         {/* Perfil em lista no pior caso: todas as seções, um rótulo de 40 letras e valores longos à direita. */}

@@ -802,6 +802,26 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
   pílula de no máximo 448px e centrada a 1280px.
 
+### Agendar e torneio em abas (aluno)
+
+Fase A do pacote "resposta à nova Letzplay" ([spec](docs/superpowers/specs/2026-12-17-pacote-letz-design.md),
+plano `docs/superpowers/plans/2026-12-17-pacote-letz-fase-a.md`).
+
+- **Hub "Agendar"** na `/agenda` (`features/agenda/ScheduleHub.tsx`, linhas em
+  [lib/agenda/scheduleHub.ts](lib/agenda/scheduleHub.ts)): atalho para onde cada coisa já se agenda
+  (Aula → semana, Day use, Torneio). É painel **inline**, não folha `fixed`: a página mora dentro do
+  `PullToRefresh`, cujo `transform` vira o bloco de contenção de todo `fixed`, e um portal perderia as
+  variáveis `--brand-*`. **`/agendar` continua redirecionando para `/home`**: o hub não é uma segunda
+  porta. Só oferece o que a arena tem (Day use só com data futura ativa; grupo vazio some; nada de
+  "em breve"). Linha nova entra no modelo.
+- **Torneio do aluno em abas** (`/torneios/[id]?aba=`): Sobre (inscrição, pagamento, pódio, mural),
+  Classificação (grupos e tabela) e Jogos (chave e confrontos); "Seu próximo jogo" fica acima das abas.
+  Modelo em [lib/torneios/studentTabs.ts](lib/torneios/studentTabs.ts): `?aba=` desconhecida cai em
+  Sobre, e aba sem conteúdo mostra aviso (`tabEmptyText`), nunca fica em branco. A classificação do
+  Super segue escondida até encerrar (`standingsVisible`): a aba mostra o aviso, não a tabela. As fotos
+  só são buscadas na aba Sobre.
+- Bancada: blocos `torneio-abas` (três rótulos em uma linha, 44px) e `agendar-hub` (painel aberto).
+
 ### Perfil do aluno em lista (`/perfil`)
 
 A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e

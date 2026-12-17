@@ -41,6 +41,8 @@ const BLOCOS = [
   'aluno-mais',
   'config-lista',
   'perfil-lista',
+  'torneio-abas',
+  'agendar-hub',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -460,6 +462,46 @@ for (const width of LARGURAS) {
         expect(a.valorAltura, `valor de "${a.texto}" empilhou em ${width}px`).toBeLessThanOrEqual(34)
       }
       const linhas = await linhasDeTexto(page, '[data-rig="perfil-lista"] a span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('torneio-abas: três abas de 44px+, rótulo em uma linha, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="torneio-abas"] nav a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: el.textContent ?? '', altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'abas encontradas').toBe(3)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      // Linhas do TEXTO (Range), não da caixa: o `min-h-[44px]` da aba faz height/line-height dar 2.
+      const linhas = await page.$$eval('[data-rig="torneio-abas"] nav a', (els) =>
+        els.map((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size
+        }),
+      )
+      linhas.forEach((n, i) => expect(n, `aba #${i} ocupa ${n} linhas em ${width}px`).toBe(1))
+    })
+
+    test('agendar-hub: linhas de 44px+, texto em até 2 linhas, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="agendar-hub"] section a, [data-rig="agendar-hub"] section button', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: (el.textContent ?? '').slice(0, 30), altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'linhas do painel (Aula, Day use, Torneio)').toBe(3)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="agendar-hub"] section a span span, [data-rig="agendar-hub"] section button span span')
       expect(linhas.length).toBeGreaterThan(0)
       linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
     })

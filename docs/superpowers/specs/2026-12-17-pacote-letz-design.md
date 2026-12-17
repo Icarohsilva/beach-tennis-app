@@ -1,6 +1,6 @@
 # Pacote "resposta à nova Letzplay" — design
 
-Data: 2026-12-17 · Estado: **rascunho para aprovação** · Origem: PDF "Um novo capítulo — Letzplay"
+Data: 2026-12-17 · Estado: **aprovado**; Fase A no plano 2026-12-17-pacote-letz-fase-a.md · Origem: PDF "Um novo capítulo — Letzplay"
 (pré-lançamento em janeiro de 2027, versão para todos em **29/01/2027**).
 
 ## Intenção e por quê

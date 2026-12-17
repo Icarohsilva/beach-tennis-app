@@ -19,7 +19,7 @@ const ROW =
 interface Props {
   groups: HubGroup[]
   /** "Aula" não sai da página: pede à agenda para mostrar a semana. */
-  onPickWeek: () => void
+  onPickWeek?: () => void
   /** Só para a bancada e os testes: nasce com o painel aberto. */
   initialOpen?: boolean
 }
@@ -81,7 +81,7 @@ export function ScheduleHub({ groups, onPickWeek, initialOpen = false }: Props) 
                           className={ROW}
                           onClick={() => {
                             setOpen(false)
-                            onPickWeek()
+                            onPickWeek?.()
                           }}
                         >
                           {content}
