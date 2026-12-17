@@ -15,6 +15,7 @@ function feedback(r: {
   semCota?: number
   comPendenciaCheckin?: number
   holidaysSkipped?: Holiday[]
+  rentalBlocked?: number
 } | null): string {
   if (!r) return 'Nada gerado: é feriado.'
   if (r.error) return `Erro: ${r.error}`
@@ -29,6 +30,9 @@ function feedback(r: {
   if ((r.semCota ?? 0) > 0) parts.push(`${r.semCota} sem cota`)
   if ((r.comPendenciaCheckin ?? 0) > 0) {
     parts.push(`🔒 ${r.comPendenciaCheckin} com pendência de check-in`)
+  }
+  if ((r.rentalBlocked ?? 0) > 0) {
+    parts.push(`${r.rentalBlocked} ${r.rentalBlocked === 1 ? 'aula cancelada não reaberta' : 'aulas canceladas não reabertas'}: há aluguel no horário`)
   }
   const feriados = describeSkippedHolidays(r.holidaysSkipped)
   if (feriados) parts.push(feriados)

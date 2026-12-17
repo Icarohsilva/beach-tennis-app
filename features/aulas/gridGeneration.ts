@@ -18,6 +18,8 @@ import { buildSessionRows } from './sessionUtils'
 import { reconcileAllActiveEnrollments } from './creditReconciliation'
 import { restoreSessionBookings } from './reopenSessionBookings'
 import { getHolidayMap } from './holidayQueries'
+import { parsePeriod, utcRange } from '@/features/espacos/conflictQueries'
+import { addDaysStr } from '@/lib/utils/gridSchedule'
 import type { Holiday } from '@/lib/aulas/holidays'
 
 type AdminClient = ReturnType<typeof createAdminClient>
@@ -29,6 +31,7 @@ const EMPTY = {
   studentsBooked: 0,
   quotaSkipped: 0,
   missedCheckinSkipped: 0,
+  rentalBlocked: 0,
   holidaysSkipped: [] as Holiday[],
 }
 
@@ -53,6 +56,12 @@ export interface GenerateGridResult {
   quotaSkipped: number
   /** Alunos fixos que ficaram sem vínculo por pendência de check-in em aberto. */
   missedCheckinSkipped: number
+  /**
+   * Aulas canceladas que NÃO foram reabertas porque o espaço tem um aluguel vivo no
+   * horário delas. Reabrir gravaria a aula como encaixe forçado por cima do aluguel pago,
+   * em silêncio; a aula fica cancelada e o admin decide (cancelar o aluguel ou deixar).
+   */
+  rentalBlocked: number
   /**
    * Feriados da janela que a geração pulou (nem criou nem reabriu aula). Vai
    * para a resposta do admin: sem isso "gerei a semana e a quinta ficou vazia"
@@ -114,6 +123,7 @@ export async function generateGrid(
     .sort((a, b) => a.date.localeCompare(b.date))
   let sessionsCreated = 0
   let sessionsReopened = 0
+  let rentalBlocked = 0
   if (rows.length > 0) {
     // organization_id é preenchido pelo trigger trg_set_org (deriva de class_id).
     // .select() com ignoreDuplicates devolve SÓ as linhas inseridas (conflitos
@@ -131,8 +141,14 @@ export async function generateGrid(
     }
     sessionsCreated = inserted?.length ?? 0
 
-    const reopened = await reopenCancelledSessions(client, orgId, rows)
+    const { reopened, blockedByRental } = await reopenCancelledSessions(client, orgId, rows)
     sessionsReopened = reopened.length
+    rentalBlocked = blockedByRental
+    if (blockedByRental > 0) {
+      console.warn('[generateGrid] aula cancelada não reaberta: há aluguel no horário', {
+        orgId, from, to, blocked: blockedByRental,
+      })
+    }
 
     // Devolve as reservas que o cancelamento tirou, ANTES da reconciliação: é
     // ela que re-reserva os fixos, e ela só reserva quem não tem reserva
@@ -150,6 +166,7 @@ export async function generateGrid(
     studentsBooked: rec.booked,
     quotaSkipped: rec.quotaSkipped,
     missedCheckinSkipped: rec.missedCheckinSkipped,
+    rentalBlocked,
     holidaysSkipped,
   }
 }
@@ -180,7 +197,7 @@ async function reopenCancelledSessions(
   client: AdminClient,
   orgId: string,
   rows: { class_id: string; session_date: string }[],
-): Promise<string[]> {
+): Promise<{ reopened: string[]; blockedByRental: number }> {
   const classIdsByDate = new Map<string, string[]>()
   for (const r of rows) {
     const list = classIdsByDate.get(r.session_date)
@@ -189,16 +206,48 @@ async function reopenCancelledSessions(
   }
 
   const reopened: string[] = []
+  let blockedByRental = 0
+  const rentals = await liveRentalsByDate(client, orgId, Array.from(classIdsByDate.keys()))
 
   for (const [date, classIds] of Array.from(classIdsByDate.entries())) {
     // chunk porque a lista de ids vai na URL do PostgREST.
     for (const ids of chunk(classIds, IN_CHUNK_SIZE)) {
-      const { data, error } = await client
+      // Dia com aluguel vivo: reabrir só quem NÃO se sobrepõe a ele. Sem aluguel no dia
+      // (o caso comum) o update segue o caminho de sempre, por turma.
+      let sessionIds: string[] | null = null
+      const dayRentals = rentals.get(date)
+      if (dayRentals && dayRentals.length > 0) {
+        const { data: cancelled } = await client
+          .from('class_sessions')
+          .select('id, start_time, end_time, court, class:classes(court, start_time, end_time)')
+          .eq('organization_id', orgId)
+          .eq('session_date', date)
+          .in('class_id', ids)
+          .eq('status', 'cancelled')
+        const allowed: string[] = []
+        for (const c of (cancelled ?? []) as CancelledRow[]) {
+          const cls = Array.isArray(c.class) ? c.class[0] : c.class
+          if (!cls) continue
+          // O efetivo da data (override ou turma): é ele que ocupa o espaço.
+          const court = c.court ?? cls.court
+          const start = (c.start_time ?? cls.start_time).slice(0, 5)
+          const end = (c.end_time ?? cls.end_time).slice(0, 5)
+          const hit = court != null && dayRentals.some((rt) =>
+            rt.spaceNumber === court && rt.start < end && start < rt.end)
+          if (hit) blockedByRental++
+          else allowed.push(c.id)
+        }
+        if (allowed.length === 0) continue
+        sessionIds = allowed
+      }
+
+      let upd = client
         .from('class_sessions')
         .update({ status: 'scheduled', cancelled_reason: null })
         .eq('organization_id', orgId)
         .eq('session_date', date)
-        .in('class_id', ids)
+      upd = sessionIds ? upd.in('id', sessionIds) : upd.in('class_id', ids)
+      const { data, error } = await upd
         .eq('status', 'cancelled')
         .select('id')
 
@@ -215,5 +264,54 @@ async function reopenCancelledSessions(
     }
   }
 
-  return reopened
+  return { reopened, blockedByRental }
+}
+
+interface CancelledRow {
+  id: string
+  start_time: string | null
+  end_time: string | null
+  court: number | null
+  class:
+    | { court: number | null; start_time: string; end_time: string }
+    | { court: number | null; start_time: string; end_time: string }[]
+    | null
+}
+
+/**
+ * Aluguéis VIVOS (confirmados ou com hold ainda válido) por data de parede em BRT, para as
+ * datas dadas. Uma leitura só para a janela inteira; sem aluguel devolve mapa vazio.
+ * Falha de leitura propaga: reabrir sem saber se há aluguel é justamente o que se evita.
+ */
+async function liveRentalsByDate(
+  client: AdminClient,
+  orgId: string,
+  dates: string[],
+): Promise<Map<string, { spaceNumber: number; start: string; end: string }[]>> {
+  const out = new Map<string, { spaceNumber: number; start: string; end: string }[]>()
+  if (dates.length === 0) return out
+  const sorted = [...dates].sort()
+  const { data, error } = await client
+    .from('space_occupancies')
+    .select('period, expires_at, spaces(number)')
+    .eq('organization_id', orgId)
+    .eq('source_type', 'rental')
+    .overlaps('period', utcRange(addDaysStr(sorted[0], -1), addDaysStr(sorted[sorted.length - 1], 1)))
+  if (error) throw new Error(`aluguéis da janela: ${error.message}`)
+  const nowMs = Date.now()
+  const wanted = new Set(dates)
+  type R = { period: string; expires_at: string | null; spaces: { number: number } | { number: number }[] | null }
+  for (const r of (data ?? []) as R[]) {
+    if (r.expires_at) {
+      const ms = new Date(r.expires_at.trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')).getTime()
+      if (!Number.isNaN(ms) && ms <= nowMs) continue
+    }
+    const sp = Array.isArray(r.spaces) ? r.spaces[0] : r.spaces
+    const per = parsePeriod(r.period)
+    if (!sp || !per || !wanted.has(per.date)) continue
+    const list = out.get(per.date) ?? []
+    list.push({ spaceNumber: sp.number, start: per.start, end: per.end })
+    out.set(per.date, list)
+  }
+  return out
 }

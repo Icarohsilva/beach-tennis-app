@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
     let orgsProcessed = 0
     let sessionsCreated = 0
     let sessionsReopened = 0
+    let rentalBlocked = 0
     let failed = 0
     let skipped = 0
 
@@ -117,6 +118,8 @@ export async function GET(req: NextRequest) {
         // a métrica que explica reclamação de aluno ("a aula tinha sido
         // cancelada e voltou") sem precisar abrir o banco.
         sessionsReopened += r.sessionsReopened
+        // Cancelada que NÃO voltou por causa de aluguel no horário (ver generateGrid).
+        rentalBlocked += r.rentalBlocked ?? 0
         orgsProcessed++
 
         // Marca d'água: grava DEPOIS de gerar, para o catch-up funcionar.
@@ -217,6 +220,7 @@ export async function GET(req: NextRequest) {
       orgsProcessed,
       sessionsCreated,
       sessionsReopened,
+      rentalBlocked,
       failed,
       skipped,
       dayUseOrgs,

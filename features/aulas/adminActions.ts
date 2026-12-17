@@ -1370,16 +1370,17 @@ export async function updateSessionOverride(
       || hhmm(before.startTime) !== hhmm(after.startTime)
       || hhmm(before.endTime) !== hhmm(after.endTime)
     if (moved || opts?.allowConflicts) {
-      // Com `allowConflicts` a lista não muda a resposta (dono segue, professor recebe erro):
-      // não consulta. É o caso de `moveSessionOnAgenda`, que já conferiu antes.
-      const found = moved && !opts?.allowConflicts && after.court != null
+      const isOwner = (await getStaffContext())?.isOwner ?? false
+      // Professor com `allowConflicts` recebe erro de qualquer jeito: não consulta. O dono
+      // consulta sempre, porque aluguel no horário recusa mesmo com `allowConflicts`.
+      const found = moved && !(opts?.allowConflicts && !isOwner) && after.court != null
         ? await findDateConflicts(adminClient, orgId, {
             spaceNumber: after.court, date: session.session_date as string,
             start: hhmm(after.startTime), end: hhmm(after.endTime),
             source: 'class_session', sourceId: sessionId, label: `Turma ${cls.name}`,
           })
         : []
-      const gate = conflictOutcome(found, opts?.allowConflicts, (await getStaffContext())?.isOwner ?? false)
+      const gate = conflictOutcome(found, opts?.allowConflicts, isOwner)
       if (gate) return gate
     }
   }

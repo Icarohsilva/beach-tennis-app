@@ -37,14 +37,44 @@ function makeClient(
   insertedCount?: number,
   // Sessões que já existem no banco com status 'cancelled'. É o que o update de
   // reabertura deve encontrar.
-  cancelled: { class_id: string; session_date: string }[] = [],
+  cancelled: {
+    class_id: string; session_date: string
+    // Quadra e horário da turma (e override da data), só para o teste do aluguel.
+    court?: number; start_time?: string; end_time?: string
+  }[] = [],
+  // Aluguéis vivos em `space_occupancies` (tstzrange em UTC, como o Postgres devolve).
+  rentals: { period: string; expires_at?: string | null; spaces: { number: number } }[] = [],
 ) {
   const upserted: unknown[][] = []
   /** Os filtros de cada update de reabertura, para o teste conferir as travas. */
   const reopenFilters: Record<string, unknown>[] = []
   const from = vi.fn((table: string) => {
+    if (table === 'space_occupancies') {
+      const sb: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'overlaps']) sb[m] = () => sb
+      sb.then = (ok: (v: unknown) => unknown) =>
+        Promise.resolve({ data: rentals.map((r) => ({ expires_at: null, ...r })), error: null }).then(ok)
+      return sb
+    }
     if (table === 'class_sessions') {
       return {
+        // select(...).eq().eq().in().eq() — as canceladas do dia, com a turma embutida.
+        select: () => {
+          const f: Record<string, unknown> = {}
+          const b: Record<string, unknown> = {}
+          b.eq = (field: string, value: unknown) => { f[field] = value; return b }
+          b.in = (field: string, values: unknown[]) => { f[field] = values; return b }
+          b.then = (ok: (v: unknown) => unknown) => Promise.resolve({
+            data: cancelled
+              .filter((c) => c.session_date === f.session_date && ((f.class_id as string[]) ?? []).includes(c.class_id))
+              .map((c) => ({
+                id: `${c.class_id}:${c.session_date}`, start_time: null, end_time: null, court: null,
+                class: { court: c.court ?? 1, start_time: c.start_time ?? '20:00:00', end_time: c.end_time ?? '21:00:00' },
+              })),
+            error: null,
+          }).then(ok)
+          return b
+        },
         upsert: (rows: { class_id: string; session_date: string }[]) => {
           upserted.push(rows)
           return {
@@ -76,12 +106,16 @@ function makeClient(
           }
           b.select = () => {
             const ids = (f.class_id as string[]) ?? []
+            const sessionIds = (f.id as string[] | undefined)
             // Só devolve o que casa com TODOS os filtros aplicados, inclusive
             // status: é assim que o teste percebe se uma trava foi removida.
             const hit =
               f.status === 'cancelled'
                 ? cancelled.filter(
-                    (c) => c.session_date === f.session_date && ids.includes(c.class_id),
+                    (c) => c.session_date === f.session_date
+                      && (sessionIds
+                        ? sessionIds.includes(`${c.class_id}:${c.session_date}`)
+                        : ids.includes(c.class_id)),
                   )
                 : []
             return Promise.resolve({
@@ -174,7 +208,7 @@ describe('generateGrid', () => {
     // O chamador (cron) precisa de um jeito de distinguir isto de sucesso —
     // sessionsCreated/studentsBooked zerados sozinhos são indistinguíveis de
     // "sem turmas esta semana".
-    expect(r).toEqual({ sessionsCreated: 0, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0, holidaysSkipped: [], error: 'upsert boom' })
+    expect(r).toEqual({ sessionsCreated: 0, sessionsReopened: 0, studentsBooked: 0, quotaSkipped: 0, missedCheckinSkipped: 0, rentalBlocked: 0, holidaysSkipped: [], error: 'upsert boom' })
     expect(reconcileAllActiveEnrollments).not.toHaveBeenCalled()
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       '[generateGrid] upsert de class_sessions falhou',
@@ -279,6 +313,64 @@ describe('generateGrid — reabertura de aula cancelada', () => {
 
     expect(r.sessionsReopened).toBe(0)
     expect(restoreSessionBookings).not.toHaveBeenCalled()
+  })
+})
+
+describe('generateGrid — aluguel no horário da aula cancelada', () => {
+  // 2026-07-21 é terça. A turma c1 joga 20:00-21:00 na quadra 1 (23:00-24:00 UTC).
+  const rentalAt = (startUtc: string, endUtc: string, court = 1, extra: object = {}) => ({
+    period: `["2026-07-21 ${startUtc}+00","2026-07-21 ${endUtc}+00")`, spaces: { number: court }, ...extra,
+  })
+  const cancelledC1 = [{ class_id: 'c1', session_date: '2026-07-21', court: 1 }]
+  const run = (rentals: ReturnType<typeof rentalAt>[], cancelled = cancelledC1) => {
+    const made = makeClient([{ id: 'c1', day_of_week: 2 }], null, 0, cancelled, rentals)
+    return generateGrid('org-1', '2026-07-20', '2026-07-26', {}, made.client).then((r) => ({ r, ...made }))
+  }
+
+  it('NÃO reabre a aula cancelada se o espaço tem aluguel vivo sobreposto, e conta', async () => {
+    vi.mocked(restoreSessionBookings).mockClear()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { r, reopenFilters } = await run([rentalAt('23:00:00', '23:59:00')])
+    expect(r.sessionsReopened).toBe(0)
+    expect(r.rentalBlocked).toBe(1)
+    expect(reopenFilters).toHaveLength(0)
+    expect(restoreSessionBookings).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('aluguel em outro espaço, fora do horário ou com hold vencido não segura a reabertura', async () => {
+    for (const rentals of [
+      [rentalAt('23:00:00', '23:59:00', 2)], // outra quadra
+      [rentalAt('21:00:00', '22:00:00')], // 18:00-19:00 BRT, antes da aula
+      [rentalAt('23:00:00', '23:59:00', 1, { expires_at: '2020-01-01 00:00:00+00' })], // hold vencido
+    ]) {
+      const { r } = await run(rentals)
+      expect(r.sessionsReopened).toBe(1)
+      expect(r.rentalBlocked).toBe(0)
+    }
+  })
+
+  it('só a sessão que bate com o aluguel fica de fora; a outra volta, por id', async () => {
+    const made = makeClient(
+      [{ id: 'c1', day_of_week: 2 }, { id: 'c2', day_of_week: 2 }], null, 0,
+      [
+        { class_id: 'c1', session_date: '2026-07-21', court: 1 },
+        { class_id: 'c2', session_date: '2026-07-21', court: 2 },
+      ],
+      [rentalAt('23:00:00', '23:59:00', 1)],
+    )
+    const r = await generateGrid('org-1', '2026-07-20', '2026-07-26', {}, made.client)
+    expect(r.sessionsReopened).toBe(1)
+    expect(r.rentalBlocked).toBe(1)
+    expect(made.reopenFilters[0].id).toEqual(['c2:2026-07-21'])
+  })
+
+  it('sem aluguel nada muda: reabre por turma, rentalBlocked 0', async () => {
+    const { r, reopenFilters } = await run([])
+    expect(r.sessionsReopened).toBe(1)
+    expect(r.rentalBlocked).toBe(0)
+    expect(reopenFilters[0].class_id).toEqual(['c1'])
   })
 })
 

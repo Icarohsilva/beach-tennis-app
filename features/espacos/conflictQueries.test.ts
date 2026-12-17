@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  conflictOutcome, CONFLICT_NEEDS_OWNER, dropInstantiated, findDateConflicts, instanceKey, loadBusyForDate,
+  conflictOutcome, CONFLICT_NEEDS_OWNER, RENTAL_CONFLICT_MESSAGE, dropInstantiated, findDateConflicts, instanceKey, loadBusyForDate,
   parsePeriod, summarize,
   type ConflictSummary,
 } from './conflictQueries'
@@ -25,6 +25,46 @@ describe('conflictOutcome', () => {
   it('flag de quem não é dono nunca é ignorada, nem sem conflito', () => {
     expect(conflictOutcome([sum], true, false)).toEqual({ error: CONFLICT_NEEDS_OWNER })
     expect(conflictOutcome([], true, false)).toEqual({ error: CONFLICT_NEEDS_OWNER })
+  })
+})
+
+describe('conflictOutcome — aluguel não se força', () => {
+  const rent: ConflictSummary = { ...sum, label: 'Aluguel', rental: true }
+  it('dono com aluguel entre os conflitos recebe erro, mesmo com allowConflicts', () => {
+    for (const allow of [undefined, true]) {
+      const out = conflictOutcome([sum, rent], allow, true)
+      expect(out).toEqual({ error: expect.stringContaining(RENTAL_CONFLICT_MESSAGE) })
+    }
+  })
+  it('o erro manda cancelar o aluguel antes e diz onde', () => {
+    const out = conflictOutcome([rent], true, true) as { error: string }
+    expect(out.error).toContain('Cancele o aluguel')
+    expect(out.error).toContain('Aluguéis')
+    expect(out.error).toContain('15/12/2026')
+  })
+  it('professor continua recebendo o pedido ao dono, não o texto do aluguel', () => {
+    expect(conflictOutcome([rent], undefined, false)).toEqual({ error: CONFLICT_NEEDS_OWNER })
+    expect(conflictOutcome([rent], true, false)).toEqual({ error: CONFLICT_NEEDS_OWNER })
+  })
+  it('conflito só com aula e day use segue podendo ser confirmado', () => {
+    expect(conflictOutcome([sum], true, true)).toBeNull()
+  })
+})
+
+describe('summarize — o corte de 20 nunca esconde um aluguel', () => {
+  it('aluguel que seria o 25º continua na lista', () => {
+    const dates = Array.from({ length: 25 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`)
+    const mk = (d: string, source: 'class_session' | 'rental'): WallInterval => ({
+      spaceNumber: 1, date: d, start: '20:30', end: '22:00', source, sourceId: `s-${d}`, label: source,
+    })
+    const cand = (d: string): WallInterval => ({ ...mk(d, 'class_session'), sourceId: 'novo', start: '20:00' })
+    const pairs = findConflicts(
+      dates.map(cand),
+      dates.map((d, i) => mk(d, i === 24 ? 'rental' : 'class_session')),
+    )
+    const out = summarize(pairs, new Map())
+    expect(out).toHaveLength(20)
+    expect(out.some((o) => o.rental)).toBe(true)
   })
 })
 
@@ -136,7 +176,42 @@ describe('findDateConflicts / loadBusyForDate', () => {
     const vencido = occ('rental', 'r2', '["2026-12-15 00:00:00+00","2026-12-15 01:00:00+00")', { expires_at: '2020-01-01 00:00:00+00' })
     const t = { ...tables, space_occupancies: [vivo, vencido] }
     expect(await findDateConflicts(fakeClient(t), 'o1', cand('20:00', '21:00')))
-      .toEqual([{ date: day, start: '20:00', end: '21:00', spaceLabel: 'Espaço 1', label: 'Aluguel' }])
+      .toEqual([{ date: day, start: '20:00', end: '21:00', spaceLabel: 'Espaço 1', label: 'Aluguel', rental: true }])
     expect(await findDateConflicts(fakeClient(t), 'o1', cand('21:00', '22:00'))).toEqual([])
+  })
+})
+
+describe('loadBusyForDate — sessão cancelada de turma ativa continua ocupando (aluguel)', () => {
+  // Segunda 2026-12-14, turma 2 das 08:00 às 09:00, quadra 2.
+  const day = '2026-12-14'
+  const base = {
+    classes: [{ id: 'c1', name: 'A', court: 2, day_of_week: 1, start_time: '08:00:00', end_time: '09:00:00' }],
+    space_occupancies: [] as unknown[],
+    spaces: [],
+  }
+  const cancelled = { class_id: 'c1', session_date: day, status: 'cancelled' }
+  const scheduled = { class_id: 'c1', session_date: day, status: 'scheduled' }
+
+  it('cancelada: a projeção do molde fica (a geração noturna reabre)', async () => {
+    const busy = await loadBusyForDate(fakeClient({ ...base, class_sessions: [cancelled] }), 'o1', day)
+    expect(busy.map((b) => [b.spaceNumber, b.start, b.end])).toEqual([[2, '08:00', '09:00']])
+  })
+  it('agendada: a instância real manda (sem a projeção duplicada)', async () => {
+    const busy = await loadBusyForDate(fakeClient({ ...base, class_sessions: [scheduled] }), 'o1', day)
+    expect(busy).toEqual([])
+  })
+  it('findDateConflicts (criar turma/day use) NÃO regride: cancelada continua sem conflito falso', async () => {
+    const out = await findDateConflicts(fakeClient({ ...base, class_sessions: [cancelled] }), 'o1', {
+      spaceNumber: 2, date: day, start: '08:00', end: '09:00',
+      source: 'dayuse_slot', sourceId: 'novo', label: 'Day use',
+    })
+    expect(out).toEqual([])
+  })
+  it('feriado: a projeção já sai, cancelada ou não', async () => {
+    const t = { ...base, class_sessions: [cancelled], org_holidays: [{ date: day, name: 'X' }] }
+    const busy = await loadBusyForDate(fakeClient(t), 'o1', day)
+    // O fakeClient responde a todas as tabelas com as mesmas linhas por nome; feriado entra
+    // por getHolidayMap, que lê `org_holidays`.
+    expect(busy.filter((b) => b.label === 'Turma A')).toHaveLength(0)
   })
 })

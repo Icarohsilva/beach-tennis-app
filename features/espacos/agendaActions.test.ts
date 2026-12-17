@@ -158,6 +158,19 @@ describe('moveSessionOnAgenda', () => {
     }))
   })
 
+  it('aluguel no destino: recusa mesmo com allowConflicts, sem gravar nem avisar', async () => {
+    setup()
+    vi.mocked(findDateConflicts).mockResolvedValue([
+      { date: '2026-12-15', start: '20:00', end: '21:00', spaceLabel: 'Quadra 2', label: 'Aluguel', rental: true },
+    ])
+    for (const opts of [undefined, { allowConflicts: true }]) {
+      const r = await moveSessionOnAgenda('s1', to, opts)
+      expect(r.error).toContain('Cancele o aluguel')
+    }
+    expect(updateSessionOverride).not.toHaveBeenCalled()
+    expect(notifyUsers).not.toHaveBeenCalled()
+  })
+
   it('volta a herdar quando o destino é o horário da turma', async () => {
     setup({ session: session({ court: 2, start_time: '20:00:00', end_time: '21:00:00' }) })
     await moveSessionOnAgenda('s1', { spaceNumber: 1, start: '18:00', end: '19:00' })

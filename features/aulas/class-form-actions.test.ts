@@ -192,6 +192,14 @@ describe('trava de conflito de horário', () => {
     expect(insertMock).toHaveBeenCalledTimes(1)
   })
 
+  it('dono com allowConflicts NÃO força por cima de aluguel: recusa e nada é gravado', async () => {
+    asOwner(true)
+    vi.mocked(findTemplateConflicts).mockResolvedValue([{ ...conflict, label: 'Aluguel', rental: true }])
+    const r = await createClass(data, { allowConflicts: true })
+    expect(r.error).toContain('Cancele o aluguel')
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
   it('updateClass não consulta conflito quando quadra, dia e horário não mudaram', async () => {
     asOwner(true)
     vi.mocked(findTemplateConflicts).mockResolvedValue([conflict])

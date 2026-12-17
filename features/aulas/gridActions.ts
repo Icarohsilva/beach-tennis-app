@@ -30,6 +30,8 @@ interface GridActionResult {
   holiday?: Holiday
   /** Feriados que a geração em lote pulou. */
   holidaysSkipped?: Holiday[]
+  /** Aulas canceladas que não voltaram porque o espaço tem aluguel no horário. */
+  rentalBlocked?: number
 }
 
 /**
@@ -78,6 +80,7 @@ async function finishGeneration(
     quotaSkipped: number
     missedCheckinSkipped: number
     holidaysSkipped?: Holiday[]
+    rentalBlocked?: number
   },
   rosterOpts: { dayOfWeek?: number },
   notifyScope: { kind: 'week' } | { kind: 'day'; dayOfWeek: number } | null,
@@ -100,6 +103,7 @@ async function finishGeneration(
     semCota: counts.quotaSkipped,
     comPendenciaCheckin: counts.missedCheckinSkipped,
     holidaysSkipped: counts.holidaysSkipped ?? [],
+    rentalBlocked: counts.rentalBlocked ?? 0,
   }
 }
 
