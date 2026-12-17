@@ -832,6 +832,17 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   quem entrou, mínimo 3 letras, 20 resultados; 5 duelos pendentes e 20 convites por dia.
 - **Notificação**: `notifyDuel` após escrita já gravada é sempre best-effort
   (`.catch((e) => Sentry.captureException(e))`). `notifications.organization_id` agora é nulo.
+- **Confronto direto** (`/liga/duelos/confrontos`, `/liga/duelos/confrontos/[adversario]`, card "Meus
+  confrontos" na home): vitórias x derrotas contra cada pessoa. A lista vem de `getDuelHistory`
+  (`byOpponent`) e o detalhe de `getHeadToHead` (`features/duelos/rankingQueries.ts`: jogos
+  confirmados de lados opostos, parceiro não é adversário, amistoso conta, placar do par soma TODOS e
+  só a lista de jogos é cortada em 20). Sem mudança no banco. Cada pessoa só vê o próprio histórico: a
+  identidade vem da sessão e o id da URL passa por `isUuid`; sem confronto confirmado, ou adversário
+  que saiu dos Duelos, é **404** (o id não confirma que a pessoa existe). "Jogador removido" é uma linha
+  agregada sem link. Texto e recorte em `lib/duelos/headToHead.ts`. Fases 2 (foto do perfil nos
+  confrontos) e 3 (cartão de compartilhar, no molde da Retrospectiva) ainda não existem; o botão "Novo
+  duelo" do detalhe abre o formulário em branco (sem pré-selecionar o adversário). Spec:
+  `docs/superpowers/specs/2026-12-17-duelos-confronto-direto-design.md`.
 - **Manutenção**: cron diário `duelos-manutencao` (`0 6 * * *`, `features/duelos/maintenance.ts`)
   expira vagas e resultados vencidos, avisa 24h antes e fecha temporada; as mudanças de estado são
   RPCs SQL idempotentes, o TS só envia os avisos. Responde `truncated: true` se estourou o orçamento.

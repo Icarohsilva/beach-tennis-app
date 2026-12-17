@@ -177,7 +177,7 @@ vi.mock('@/lib/supabase/server', () => ({ createAdminClient: () => fakeAdmin }))
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 
 import * as Sentry from '@sentry/nextjs'
-import { getDuelStandings, getMyDuelSeason, getDuelHistory, getSeasonChampions } from './rankingQueries'
+import { getDuelStandings, getMyDuelSeason, getDuelHistory, getHeadToHead, getSeasonChampions } from './rankingQueries'
 import { DUEL_TERMS_VERSION } from '@/lib/duelos/consent'
 
 const SEASON = 'season-q4'
@@ -427,6 +427,72 @@ describe('getDuelHistory', () => {
   it('falha de leitura lança', async () => {
     failTables.add('duel_seats')
     await expect(getDuelHistory('me')).rejects.toThrow()
+  })
+})
+
+describe('getHeadToHead', () => {
+  beforeEach(() => {
+    addPlayer('me', 'Eu')
+    addPlayer('ana', 'Ana')
+    addPlayer('bia', 'Bia')
+  })
+
+  it('placar do par e jogos do mais novo ao mais antigo, com os lados invertidos certos', async () => {
+    const d1 = addDuel('me', 'ana', 6, 3) // vitória (eu A)
+    const d2 = addDuel('ana', 'me', 6, 2) // derrota (eu B)
+    const d3 = addDuel('me', 'ana', 6, 0, { ranked: false }) // vitória amistoso
+    addDuel('me', 'bia', 6, 0) // outro par: fora
+    for (const [id, at] of [[d1, '2026-11-01T10:00:00Z'], [d2, '2026-11-08T10:00:00Z'], [d3, '2026-11-15T10:00:00Z']]) {
+      db.duel_results.find((r) => r.duel_id === id)!.resolved_at = at
+    }
+    const h = await getHeadToHead('me', 'ana')
+    expect(h).not.toBeNull()
+    expect(h!.opponent).toEqual({ id: 'ana', name: 'Ana', avatarUrl: null })
+    expect([h!.wins, h!.losses]).toEqual([2, 1])
+    expect(h!.games.map((g) => [g.duelId, g.won, g.mine, g.theirs, g.ranked])).toEqual([
+      [d3, true, 6, 0, false],
+      [d2, false, 2, 6, true],
+      [d1, true, 6, 3, true],
+    ])
+  })
+
+  it('só duelos confirmados contam', async () => {
+    addDuel('me', 'ana', 6, 3)
+    addDuel('me', 'ana', 6, 0, { status: 'expired', result: 'expired' })
+    addDuel('me', 'ana', 6, 0, { status: 'contested', result: 'contested' })
+    const h = await getHeadToHead('me', 'ana')
+    expect([h!.wins, h!.losses]).toEqual([1, 0])
+  })
+
+  it('em dupla o parceiro não é adversário; o do lado oposto é', async () => {
+    const id = addDuel('me', 'ana', 6, 2)
+    db.duel_seats.push(
+      { id: `${id}-a2`, duel_id: id, side: 'A', seat: 2, profile_id: 'bia', status: 'accepted' },
+    )
+    expect(await getHeadToHead('me', 'bia')).toBeNull() // bia jogou COM eu
+    expect((await getHeadToHead('me', 'ana'))!.wins).toBe(1)
+  })
+
+  it('sem confronto confirmado ou adversário que saiu dos Duelos: null (a página vira 404)', async () => {
+    expect(await getHeadToHead('me', 'ana')).toBeNull()
+    addPlayer('saiu', 'Saiu', { left: true })
+    addDuel('me', 'saiu', 6, 1)
+    expect(await getHeadToHead('me', 'saiu')).toBeNull()
+  })
+
+  it('id que não é uuid-like vazio não toca o banco; falha de leitura lança', async () => {
+    expect(await getHeadToHead('', 'ana')).toBeNull()
+    expect(await getHeadToHead('me', '')).toBeNull()
+    addDuel('me', 'ana', 6, 3)
+    failTables.add('duel_results')
+    await expect(getHeadToHead('me', 'ana')).rejects.toThrow()
+  })
+
+  it('corta nos últimos `limit` jogos, mas o placar conta todos', async () => {
+    for (let i = 0; i < 25; i++) addDuel('me', 'ana', 6, 1)
+    const h = await getHeadToHead('me', 'ana', 20)
+    expect(h!.wins).toBe(25)
+    expect(h!.games).toHaveLength(20)
   })
 })
 
