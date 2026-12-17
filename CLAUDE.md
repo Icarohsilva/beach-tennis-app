@@ -842,7 +842,7 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   apaga `duel_profiles` (birth_date); a exclusão por academia (`platform_delete_organization` e
   `scripts/excluir-academias.sql`) **preserva** quem tem `duel_profiles`. Quem só joga Duelos ainda
   não tem caminho de exclusão total: definir o procedimento.
-- **Navegação**: segmentado **Liga | Duelos** (`features/duelos/LigaDuelosTabs.tsx`) dentro da Liga;
+- **Navegação**: Duelos é página própria, sem seletor Liga | Duelos (o `LigaDuelosTabs` saiu);
   o Duelos é a aba da barra para TODOS (aluno e visitante) e acende em `/liga/duelos*`; a Liga
   vai para o Mais (`lib/nav/studentNav.ts`). Sem item no menu do admin.
 - **Decisões aceitas** (ver ledger da revisão): o gênero na mista se deduz da própria regra do formato;
