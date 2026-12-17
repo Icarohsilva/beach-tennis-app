@@ -46,7 +46,7 @@ export function DuelRankingFilters({
   ]
   return (
     <div className="space-y-2">
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {DUEL_SPORTS.map((s) => (
           <Chip key={s} to={href(s, scopeKey)} on={s === sport}>
             {sportEmoji(s)} {sportLabel(s)}
@@ -57,7 +57,7 @@ export function DuelRankingFilters({
         <Badge variant="level">Simples</Badge>
         <span className="text-xs text-slate-500">Dupla e mista em breve</span>
       </div>
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {scopes.map((s) => (
           <Chip key={s.key} to={href(sport, s.key)} on={s.key === scopeKey}>
             <span className="max-w-[12rem] truncate">{s.label}</span>

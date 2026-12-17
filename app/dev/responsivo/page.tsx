@@ -43,6 +43,14 @@ import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
 import type { OrgStats, StudentStats } from '@/lib/retrospectiva/stats'
+import { DuelosHome } from '@/features/duelos/DuelosHome'
+import { NewDuelForm } from '@/features/duelos/NewDuelForm'
+import { EnterDuelosForm } from '@/features/duelos/EnterDuelosForm'
+import { SeatLinkPanel } from '@/features/duelos/SeatLinkPanel'
+import { DuelPlayerCardView } from '@/features/duelos/PlayerSearchField'
+import { DuelDetail } from '@/features/duelos/DuelDetail'
+import type { DuelInfo, DuelSeatInfo, PendingItem } from '@/lib/duelos/duelView'
+import type { DuelPlayerCard } from '@/lib/duelos/search'
 import type { Class, StandingRow } from '@/types'
 
 export const dynamic = 'force-static'
@@ -267,6 +275,88 @@ function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) 
   )
 }
 
+// ── Duelos: pior caso (nome de 60 letras, ranking de 5 linhas, cidade e arena compridas) ──
+const NOME_60 = 'Maria Fernanda Albuquerque Cavalcanti de Souza Menezes Pinhe'
+const DUELO_AGORA = '2026-12-16T15:00:00.000Z'
+const DUELO_EU = 'eu'
+const DUELO_CIDADE = 'São José dos Campos do Sul Fluminense'
+
+function vaga(over: Partial<DuelSeatInfo> & Pick<DuelSeatInfo, 'id' | 'side'>): DuelSeatInfo {
+  return {
+    seat: 1,
+    status: 'accepted',
+    expiresAt: null,
+    profileId: null,
+    name: null,
+    avatarUrl: null,
+    invitedAt: null,
+    hasLink: false,
+    ...over,
+  }
+}
+
+function duelo(over: Partial<DuelInfo> & Pick<DuelInfo, 'id' | 'status' | 'seats'>): DuelInfo {
+  return {
+    sport: 'beach_tennis',
+    format: 'singles',
+    ranked: true,
+    scoringMode: 'tiebreak',
+    scoringTarget: 10,
+    whenWhere: 'Sábado às 18h, quadra coberta da arena do bairro, ao lado do bar',
+    createdBy: DUELO_EU,
+    expiresAt: '2026-12-18T15:00:00.000Z',
+    createdAt: '2026-12-15T15:00:00.000Z',
+    result: null,
+    myPoints: null,
+    ...over,
+  }
+}
+
+const SEAT_EU = vaga({ id: 's-eu', side: 'A', profileId: DUELO_EU, name: 'Você' })
+const SEAT_ADV = vaga({ id: 's-adv', side: 'B', profileId: 'adv', name: NOME_60 })
+
+const DUELO_CONVITE = duelo({
+  id: 'd1',
+  status: 'pending_seats',
+  createdBy: 'adv',
+  seats: [
+    vaga({ id: 's-c', side: 'A', profileId: 'adv', name: NOME_60 }),
+    vaga({ id: 's-i', side: 'B', profileId: DUELO_EU, name: 'Você', status: 'invited', expiresAt: '2026-12-18T15:00:00.000Z' }),
+  ],
+})
+const DUELO_PLACAR = duelo({
+  id: 'd2',
+  status: 'awaiting_confirmation',
+  seats: [SEAT_EU, SEAT_ADV],
+  result: { submittedBy: 'adv', scoreA: 8, scoreB: 10, status: 'pending', confirmBy: '2026-12-18T15:00:00.000Z' },
+})
+const DUELO_ABERTO = duelo({ id: 'd3', status: 'scheduled', seats: [SEAT_EU, SEAT_ADV] })
+
+const DUELOS_PRECISA: PendingItem[] = [
+  { kind: 'invite', duel: DUELO_CONVITE, seatId: 's-i', deadline: '2026-12-18T15:00:00.000Z', opponentName: NOME_60 },
+  { kind: 'confirm', duel: DUELO_PLACAR, deadline: '2026-12-18T15:00:00.000Z', myScore: 10, theirScore: 8, opponentName: NOME_60 },
+]
+
+const DUELOS_RANKING: DuelPlayerCard[] = [DUELO_EU, 'a', 'b', 'c', 'd'].map((id, i) => ({
+  id,
+  name: i === 1 ? NOME_60 : `Jogador ${i + 1} ${NOME_LONGO}`,
+  avatarUrl: null,
+  city: DUELO_CIDADE,
+  sports: ['beach_tennis'],
+  arenas: [ARENA_60],
+  rank: { position: i + 1, points: 1234 - i * 100 },
+}))
+
+const DUELO_CARTA: DuelPlayerCard = { ...DUELOS_RANKING[1], rank: { position: 2, points: 1134 } }
+
+// Detalhe em três estados: placar a lançar, a confirmar (adversário lançou) e convite reenviável.
+const DUELO_PARA_LANCAR = duelo({ id: 'd4', status: 'scheduled', seats: [SEAT_EU, SEAT_ADV] })
+const DUELO_PARA_REENVIAR = duelo({
+  id: 'd5',
+  status: 'pending_seats',
+  seats: [SEAT_EU, vaga({ id: 's-o', side: 'B', status: 'open', hasLink: true })],
+})
+
 export default function BancadaResponsiva() {
   if (process.env.NODE_ENV === 'production') notFound()
 
@@ -431,7 +521,7 @@ export default function BancadaResponsiva() {
           </div>
         </Bloco>
 
-        {/* Barra de baixo do aluno: 5 alvos (aluno) e 3 (visitante, sem Mais). */}
+        {/* Barra de baixo do aluno: 5 alvos (aluno) e 4 (visitante, sem Mais). */}
         <Bloco nome="aluno-barra">
           <div className="-mx-4">
             <TelaDoCelular alturaPx={260}>
@@ -507,6 +597,45 @@ export default function BancadaResponsiva() {
               </span>
             </div>
           </Card>
+        </Bloco>
+
+        {/* Duelos: home (resumo, pendências, ranking de 5 linhas), entrada/novo e detalhe. */}
+        <Bloco nome="duelos-home">
+          <DuelosHome
+            viewerId={DUELO_EU}
+            nowIso={DUELO_AGORA}
+            season={{ position: 2, total: 1234, points: 1134, wins: 12, losses: 3, pointsToNext: 100 }}
+            seasonBounds={{ startsOn: '2026-10-01', endsOn: '2026-12-31' }}
+            needsYou={DUELOS_PRECISA}
+            others={[DUELO_ABERTO]}
+            ranking={DUELOS_RANKING}
+            filters={{
+              sport: 'beach_tennis',
+              scopeKey: 'br',
+              city: DUELO_CIDADE,
+              arenas: [{ id: 'a1', name: ARENA_60 }],
+            }}
+          />
+        </Bloco>
+
+        <Bloco nome="duelos-novo">
+          <div className="space-y-6">
+            <EnterDuelosForm state="left" initialSports={['beach_tennis', 'padel', 'futevolei']} />
+            <NewDuelForm sports={['beach_tennis', 'padel', 'tenis', 'futevolei', 'volei_praia']} />
+            <DuelPlayerCardView player={DUELO_CARTA} />
+            <SeatLinkPanel
+              url="https://arenahub.website/duelo/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+              whatsappUrl="https://wa.me/?text=oi"
+            />
+          </div>
+        </Bloco>
+
+        <Bloco nome="duelos-detalhe">
+          <div className="space-y-6">
+            <DuelDetail duel={DUELO_PARA_LANCAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUELO_PLACAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+            <DuelDetail duel={DUELO_PARA_REENVIAR} viewerId={DUELO_EU} nowIso={DUELO_AGORA} />
+          </div>
         </Bloco>
       </div>
     </div>
