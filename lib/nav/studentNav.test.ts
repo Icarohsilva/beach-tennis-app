@@ -22,6 +22,7 @@ describe('buildStudentNav', () => {
   it('aluno comum: atalhos do Mais sem Perfil', () => {
     expect(aluno.more.map((i) => [i.label, i.href])).toEqual([
       ['Explorar', '/explorar'],
+      ['Duelos', '/liga/duelos'],
       ['Financeiro', '/financeiro'],
       ['Retrospectiva', '/retrospectiva'],
       ['Ferramentas', '/ferramentas'],

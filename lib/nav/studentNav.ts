@@ -49,6 +49,7 @@ const VISITOR_BAR: StudentNavItem[] = [
 
 const MORE_ITEMS: StudentNavItem[] = [
   { href: '/explorar', label: 'Explorar', icon: 'compass' },
+  { href: '/liga/duelos', label: 'Duelos', icon: 'swords' },
   { href: '/financeiro', label: 'Financeiro', icon: 'wallet' },
   { href: '/retrospectiva', label: 'Retrospectiva', icon: 'sparkles' },
   { href: '/ferramentas', label: 'Ferramentas', icon: 'wrench' },
