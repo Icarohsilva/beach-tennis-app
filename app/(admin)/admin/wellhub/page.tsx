@@ -1,6 +1,6 @@
 // app/(admin)/admin/wellhub/page.tsx
-// Controle Wellhub: quem é aluno de parceiro, quanto já bipou no mês, quem está
-// devendo check-in e como cobrar.
+// Parceiros (Wellhub e TotalPass): quem é aluno de parceiro, quanto já bipou no mês,
+// quem está devendo check-in e como cobrar. Uma aba por parceiro (`?parceiro=`).
 import { AppCheckinSettingsCard } from '../configuracoes/MovedCards'
 import Link from 'next/link'
 import { createAdminClient, getCurrentOrgId, getStaffContext } from '@/lib/supabase/server'
@@ -9,17 +9,20 @@ import { Card } from '@/components/ui/Card'
 import { StatCard } from '@/components/ui/StatCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { getWellhubOverview } from '@/features/checkin/missedCheckinQueries'
+import { getPartnerIntegrationStatus, getUnmatchedCheckins } from '@/features/checkin/partnerPageQueries'
 import { getPartnerCheckinRates } from '@/features/financeiro/partnerRevenueActions'
 import { buildMissedCheckinMessage } from '@/lib/checkin/missedCheckins'
 import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 import { getMonthWindow, shiftWindow } from '@/lib/utils/monthWindow'
 import { getSiteUrl } from '@/lib/utils/siteUrl'
-import { formatDate } from '@/lib/utils/dateHelpers'
+import { formatDate, formatDateTime } from '@/lib/utils/dateHelpers'
 import { HeartHandshake } from 'lucide-react'
 import { WellhubSettingsCard } from './WellhubSettingsCard'
 import { WellhubStudentRow } from './WellhubStudentRow'
 import { ChargeAllButton } from './ChargeAllButton'
 import { AppCheckinReviewList } from './AppCheckinReviewList'
+import { PartnerTabs } from './PartnerTabs'
+import { UnmatchedCheckinList } from './UnmatchedCheckinList'
 import { getAppCheckinsForReview, isAppCheckinEnabled } from '@/features/checkin/appCheckinQueries'
 import { addDaysStr, brtToday } from '@/lib/utils/gridSchedule'
 import type { CheckinPartner } from '@/types'
@@ -62,12 +65,22 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
 
   const filtro = (FILTROS.find((f) => f.value === searchParams.filtro)?.value ??
     'com_pendencia') as Filtro
-  const parceiroFiltro =
-    searchParams.parceiro === 'wellhub' || searchParams.parceiro === 'totalpass'
-      ? (searchParams.parceiro as CheckinPartner)
-      : null
+  // Aba: valor desconhecido (ou ausente) abre o Wellhub.
+  const parceiro: CheckinPartner = searchParams.parceiro === 'totalpass' ? 'totalpass' : 'wellhub'
+  const parceiroLabel = parceiro === 'totalpass' ? 'TotalPass' : 'Wellhub'
 
-  const overview = await getWellhubOverview(adminClient, orgId, window)
+  const [overview, integration, unmatched, { data: abertasRaw }] = await Promise.all([
+    getWellhubOverview(adminClient, orgId, window, parceiro),
+    getPartnerIntegrationStatus(adminClient, orgId, parceiro),
+    getUnmatchedCheckins(adminClient, orgId, parceiro),
+    // "Notificar todos" cobra a academia inteira (os dois parceiros): o número do
+    // botão não pode ser o da aba.
+    adminClient
+      .from('missed_checkins')
+      .select('student_id')
+      .eq('organization_id', orgId)
+      .eq('status', 'open'),
+  ])
 
   // Rates só são lidas para o dono, porque só ele vê o card de configuração que as
   // exibe como referência (a action é owner-only).
@@ -87,7 +100,6 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
   // aparece aqui.
   const visible = overview.students.filter((s) => {
     if (s.summary.openCount === 0) return false
-    if (parceiroFiltro && s.partner !== parceiroFiltro) return false
     if (filtro === 'bloqueados') return s.summary.blocked
     return true
   })
@@ -134,28 +146,63 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
       sinceDate: addDaysStr(brtToday(new Date()), -30),
     }),
   ])
-  const showAppCheckins = appCheckinOn || appCheckins.length > 0
+  const showAppCheckins = parceiro === 'wellhub' && (appCheckinOn || appCheckins.length > 0)
 
-  const comPendencia = overview.students.filter((s) => s.summary.openCount > 0).length
+  // Mesma conta de chargeAllMissedCheckins: alunos distintos com pendência aberta.
+  const comPendenciaNaAcademia = new Set(
+    ((abertasRaw ?? []) as { student_id: string }[]).map((r) => r.student_id),
+  ).size
   const monthLabel = formatDate(window.from, "MMMM 'de' yyyy")
 
   function monthHref(offset: number): string {
     const params = new URLSearchParams()
     if (offset !== 0) params.set('mes', String(offset))
     if (filtro !== 'com_pendencia') params.set('filtro', filtro)
-    if (parceiroFiltro) params.set('parceiro', parceiroFiltro)
+    if (parceiro !== 'wellhub') params.set('parceiro', parceiro)
     const qs = params.toString()
     return qs ? `/admin/wellhub?${qs}` : '/admin/wellhub'
   }
+  const tabHref = (p: CheckinPartner) => (p === 'wellhub' ? '/admin/wellhub' : `/admin/wellhub?parceiro=${p}`)
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Controle Wellhub</h1>
+        <h1 className="text-2xl font-bold text-white">Parceiros</h1>
         <p className="text-slate-400 text-sm mt-1">
-          Check-ins e pendências dos alunos de parceiro (Wellhub e TotalPass)
+          Check-ins e pendências dos alunos de Wellhub e TotalPass
         </p>
       </div>
+
+      <PartnerTabs active={parceiro} hrefFor={tabHref} />
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm text-white">
+              {integration.connected
+                ? `Integração ${parceiroLabel} conectada${
+                    integration.environment === 'production'
+                      ? ' · produção'
+                      : integration.environment === 'sandbox'
+                        ? ' · teste'
+                        : ''
+                  }`
+                : `Integração ${parceiroLabel} não conectada`}
+            </p>
+            <p className="text-xs text-slate-400">
+              {integration.lastCheckinAt
+                ? `Último check-in recebido: ${formatDateTime(integration.lastCheckinAt)}`
+                : 'Nenhum check-in recebido ainda.'}
+            </p>
+          </div>
+          <Link
+            href="/admin/integracoes"
+            className="text-sm text-brand-400 hover:text-brand-300 shrink-0"
+          >
+            {integration.connected ? 'Ver integração' : 'Conectar em Integrações'}
+          </Link>
+        </div>
+      </Card>
 
       {showAppCheckins && (
         <section className="space-y-2">
@@ -172,11 +219,30 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
         </section>
       )}
 
+      <section className="space-y-2">
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+            Check-ins sem aluno ({unmatched.rows.length})
+          </h2>
+          <p className="text-xs text-slate-500">
+            Check-ins cujo código não casou com nenhum aluno. Vincule uma vez: o código fica na
+            ficha e os próximos check-ins da pessoa entram sozinhos.
+          </p>
+        </div>
+        {unmatched.rows.length === 0 ? (
+          <Card>
+            <p className="text-sm text-slate-400">Nenhum check-in sem aluno.</p>
+          </Card>
+        ) : (
+          <UnmatchedCheckinList rows={unmatched.rows} students={unmatched.students} />
+        )}
+      </section>
+
       {overview.students.length === 0 ? (
         <EmptyState
           icon={HeartHandshake}
-          title="Nenhum aluno de parceiro ainda"
-          description="Vincule um aluno ao Wellhub ou TotalPass na ficha dele para acompanhar os check-ins aqui."
+          title={`Nenhum aluno de ${parceiroLabel} ainda`}
+          description={`Vincule um aluno ao ${parceiroLabel} na ficha dele, ou pelos check-ins sem aluno acima, para acompanhar aqui.`}
           ctaHref="/admin/alunos"
           ctaLabel="Ver alunos"
         />
@@ -255,25 +321,14 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
                   ))}
                 </select>
               </div>
-              <div className="space-y-1">
-                <label className="block text-xs text-slate-400">Parceiro</label>
-                <select
-                  name="parceiro"
-                  defaultValue={parceiroFiltro ?? ''}
-                  className="bg-surface border border-surface-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500"
-                >
-                  <option value="">Todos</option>
-                  <option value="wellhub">Wellhub</option>
-                  <option value="totalpass">TotalPass</option>
-                </select>
-              </div>
+              {parceiro !== 'wellhub' && <input type="hidden" name="parceiro" value={parceiro} />}
               <button
                 type="submit"
                 className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-500"
               >
                 Filtrar
               </button>
-              <Link href="/admin/wellhub" className="text-sm text-slate-400 hover:text-white">
+              <Link href={tabHref(parceiro)} className="text-sm text-slate-400 hover:text-white">
                 Limpar
               </Link>
             </form>
@@ -297,7 +352,7 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
                 </Link>
               )}
             </div>
-            {comPendencia > 0 && <ChargeAllButton studentCount={comPendencia} />}
+            {comPendenciaNaAcademia > 0 && <ChargeAllButton studentCount={comPendenciaNaAcademia} />}
           </div>
 
           {rows.length === 0 ? (
@@ -331,7 +386,7 @@ export default async function WellhubPage({ searchParams }: { searchParams: Sear
               partnerRates={rates}
             />
           )}
-          {isOwner && <AppCheckinSettingsCard />}
+          {isOwner && parceiro === 'wellhub' && <AppCheckinSettingsCard />}
         </>
       )}
     </div>

@@ -420,6 +420,28 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
   travado por falha nossa. O admin confere só os "Conferir" na fila de `/admin/wellhub`
   (`AppCheckinReviewList`), e "Excluir" (`deleteAppCheckin`) desfaz a presença marcada por aquele
   check-in, mas não reabre pendência baixada por ele.
+- **Página Parceiros** (`/admin/wellhub`, antes "Controle Wellhub"; a rota ficou porque ~20 links apontam
+  para ela): abas **Wellhub | TotalPass** por `?parceiro=` (ausente ou desconhecido abre Wellhub). Cada
+  aba tem os KPIs e a fila só do parceiro (`getWellhubOverview(..., partner)`), a situação da integração
+  (conectada, ambiente, último check-in; `features/checkin/partnerPageQueries.ts`) e **"Check-ins sem
+  aluno"** (`pending_checkins` com o NOME do payload, `partnerMemberName`, e o botão de vincular, que
+  grava o código na ficha: os próximos check-ins da pessoa entram sozinhos). Essa fila saiu de
+  Integrações, que ficou só para conectar as chaves. O "Notificar todos" cobra a academia inteira (os dois
+  parceiros) e por isso conta fora da aba. O print do Wellhub segue só na aba Wellhub.
+- **Código do aluno na TotalPass é gravado e buscado em MAIÚSCULAS** (`normalizePartnerId(raw, partner)`):
+  o evento traz `EQ2B3FBK` e o Postgres diferencia caixa; o Wellhub (token numérico) não muda.
+  Migração `20261218130000_totalpass_id_upper.sql` corrige os já gravados.
+- **Mensalista ativo informa o código, mas só REGISTRA check-ins** (`partnerLinkPatch`,
+  `lib/checkin/partnerLink.ts`): grava `wellhub_id`/`totalpass_id` e **não** `memberships.partner`.
+  Gravar `partner` o faria entrar pelo parceiro em vez do plano e gerar pendência de check-in
+  (`ensureMissedCheckin` só age com `partner`), cobrando duas vezes. Vale no autoatendimento
+  (`selfSetPartnerId`) e ao vincular da fila (`resolvePendingCheckin`). O webhook casa pela coluna do
+  código, independente de `partner`.
+- **TotalPass: reconectar atualiza o webhook.** A TotalPass aceita UM webhook CHECKIN por academia; o
+  create de quem já tem responde 400 "already exists" e `createTotalpassWebhook` cai no
+  `PUT /partner/webhook/update`. O webhook cadastrado usa `getSiteUrl()` (`NEXT_PUBLIC_SITE_URL`): tem de
+  ser o endereço FINAL, `https://www.arenahub.website`. O apex responde 308 e a TotalPass não segue
+  redirecionamento. Integração homologada em 18/12/2026 (contrato em dev.totalpass.com).
 - **Parceiro é o caminho PADRÃO, não o único.** Em `resolveClassAccess` a escolha
   explícita do aluno (`preferCredit`) passa à frente de `partner`: quem tem
   Wellhub/TotalPass **e** crédito avulso decide, no modal da aula, se gasta o check-in

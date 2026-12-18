@@ -32,11 +32,11 @@ describe('canAccessArea', () => {
     expect(canAccessArea('relatorios', true)).toBe(true)
   })
 
-  it('professor vê Controle Wellhub — é ele quem faz a chamada', () => {
+  it('professor vê Parceiros — é ele quem faz a chamada', () => {
     expect(canAccessArea('wellhub', false)).toBe(true)
   })
 
-  it('dono vê Controle Wellhub', () => {
+  it('dono vê Parceiros', () => {
     expect(canAccessArea('wellhub', true)).toBe(true)
   })
 

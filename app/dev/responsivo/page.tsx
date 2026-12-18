@@ -23,6 +23,8 @@ import { EventStat } from '@/features/torneios/EventStat'
 import { StatCard } from '@/components/ui/StatCard'
 import { DivisionRanking } from '@/features/liga/DivisionRanking'
 import { Card } from '@/components/ui/Card'
+import { PartnerTabs } from '@/app/(admin)/admin/wellhub/PartnerTabs'
+import { UnmatchedCheckinList } from '@/app/(admin)/admin/wellhub/UnmatchedCheckinList'
 import { Badge } from '@/components/ui/Badge'
 import { UpdateBanner } from '@/components/pwa/UpdateBanner'
 import { MatchScoreCard, type ScoreMatch } from '@/features/torneios/MatchScoreCard'
@@ -630,6 +632,27 @@ export default function BancadaResponsiva() {
         {/* Painel "Agendar" da agenda do aluno, aberto, com todas as linhas. */}
         <Bloco nome="agendar-hub">
           <ScheduleHub groups={buildScheduleHub({ dayUseAvailable: true })} initialOpen />
+        </Bloco>
+
+        {/* Página Parceiros: abas Wellhub | TotalPass e a fila de check-ins sem aluno, no pior
+            caso (nome de 40 letras, código TotalPass de 27 caracteres sem quebra natural). */}
+        <Bloco nome="parceiros-abas">
+          <div className="space-y-3">
+            <PartnerTabs active="totalpass" hrefFor={() => '#'} />
+            <UnmatchedCheckinList
+              rows={[
+                {
+                  id: 'p1',
+                  checkinDate: '2026-12-18',
+                  memberId: 'EQ2B3FBKEQ2B3FBKEQ2B3FBKEQ2',
+                  memberName: 'Maria Aparecida dos Santos de Albuquerque',
+                  validated: true,
+                },
+                { id: 'p2', checkinDate: '2026-12-18', memberId: 'EQ2B3FBK', memberName: null, validated: false },
+              ]}
+              students={[{ id: 's1', full_name: 'Maria Aparecida dos Santos de Albuquerque Lima' }]}
+            />
+          </div>
         </Bloco>
 
         {/* Agenda com as três vistas (Semana, Mês, Passados) ao lado do título. */}

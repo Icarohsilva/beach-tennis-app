@@ -54,6 +54,7 @@ const BLOCOS = [
   'torneio-abas',
   'agendar-hub',
   'agenda-abas',
+  'parceiros-abas',
   'agenda-passados',
   'liga-medalhas',
 ] as const
@@ -558,6 +559,32 @@ for (const width of LARGURAS) {
         expect(a.linhas, `"${a.texto}" quebrou em ${width}px`).toBe(1)
         expect(a.cortado, `"${a.texto}" cortada em ${width}px`).toBe(false)
         expect(a.direita, `"${a.texto}" passa da tela em ${width}px`).toBeLessThanOrEqual(width)
+      }
+    })
+
+    test('parceiros-abas: abas de 44px em uma linha e check-ins sem aluno sem corte', async ({ page }) => {
+      const abas = await page.$$eval('[data-rig="parceiros-abas"] nav a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const tops = new Set(Array.from(range.getClientRects()).map((c) => Math.round(c.top)))
+          return { texto: el.textContent ?? '', altura: r.height, direita: r.right, linhas: tops.size }
+        }),
+      )
+      expect(abas.length).toBe(2)
+      for (const a of abas) {
+        expect(a.altura, `"${a.texto}" menor que 44px em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.linhas, `"${a.texto}" quebrou em ${width}px`).toBe(1)
+        expect(a.direita, `"${a.texto}" passa da tela em ${width}px`).toBeLessThanOrEqual(width)
+      }
+      const cartoes = await page.$$eval('[data-rig="parceiros-abas"] .border.rounded-lg', (els) =>
+        els.map((el) => ({ direita: el.getBoundingClientRect().right, cortado: el.scrollWidth > el.clientWidth + 1 })),
+      )
+      expect(cartoes.length).toBe(2)
+      for (const c of cartoes) {
+        expect(c.direita, `cartão passa da tela em ${width}px`).toBeLessThanOrEqual(width)
+        expect(c.cortado, `cartão cortado em ${width}px`).toBe(false)
       }
     })
 
