@@ -17,9 +17,10 @@ function base(title, kicker) {
   s.addText(title, { x: 0.6, y: 0.65, w: 12.1, h: 0.8, fontSize: 34, bold: true, fontFace: 'Cambria', color: CREAM, margin: 0, valign: 'top', isTextBox: true, objectName: 'title' })
   return s
 }
-function pill(s, text, x, y, w) {
+const SITE = 'https://www.arenahub.website'
+function pill(s, text, x, y, w, path) {
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h: 0.42, fill: { color: SAND }, rectRadius: 0.2, objectName: 'demo-pill' })
-  s.addText(text, { x, y, w, h: 0.42, fontSize: 13, bold: true, color: BG, align: 'center', valign: 'middle', margin: 0, isTextBox: true })
+  s.addText(text, { x, y, w, h: 0.42, fontSize: 13, bold: true, color: BG, align: 'center', valign: 'middle', margin: 0, isTextBox: true, hyperlink: { url: SITE + path, tooltip: SITE + path } })
 }
 function card(s, x, y, w, h) {
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: CARD }, line: { color: LINE, width: 0.75 }, rectRadius: 0.12, objectName: 'card' })
@@ -32,8 +33,8 @@ function card(s, x, y, w, h) {
   s.addText('Gestão de arenas e academias, do aluno ao dono', { x: 0.7, y: 1.95, w: 7.2, h: 0.9, fontSize: 24, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
   s.addText('Aulas, presença, cobrança, quadras, torneios e comunidade em um sistema só: no navegador e no celular.', { x: 0.7, y: 3.05, w: 6.6, h: 1.0, fontSize: 16, color: MUTED, margin: 0, valign: 'top', isTextBox: true })
   s.addText('Projeto em fase inicial, construído com vibe coding (IA) e validado com testes de ponta a ponta.', { x: 0.7, y: 4.35, w: 6.6, h: 0.8, fontSize: 16, bold: true, color: SAND, margin: 0, valign: 'top', isTextBox: true })
-  pill(s, 'Ao vivo: tela do aluno (/home)', 0.7, 5.75, 3.7)
-  pill(s, 'Ao vivo: painel da arena (/admin)', 4.55, 5.75, 3.9)
+  pill(s, 'Ao vivo: tela do aluno (/home)', 0.7, 5.75, 3.7, '/home')
+  pill(s, 'Ao vivo: painel da arena (/admin)', 4.55, 5.75, 3.9, '/admin')
   // stats
   const stats = [['1', 'pessoa construindo'], ['2', 'frentes: painel web da arena e app do aluno'], ['3', 'camadas de teste: unidade, banco (SQL) e celular']]
   stats.forEach((st, i) => {
@@ -98,7 +99,7 @@ function card(s, x, y, w, h) {
   card(s, 10.75, 1.55, 2.0, 4.65)
   s.addText('No app', { x: 10.9, y: 1.7, w: 1.7, h: 0.35, fontSize: 16, bold: true, color: SAND, margin: 0, isTextBox: true })
   s.addText(['Reservar aula', 'Check-in por GPS', 'Day use', 'Torneios', 'Perfil e foto'].map((t, i, a) => ({ text: t, options: { bullet: true, breakLine: i < a.length - 1, paraSpaceAfter: 6 } })), { x: 10.9, y: 2.15, w: 1.75, h: 2.4, fontSize: 14, color: CREAM, valign: 'top', margin: 0, isTextBox: true })
-  pill(s, 'Ao vivo: /agenda e /liga/duelos', 8.1, 6.45, 4.65)
+  pill(s, 'Ao vivo: /agenda e /liga/duelos', 8.1, 6.45, 4.65, '/agenda')
   s.addNotes('DIFERENCIAIS E APP (3 min). Passar pelos 4 diferenciais. Depois abrir o celular (ou o navegador em tamanho de celular) e mostrar: agenda, liga, duelos e perfil. Dizer que ele é um PWA: instala pelo navegador, mas ainda não está nas lojas.')
 }
 
