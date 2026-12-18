@@ -9,7 +9,8 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
-import { updateTournamentLevel } from '@/features/torneios/configActions'
+import { updateTournamentLevel, updateTournamentLevelLock } from '@/features/torneios/configActions'
+import { LEVEL_LOCKS, LEVEL_LOCK_LABEL, type LevelLock } from '@/lib/niveis/levelLock'
 import { LEVEL_ORDER, levelLabel } from '@/lib/torneios/sportProfile'
 import type { StudentLevel } from '@/types'
 
@@ -19,14 +20,20 @@ const SELECT_CLS =
 export function TournamentLevelCard({
   tournamentId,
   initialLevel,
+  initialLock,
+  lockEditable,
   sport,
 }: {
   tournamentId: string
   initialLevel: StudentLevel
+  initialLock: LevelLock
+  /** A trava só muda com as inscrições ainda abertas (draft/open); depois fica só leitura. */
+  lockEditable: boolean
   sport: string | null
 }) {
   const router = useRouter()
   const [level, setLevel] = useState<StudentLevel>(initialLevel)
+  const [lock, setLock] = useState<LevelLock>(initialLock)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -35,8 +42,14 @@ export function TournamentLevelCard({
     setError(null)
     setSaved(false)
     startTransition(async () => {
-      const r = await updateTournamentLevel(tournamentId, level)
-      if (r.error) { setError(r.error); return }
+      if (level !== initialLevel) {
+        const r = await updateTournamentLevel(tournamentId, level)
+        if (r.error) { setError(r.error); return }
+      }
+      if (lockEditable && lock !== initialLock) {
+        const r = await updateTournamentLevelLock(tournamentId, lock)
+        if (r.error) { setError(r.error); return }
+      }
       setSaved(true)
       router.refresh()
     })
@@ -59,7 +72,33 @@ export function TournamentLevelCard({
           <option key={l} value={l}>{levelLabel(l, sport)}</option>
         ))}
       </select>
-      <Button size="sm" loading={isPending} disabled={level === initialLevel && !saved} onClick={save}>
+      <div className="space-y-1 border-t border-surface-border pt-3">
+        <p className="text-sm font-medium text-white">Quem pode se inscrever</p>
+        <p className="text-xs text-slate-400">
+          Opcional. Com trava, o app recusa a inscrição de quem não tem o nível exigido (o do cadastro do
+          aluno, ajustado na avaliação técnica). Você, ao inscrever pelo painel, não é barrado.
+        </p>
+        <select
+          value={lock}
+          disabled={!lockEditable}
+          aria-label="Quem pode se inscrever"
+          onChange={(e) => { setLock(e.target.value as LevelLock); setSaved(false) }}
+          className={SELECT_CLS}
+        >
+          {LEVEL_LOCKS.map((l) => (
+            <option key={l} value={l}>{LEVEL_LOCK_LABEL[l]}</option>
+          ))}
+        </select>
+        {!lockEditable && (
+          <p className="text-xs text-slate-500">Travado: as inscrições já fecharam.</p>
+        )}
+      </div>
+      <Button
+        size="sm"
+        loading={isPending}
+        disabled={level === initialLevel && (!lockEditable || lock === initialLock) && !saved}
+        onClick={save}
+      >
         Salvar
       </Button>
       {error && <p className="text-xs text-red-400">{error}</p>}

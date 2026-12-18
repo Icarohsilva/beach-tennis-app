@@ -860,6 +860,31 @@ confere os dois lados de cada corte, então mexer num e esquecer o outro quebra.
   de fora: não existe grafo de amigos. Medalha continua **sem ponto**.
 - Bancada: bloco `liga-medalhas`.
 
+### Nivelamento: avaliação técnica e trava de categoria
+
+Fase D do pacote Letz ([spec](docs/superpowers/specs/2026-12-18-nivelamento-design.md)). **A migração
+`20261218120000_student_assessments_and_level_lock.sql` tem de ir para o banco ANTES do deploy**: a ficha do
+aluno, `/perfil/avaliacao` e o card do torneio leem `student_assessments` e `tournaments.level_lock` sem plano B.
+`npm run test:sql` aplica a migração (`tests/sql/assessments.test.sql`: CHECKs e RLS como `authenticated`).
+
+- **Avaliação** (`student_assessments`): uma linha por avaliação, nunca sobrescrita. Notas 1–5 por
+  habilidade da família do esporte ([lib/niveis/skills.ts](lib/niveis/skills.ts), em código como as medalhas).
+  Escrita **só** por `saveAssessment` (`requireAdmin`: dono e professor; service role, a tabela não tem policy de
+  escrita) e RLS de leitura para o próprio aluno e os admins da academia. Salvar com `level_set` também grava
+  `memberships.level` na mesma ação. O aluno lê em Perfil › Minha avaliação (`avaliacao`; dependente não vê
+  na v1); o admin na ficha, em "Avaliação técnica" (`AssessmentForm` + `AssessmentList`).
+- **Trava de categoria** (`tournaments.level_lock`: `none | exact | at_or_below | at_or_above`, CHECK em texto,
+  não enum): opcional por torneio, **nasce `none`**, e só muda com o torneio em `draft`/`open`
+  (`updateTournamentLevelLock`). O gating por nível tinha sido removido em 2026-07-09; aqui só volta por
+  escolha do admin. A regra pura é [lib/niveis/levelLock.ts](lib/niveis/levelLock.ts); `enforceLevelLock`
+  ([features/niveis/enforceLevelLock.ts](features/niveis/enforceLevelLock.ts)) lê o torneio e as memberships e
+  é chamada em `registerForTournament`, `registerExternal`, convite e aceite de dupla. Os dois da dupla passam.
+  **Os caminhos do admin não aplicam a trava** (inscrever por fora, colocar da fila, importar, mudar de
+  categoria): o aviso com confirmação ficou para depois, porque o painel cria a conta antes de saber o nível.
+  Escritor novo de inscrição **feito para o aluno** entra nesta lista, ao lado de `validateShirtSize`.
+- Bancada: não há bloco novo (a lista de avaliação reusa o desenho de cartões do Perfil); o formulário usa
+  `grid-cols-1 xs:grid-cols-2` e alvos de 44px.
+
 ### Perfil do aluno em lista (`/perfil`)
 
 A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e

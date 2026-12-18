@@ -55,14 +55,17 @@ deixaria o jogador A entrar na categoria de iniciantes, que é justamente o que 
 
 - Lógica pura em `lib/niveis/levelLock.ts` (`checkLevelLock`); a mensagem diz o nível exigido, o do aluno
   e o caminho ("peça à arena para atualizar o seu nível").
-- **Sem nível conhecido** (atleta sem vínculo, vindo do link público) = barrado em torneio travado, com a
-  mensagem de pedir à arena. É opção do admin; travar e não ter como saber o nível não pode virar "passa".
-- **Exceção do admin**: ao inscrever pelo painel (e ao mover de categoria), a trava vira **aviso** e o
-  admin confirma (`allowLevelMismatch`); nunca bloqueio silencioso. Todos os outros caminhos recusam.
-- Caminhos de inscrição cobertos (os mesmos seis da camisa): aluno logado, avulso do link público, convite
-  de dupla por WhatsApp, parceiro aceitando, admin inscrevendo e a fila (herda a inscrição original, não
-  revalida: a pessoa já passou na entrada). Dupla: **os dois** precisam passar.
-- Configuração em `/admin/torneios/[id]/editar` (card "Categoria"), só com torneio em `draft`/`open`.
+- **Nível de quem não é aluno**: o atleta avulso ganha membership `athlete` com o nível padrão
+  (`iniciante`) e é julgado por ele até a arena avaliá-lo; quem não tem membership nenhuma é barrado
+  (a trava não pode virar "passa" por falta de dado). A mensagem manda pedir à arena para ajustar o cadastro.
+- **Admin**: os caminhos do painel (inscrever por fora, colocar da fila, importar de outro torneio, mudar
+  de categoria) **não aplicam a trava** na v1: o admin é a exceção. O aviso com confirmação ("este aluno
+  é Nível A, inscrever mesmo assim?") ficou de fora porque o painel cria a conta antes de saber o nível;
+  o card "Nível" de `/admin/torneios/[id]/editar` diz que o admin não é barrado.
+- Caminhos que BARRAM (os que o próprio aluno percorre): aluno logado (`registerForTournament`, com o
+  parceiro escolhido), avulso do link público (`registerExternal`), convite de dupla (quem convida) e
+  aceite do convite (quem aceita). A fila herda a inscrição original e não revalida. Dupla: os dois passam.
+- Configuração em `/admin/torneios/[id]/editar` (card "Nível"), a trava só muda com torneio em `draft`/`open`.
 
 ## Fora
 
@@ -72,6 +75,7 @@ modalidade múltipla.
 ## Decisões para você conferir
 
 1. Trava nos dois sentidos (`at_or_below` / `at_or_above`), e não só "nível e acima".
-2. Sem nível conhecido = barrado quando há trava.
+2. Sem nível conhecido (sem membership) = barrado quando há trava; atleta avulso vale como iniciante.
 3. Salvar avaliação com nível novo atualiza `memberships.level` na mesma ação.
 4. Dependente não vê avaliação na v1.
+5. Admin isento da trava na v1 (sem o aviso com confirmação).
