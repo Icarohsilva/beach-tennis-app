@@ -77,6 +77,7 @@ export async function renderProfileSection(slug: ProfileSlug) {
           </div>
           <div className={CARD}>
             <PersonalDataForm
+              showBirthDate={!!orgId}
               initial={{ full_name: i?.full_name ?? '', phone: i?.phone ?? null, birth_date: m?.birth_date ?? null }}
             />
           </div>

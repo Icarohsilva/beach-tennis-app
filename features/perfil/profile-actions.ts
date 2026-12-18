@@ -71,9 +71,17 @@ export async function updatePersonalData(data: PersonalData): Promise<{ error?: 
   if (profileErr) return { error: 'Erro ao salvar dados pessoais. Tente novamente.' }
 
   // birth_date vive em medical_profiles; só grava se o campo veio no formulário.
+  // medical_profiles exige academia (RLS por organization_id): quem ainda não tem vínculo (conta
+  // só de Duelos) salva nome e WhatsApp e não vê o campo. Vazio sem academia = nada a gravar.
   if (data.birth_date !== undefined) {
     const { orgId, error: orgError } = await activeOrgIdOrError()
-    if (orgError) return { error: orgError }
+    if (orgError && data.birth_date) {
+      return { error: 'A data de nascimento fica guardada na academia: entre numa arena para informá-la.' }
+    }
+    if (orgError) {
+      revalidatePath('/perfil', 'layout')
+      return {}
+    }
 
     const { error: medicalErr } = await supabase
       .from('medical_profiles')
