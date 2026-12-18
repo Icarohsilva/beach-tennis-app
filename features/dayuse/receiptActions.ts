@@ -11,14 +11,8 @@ import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
 import { requireAdmin } from '@/features/aulas/authGuards'
 import { notifyUsers } from '@/lib/notifications/dispatch'
 import { formatDate, formatTime } from '@/lib/utils/dateHelpers'
+import { MAX_RECEIPT_BYTES, MIME_TO_EXT } from '@/lib/utils/receipt'
 import { openRefundForBooking } from './refunds'
-
-const MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-}
-const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 
 /**
  * O aluno anexa o comprovante do PIX.

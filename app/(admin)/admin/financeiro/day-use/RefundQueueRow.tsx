@@ -42,6 +42,9 @@ export function RefundQueueRow({ refund, courtLabel }: { refund: AdminRefund; co
           {refund.status === 'creditado' && <Badge variant="default">Virou crédito</Badge>}
         </div>
         <p className="mt-0.5 truncate text-sm text-slate-300">{refund.studentName}</p>
+        {refund.kind === 'rental' && (
+          <p className="text-xs text-slate-500 first-letter:uppercase">{refund.label}</p>
+        )}
         {refund.slot && (
           <p className="text-xs text-slate-500 first-letter:uppercase">
             {formatDate(refund.slot.date, "EEEE, dd/MM")} ·{' '}
@@ -49,7 +52,9 @@ export function RefundQueueRow({ refund, courtLabel }: { refund: AdminRefund; co
           </p>
         )}
         <p className="text-xs text-slate-500">
-          {refund.cause === 'arena_cancelou' ? 'Horário cancelado pela academia' : 'Cancelado pelo aluno no prazo'}
+          {refund.kind === 'rental' && refund.rental?.status === 'confirmed'
+            ? 'Pagou duas vezes: devolver o valor extra'
+            : refund.cause === 'arena_cancelou' ? 'Horário cancelado pela academia' : 'Cancelado pelo aluno no prazo'}
         </p>
         {refund.status === 'creditado' ? (
           <p className="mt-1 text-xs text-green-400">

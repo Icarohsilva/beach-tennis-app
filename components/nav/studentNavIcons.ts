@@ -8,6 +8,7 @@ import {
   MapPin,
   ShieldCheck,
   Sparkles,
+  Swords,
   Trophy,
   User,
   Wallet,
@@ -28,4 +29,5 @@ export const STUDENT_NAV_ICONS: Record<StudentNavIconName, LucideIcon> = {
   wrench: Wrench,
   shield: ShieldCheck,
   grid: LayoutGrid,
+  swords: Swords,
 }

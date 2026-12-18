@@ -4,7 +4,7 @@
 // certo porque é zero-padded; o fim de um bloco que vai até a meia-noite é '24:00').
 import type { OccupancySource } from '@/types'
 
-export type BlockKind = 'aula' | 'dayuse' | 'torneio'
+export type BlockKind = 'aula' | 'dayuse' | 'torneio' | 'aluguel'
 
 export interface AgendaBlock {
   id: string

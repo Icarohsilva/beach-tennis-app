@@ -105,8 +105,9 @@ export async function moveSessionOnAgenda(
   if (gate) return gate
 
   const inherits = start === classStart && end === classEnd
-  // `allowConflicts`: a checagem acima já rodou (e quem chega aqui é dono), então
-  // `updateSessionOverride` não repete a consulta.
+  // `allowConflicts`: a checagem acima já rodou (e quem chega aqui é dono, sem aluguel no
+  // caminho). `updateSessionOverride` confere de novo, barato, para o dono: um aluguel que
+  // entrou entre as duas leituras também é recusado.
   const result = await updateSessionOverride(sessionId, {
     start_time: inherits ? null : start,
     end_time: inherits ? null : end,

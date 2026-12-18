@@ -14,6 +14,7 @@ import { MedicalForm } from '@/features/perfil/MedicalForm'
 import { GenderForm } from '@/features/perfil/GenderForm'
 import { SportsForm } from '@/features/perfil/SportsForm'
 import { LigaOptOutForm } from '@/features/perfil/LigaOptOutForm'
+import { AvatarForm } from '@/features/perfil/AvatarForm'
 import { PersonalDataForm } from '@/features/perfil/PersonalDataForm'
 import { AccountSecurityForm } from '@/features/perfil/AccountSecurityForm'
 import { NotificationToggle } from '@/features/perfil/NotificationToggle'
@@ -55,7 +56,7 @@ export async function renderProfileSection(slug: ProfileSlug) {
   const membership = await getActiveMembership()
 
   const identity = async () =>
-    (await admin.from('profiles').select('full_name, gender, phone').eq('id', user.id).single()).data
+    (await admin.from('profiles').select('full_name, gender, phone, avatar_url').eq('id', user.id).single()).data
   const medical = async () =>
     (
       await admin
@@ -71,6 +72,9 @@ export async function renderProfileSection(slug: ProfileSlug) {
       return (
         <div className="space-y-4">
           <Heading title="Dados pessoais" />
+          <div className={CARD}>
+            <AvatarForm name={i?.full_name ?? ''} avatarUrl={i?.avatar_url ?? null} />
+          </div>
           <div className={CARD}>
             <PersonalDataForm
               initial={{ full_name: i?.full_name ?? '', phone: i?.phone ?? null, birth_date: m?.birth_date ?? null }}

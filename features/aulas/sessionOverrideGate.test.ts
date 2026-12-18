@@ -71,12 +71,21 @@ describe('updateSessionOverride — trava de conflito', () => {
     }))
   })
 
-  it('dono confirmando (allowConflicts) grava sem consultar de novo', async () => {
+  it('dono confirmando (allowConflicts) com conflito de aula grava', async () => {
     const { update } = setup()
+    vi.mocked(findDateConflicts).mockResolvedValue([CONFLICT])
     const r = await updateSessionOverride('s1', { ...unchanged, court: 2 }, { allowConflicts: true })
     expect(r).toEqual({})
-    expect(findDateConflicts).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledWith({ ...unchanged, court: 2 })
+  })
+
+  it('dono confirmando NÃO força por cima de aluguel: consulta de novo e recusa', async () => {
+    const { update } = setup()
+    vi.mocked(findDateConflicts).mockResolvedValue([{ ...CONFLICT, label: 'Aluguel', rental: true }])
+    const r = await updateSessionOverride('s1', { ...unchanged, court: 2 }, { allowConflicts: true })
+    expect(findDateConflicts).toHaveBeenCalled()
+    expect(r.error).toContain('Cancele o aluguel')
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('professor com conflito: erro, sem gravar', async () => {

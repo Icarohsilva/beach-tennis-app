@@ -43,6 +43,10 @@ export const WALLET_REASONS = {
   classCredits: 'class_credits',
   tournamentEntry: 'tournament_entry',
   adminAdjust: 'admin_adjust',
+  // Aluguel de quadra: o débito da reserva (o RPC `book_rental_atomic` grava com este
+  // mesmo texto) e a devolução do estorno.
+  rentalBooking: 'rental_booking',
+  rentalRefund: 'rental_refund',
 } as const
 
 export type WalletReason = (typeof WALLET_REASONS)[keyof typeof WALLET_REASONS]
@@ -53,6 +57,8 @@ const REASON_LABEL: Record<string, string> = {
   class_credits: 'Compra de créditos de aula',
   tournament_entry: 'Inscrição de torneio',
   admin_adjust: 'Ajuste da academia',
+  rental_booking: 'Aluguel de quadra',
+  rental_refund: 'Estorno de aluguel',
 }
 
 /**

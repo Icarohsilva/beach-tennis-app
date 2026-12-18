@@ -138,3 +138,16 @@ describe('activeBarHref', () => {
     expect(activeBarHref(bar, '/admin/torneios')).toBeNull()
   })
 })
+
+describe('buildAdminNav: adicional de quadras', () => {
+  const hrefs = (n: ReturnType<typeof buildAdminNav>) => n.groups.flatMap((g) => g.items.map((i) => i.href))
+
+  it('o aluguel só aparece para o dono de academia com o adicional', () => {
+    expect(hrefs(buildAdminNav({ isOwner: true, allowed: true }))).not.toContain('/admin/aluguel')
+    expect(hrefs(buildAdminNav({ isOwner: true, allowed: true, hasCourts: true }))).toContain('/admin/aluguel')
+  })
+
+  it('professor nunca vê o aluguel, mesmo com o adicional', () => {
+    expect(hrefs(buildAdminNav({ isOwner: false, allowed: true, hasCourts: true }))).not.toContain('/admin/aluguel')
+  })
+})

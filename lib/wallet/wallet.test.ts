@@ -4,6 +4,7 @@ import {
   walletCoversAll,
   walletReasonLabel,
   formatWalletCents,
+  WALLET_REASONS,
 } from './wallet'
 
 describe('splitWithWallet', () => {
@@ -58,6 +59,13 @@ describe('walletReasonLabel', () => {
   it('traduz os motivos conhecidos', () => {
     expect(walletReasonLabel('dayuse_refund')).toBe('Estorno de day use')
     expect(walletReasonLabel('class_credits')).toBe('Compra de créditos de aula')
+  })
+
+  it('aluguel de quadra: débito e estorno', () => {
+    expect(WALLET_REASONS.rentalBooking).toBe('rental_booking')
+    expect(WALLET_REASONS.rentalRefund).toBe('rental_refund')
+    expect(walletReasonLabel('rental_booking')).toBe('Aluguel de quadra')
+    expect(walletReasonLabel('rental_refund')).toBe('Estorno de aluguel')
   })
 
   it('motivo novo não vaza slug cru para o extrato do aluno', () => {

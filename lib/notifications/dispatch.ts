@@ -27,21 +27,36 @@ export interface NotifyRecipient {
 }
 
 export interface NotifyUsersParams {
-  orgId: string
+  /**
+   * Academia do aviso. `null` é o aviso de quem não tem academia (os Duelos são globais):
+   * grava `notifications.organization_id = null` (coluna afrouxada em
+   * 20261215120100_notifications_org_nullable.sql). A leitura é por `user_id`, então o aviso
+   * chega do mesmo jeito.
+   */
+  orgId: string | null
   recipients: NotifyRecipient[]
   type: NotificationType
   title: string
   body: string
   channels: NotificationChannel[]
+  /**
+   * Caminho que o toque no push abre (ex.: `/liga/duelos/<id>`). Ausente, o push cai no
+   * `/home`, como sempre. Só vale para o canal `push`.
+   */
+  url?: string
 }
 
-function buildEmailHtml(title: string, body: string): string {
+function buildEmailHtml(title: string, body: string, hasOrg: boolean): string {
+  // O rodapé diz "da sua academia"; aviso sem academia não tem de quem ser.
+  const footer = hasOrg
+    ? 'Esta é uma mensagem automática da sua academia.'
+    : 'Esta é uma mensagem automática.'
   return `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
       <h2 style="color: #d9b98c;">${title}</h2>
       <p style="color: #1f2937; white-space: pre-line;">${body}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-      <p style="color: #9ca3af; font-size: 12px;">Esta é uma mensagem automática da sua academia.</p>
+      <p style="color: #9ca3af; font-size: 12px;">${footer}</p>
     </div>
   `.trim()
 }
@@ -57,7 +72,7 @@ function buildWhatsAppText(title: string, body: string): string {
  */
 export async function notifyUsers(
   client: AdminClient,
-  { orgId, recipients, type, title, body, channels }: NotifyUsersParams,
+  { orgId, recipients, type, title, body, channels, url }: NotifyUsersParams,
 ): Promise<void> {
   if (recipients.length === 0) return
 
@@ -77,7 +92,7 @@ export async function notifyUsers(
   }
 
   if (channels.includes('email')) {
-    const html = buildEmailHtml(title, body)
+    const html = buildEmailHtml(title, body, orgId !== null)
     for (const r of recipients) {
       if (!r.email) continue
       try {
@@ -124,6 +139,8 @@ export async function notifyUsers(
           subscription: { endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth },
           title,
           body,
+          // Só leva a chave quando há url: sem ela o sendPush usa o '/home' dele.
+          ...(url ? { url } : {}),
         })
         if (result === 'expired') {
           await client.from('push_subscriptions').delete().eq('endpoint', s.endpoint)

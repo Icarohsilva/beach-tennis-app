@@ -27,6 +27,9 @@ import { getSiteUrl } from '@/lib/utils/siteUrl'
 import { buildWhatsAppUrl } from '@/lib/utils/whatsappLink'
 import { cn } from '@/lib/utils/cn'
 import { Card } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { hasCourtsAddon } from '@/lib/billing/courtsAddonAccess'
+import { listRentableSpaces } from '@/features/aluguel/settingsQuery'
 import { Logo } from '@/components/ui/Logo'
 import { PoweredBy } from '@/components/ui/PoweredBy'
 import { EventStat } from '@/features/torneios/EventStat'
@@ -119,7 +122,7 @@ export default async function ArenaPage({ params }: PageProps) {
 
   const today = brtToday(new Date()) // BRT: em servidor UTC o "hoje" cru virava amanhã depois das 21h
 
-  const [showcase, trialDays, photos, memberships, dayUsePricing, viewer, spaceNames] = await Promise.all([
+  const [showcase, trialDays, photos, memberships, dayUsePricing, viewer, spaceNames, canRentCourt] = await Promise.all([
     getArenaShowcase(org.id, today),
     getTrialSchedule(org.id),
     getRecentOrgPhotos(org.id, 6),
@@ -129,6 +132,11 @@ export default async function ArenaPage({ params }: PageProps) {
     getDayUsePricing(org.id),
     getAuthUser(),
     getSpaceNames(createAdminClient(), org.id),
+    // Botão "Reservar quadra": só com o adicional ligado E ao menos um espaço alugável
+    // (senão /reservar/[slug] responderia 404).
+    hasCourtsAddon(org.id).then(async (on) =>
+      on && (await listRentableSpaces(createAdminClient(), org.id)).length > 0,
+    ).catch(() => false),
   ])
 
   // Logado, a experimental só pede o CPF: a conta já existe.
@@ -255,6 +263,12 @@ export default async function ArenaPage({ params }: PageProps) {
             </a>
           )}
         </div>
+
+        {canRentCourt && (
+          <Link href={`/reservar/${org.slug}`} className="mt-2 block">
+            <Button type="button" size="lg" className="w-full">Reservar quadra</Button>
+          </Link>
+        )}
 
         {/* ── O que está acontecendo ─────────────────────────────────────── */}
         {(eventCount > 0 || openTournaments > 0 || dayUseCount > 0) && (

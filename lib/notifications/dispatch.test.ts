@@ -134,6 +134,66 @@ describe('notifyUsers', () => {
   })
 })
 
+describe('notifyUsers — sem academia (orgId null)', () => {
+  beforeEach(() => {
+    vi.mocked(sendEmail).mockReset()
+    vi.mocked(sendWhatsApp).mockReset()
+    vi.mocked(Sentry.captureException).mockReset()
+  })
+
+  it('insere organization_id null em notifications (quem joga sem arena)', async () => {
+    const { client, inserted } = makeFakeClient()
+    await notifyUsers(client, {
+      orgId: null, recipients: [{ userId: 'u1' }, { userId: 'u2' }], type: 'duel_challenge_received',
+      title: 'Título', body: 'Corpo', channels: ['inapp'],
+    })
+    expect(inserted.notifications).toEqual([
+      { organization_id: null, user_id: 'u1', type: 'duel_challenge_received', title: 'Título', body: 'Corpo', read: false },
+      { organization_id: null, user_id: 'u2', type: 'duel_challenge_received', title: 'Título', body: 'Corpo', read: false },
+    ])
+  })
+
+  it('insert falhando continua lançando com orgId null', async () => {
+    const { client } = makeFakeClient({ insertError: { message: 'db down' } })
+    await expect(
+      notifyUsers(client, {
+        orgId: null, recipients: [{ userId: 'u1' }], type: 'duel_cancelled',
+        title: 'T', body: 'B', channels: ['inapp'],
+      }),
+    ).rejects.toThrow(/db down/)
+  })
+
+  it('e-mail sem academia não diz "da sua academia" no rodapé; com academia segue igual', async () => {
+    const { client } = makeFakeClient()
+    vi.mocked(sendEmail).mockResolvedValue(undefined)
+    await notifyUsers(client, {
+      orgId: null, recipients: [{ userId: 'u1', email: 'a@x.com' }],
+      type: 'duel_cancelled', title: 'T', body: 'B', channels: ['email'],
+    })
+    await notifyUsers(client, {
+      orgId: 'org-1', recipients: [{ userId: 'u1', email: 'a@x.com' }],
+      type: 'low_credits', title: 'T', body: 'B', channels: ['email'],
+    })
+    const [semArena, comArena] = vi.mocked(sendEmail).mock.calls.map((c) => c[0].html)
+    expect(semArena).not.toContain('da sua academia')
+    expect(semArena).toContain('mensagem automática')
+    expect(comArena).toContain('Esta é uma mensagem automática da sua academia.')
+  })
+
+  it('falha de e-mail com orgId null reporta ao Sentry com orgId null no contexto', async () => {
+    const { client } = makeFakeClient()
+    vi.mocked(sendEmail).mockRejectedValueOnce(new Error('smtp fail'))
+    await notifyUsers(client, {
+      orgId: null, recipients: [{ userId: 'u1', email: 'a@x.com' }],
+      type: 'duel_cancelled', title: 'T', body: 'B', channels: ['email'],
+    })
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ extra: { orgId: null, userId: 'u1' } }),
+    )
+  })
+})
+
 describe('notifyUsers — canal push', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -180,6 +240,41 @@ describe('notifyUsers — canal push', () => {
       }),
     ).resolves.toBeUndefined()
     expect(Sentry.captureException).toHaveBeenCalledTimes(1)
+  })
+
+  it('envia push com orgId null (aviso sem academia) e sem url por padrão', async () => {
+    sendPushMock.mockResolvedValue('ok')
+    const client = makeClient([sub])
+    await notifyUsers(client as never, {
+      orgId: null,
+      recipients: [{ userId: 'u1' }],
+      type: 'duel_challenge_received',
+      title: 't',
+      body: 'b',
+      channels: ['push'],
+    })
+    expect(sendPushMock).toHaveBeenCalledTimes(1)
+    // Sem `url` o objeto não ganha a chave: o sendPush cai no '/home' dele, como sempre.
+    expect(sendPushMock).toHaveBeenCalledWith({
+      subscription: { endpoint: 'https://push/1', p256dh: 'p', auth: 'a' },
+      title: 't',
+      body: 'b',
+    })
+  })
+
+  it('repassa a url ao push para o toque abrir a tela certa', async () => {
+    sendPushMock.mockResolvedValue('ok')
+    const client = makeClient([sub])
+    await notifyUsers(client as never, {
+      orgId: null,
+      recipients: [{ userId: 'u1' }],
+      type: 'duel_result_to_confirm',
+      title: 't',
+      body: 'b',
+      channels: ['push'],
+      url: '/liga/duelos/abc',
+    })
+    expect(sendPushMock).toHaveBeenCalledWith(expect.objectContaining({ url: '/liga/duelos/abc' }))
   })
 
   it('não busca push quando o canal não está incluído', async () => {

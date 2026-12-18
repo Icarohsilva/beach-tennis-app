@@ -9,6 +9,8 @@ export interface ConflictLine {
   end: string
   spaceLabel: string
   label: string
+  /** O ocupante é um aluguel (não pode ser encaixado por cima). */
+  rental?: boolean
 }
 
 export const CONFLICT_PREVIEW_LINES = 5
@@ -33,5 +35,10 @@ export function conflictLines(conflicts: ConflictLine[], max = CONFLICT_PREVIEW_
 
 /** Corpo do ConfirmDialog (cada quebra de linha vira um parágrafo). */
 export function conflictMessage(conflicts: ConflictLine[], max = CONFLICT_PREVIEW_LINES): string {
-  return conflictLines(conflicts, max).join('\n')
+  const lines = conflictLines(conflicts, max)
+  // O servidor já recusa o encaixe sobre aluguel; o aviso aqui é para o texto nunca sugerir o contrário.
+  if (conflicts.some((c) => c.rental)) {
+    lines.push('Aluguel não pode ser encaixado: cancele-o antes em Aluguéis (devolve o pagamento e avisa quem reservou).')
+  }
+  return lines.join('\n')
 }

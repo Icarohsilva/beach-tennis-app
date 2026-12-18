@@ -5,15 +5,16 @@ const aluno = buildStudentNav({ isStudent: true, isStaff: false, isPlatformAdmin
 const visitante = buildStudentNav({ isStudent: false, isStaff: true, isPlatformAdmin: true })
 
 describe('buildStudentNav', () => {
-  it('aluno: barra Home, Agenda, Arena, Liga e Mais', () => {
+  it('aluno: barra Home, Agenda, Arena, Duelos e Mais', () => {
     expect(aluno.bar.map((i) => [i.label, i.href])).toEqual([
       ['Home', '/home'],
       ['Agenda', '/agenda'],
       ['Arena', '/torneios'],
-      ['Liga', '/liga'],
+      ['Duelos', '/liga/duelos'],
     ])
     expect(aluno.bar[1].tour).toBe('tour-aluno-agenda')
     expect(aluno.bar[2].tour).toBe('tour-aluno-arena')
+    expect(aluno.bar.some((i) => i.label === 'Liga')).toBe(false)
     expect(aluno.hasMore).toBe(true)
     expect(PROFILE_HREF).toBe('/perfil')
   })
@@ -21,6 +22,7 @@ describe('buildStudentNav', () => {
   it('aluno comum: atalhos do Mais sem Perfil', () => {
     expect(aluno.more.map((i) => [i.label, i.href])).toEqual([
       ['Explorar', '/explorar'],
+      ['Liga', '/liga'],
       ['Financeiro', '/financeiro'],
       ['Retrospectiva', '/retrospectiva'],
       ['Ferramentas', '/ferramentas'],
@@ -36,10 +38,11 @@ describe('buildStudentNav', () => {
     expect(ambos.more.slice(-2).map((i) => i.label)).toEqual(['Painel da academia', 'Plataforma'])
   })
 
-  it('visitante: 3 itens, sem Mais, ignora staff e plataforma', () => {
+  it('visitante: 4 itens (com Duelos), sem Mais, ignora staff e plataforma', () => {
     expect(visitante.bar.map((i) => [i.label, i.href])).toEqual([
       ['Explorar', '/explorar'],
       ['Arena', '/torneios'],
+      ['Duelos', '/liga/duelos'],
       ['Perfil', '/perfil'],
     ])
     expect(visitante.hasMore).toBe(false)
@@ -54,7 +57,10 @@ describe('activeStudentIndex', () => {
     ['/torneios', 2],
     ['/torneios/abc', 2],
     ['/agendar/dayuse', 2],
-    ['/liga', 3],
+    ['/liga', 4],
+    ['/liga/ranking', 4],
+    ['/liga/duelos', 3],
+    ['/liga/duelos/abc', 3],
     ['/perfil', 4],
     ['/explorar', 4],
     ['/financeiro', 4],
@@ -70,7 +76,8 @@ describe('activeStudentIndex', () => {
   it.each([
     ['/explorar', 0],
     ['/torneios', 1],
-    ['/perfil', 2],
+    ['/liga/duelos', 2],
+    ['/perfil', 3],
     ['/liga', -1],
   ])('visitante em %s -> %i', (path, idx) => {
     expect(activeStudentIndex(visitante, path)).toBe(idx)

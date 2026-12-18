@@ -162,6 +162,10 @@ export interface MpPreferenceCreate {
   notification_url: string
   back_urls: { success: string; pending: string; failure: string }
   marketplace_fee?: number
+  /** Com `expires: true` o checkout deixa de aceitar pagamento em `expiration_date_to`. */
+  expires?: boolean
+  /** ISO 8601 COM offset (ex.: `2026-12-10T18:30:00.000-03:00`). */
+  expiration_date_to?: string
 }
 
 export async function mpCreatePreference(

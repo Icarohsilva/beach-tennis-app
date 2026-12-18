@@ -18,26 +18,26 @@ import { loadSoraFonts, type SoraFont } from './fonts'
 import { loadLogoDataUri } from './logo'
 import type { ArenaBrand } from './loaders'
 
-const WIDTH = 1080
-const HEIGHT = 1920
+export const WIDTH = 1080
+export const HEIGHT = 1920
 /**
  * Zona segura do Stories: a barra de perfil em cima e o campo de resposta embaixo
  * cobrem cerca de 250 px de cada lado. Tudo que importa fica entre eles.
  */
-const SAFE_Y = 250
-const PAD_X = 90
+export const SAFE_Y = 250
+export const PAD_X = 90
 /** Largura útil do cartão (entre as margens). Exportada para o teste do corte. */
 export const CONTENT_WIDTH = WIDTH - PAD_X * 2
 
 // Paleta fixa da identidade da PLATAFORMA (azul-marinho e areia da logo). O cartão é da
 // ArenaOrbi: a cor de marca da arena cliente (`organizations.brand_color`) NÃO entra aqui,
 // só o nome e a logo dela. Trocar a cor da arena nas configurações não muda a imagem.
-const NAVY = '#0b1b33'
+export const NAVY = '#0b1b33'
 /** Fim do degradê e brilho do canto: o fundo fica no azul, nunca dourado nem cinza. */
-const NAVY_DEEP = '#16305a'
-const NAVY_GLOW = '#3466aa'
-const SAND_LIGHT = '#F3EDE2'
-const SAND_GOLD = '#D9B98C'
+export const NAVY_DEEP = '#16305a'
+export const NAVY_GLOW = '#3466aa'
+export const SAND_LIGHT = '#F3EDE2'
+export const SAND_GOLD = '#D9B98C'
 
 /** Altura do cabeçalho SEM logo: só o nome da arena, numa linha. */
 const LOGO_HEIGHT = 120
@@ -56,7 +56,7 @@ const FOOTER_SYMBOL_HEIGHT = 64
 const FOOTER_SYMBOL_WIDTH = Math.round((FOOTER_SYMBOL_HEIGHT * SYMBOL_WIDTH) / SYMBOL_HEIGHT)
 
 /** Hex "#rrggbb" + opacidade → "rgba(r, g, b, a)" (o Satori não lê hex com alfa). */
-function withAlpha(hex: string, alpha: number): string {
+export function withAlpha(hex: string, alpha: number): string {
   const r = parseInt(hex.slice(1, 3), 16)
   const g = parseInt(hex.slice(3, 5), 16)
   const b = parseInt(hex.slice(5, 7), 16)
@@ -221,7 +221,7 @@ function ArenaMark({ arena, logo }: { arena: ArenaBrand; logo: string | null }) 
  * Assinatura da plataforma no rodapé: símbolo, nome e slogan. A imagem circula no Stories
  * e no WhatsApp sem a tela do app em volta, então é ela que diz de onde o cartão veio.
  */
-function BrandFooter() {
+export function BrandFooter() {
   return (
     <div style={{ display: 'flex', alignItems: 'center' }}>
       {/* Satori desenha <img> com data URI; next/image não existe aqui. */}

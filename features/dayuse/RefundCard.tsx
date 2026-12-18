@@ -5,7 +5,8 @@
 // dinheiro cair.
 //
 // Usado em /financeiro (aluno da arena) e em /d/[id] (o avulso, que não tem
-// /financeiro nem sino de notificação).
+// /financeiro nem sino de notificação). Serve também ao estorno de aluguel de quadra
+// (`kind 'rental'`), que vem da mesma fila.
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
@@ -21,6 +22,16 @@ import {
   switchRefundToCredit,
 } from './refundActions'
 import type { StudentRefund } from './refundQueries'
+
+/** Por que há estorno. Aluguel ainda confirmado com estorno = pagou em dobro (o horário segue). */
+export function refundCauseText(refund: Pick<StudentRefund, 'cause' | 'kind' | 'rental'>): string {
+  if (refund.kind === 'rental' && refund.cause === 'arena_cancelou' && refund.rental?.status === 'confirmed') {
+    return 'Você pagou duas vezes este horário; o valor extra será devolvido.'
+  }
+  return refund.cause === 'arena_cancelou'
+    ? 'A academia cancelou este horário.'
+    : 'Você cancelou dentro do prazo.'
+}
 
 export function RefundCard({ refund }: { refund: StudentRefund }) {
   const router = useRouter()
@@ -57,10 +68,11 @@ export function RefundCard({ refund }: { refund: StudentRefund }) {
               {formatTime(refund.slot.start_time)}
             </p>
           )}
+          {refund.kind === 'rental' && (
+            <p className="mt-0.5 text-xs text-slate-400 first-letter:uppercase">{refund.label}</p>
+          )}
           <p className="mt-0.5 text-xs text-slate-500">
-            {refund.cause === 'arena_cancelou'
-              ? 'A academia cancelou este horário.'
-              : 'Você cancelou dentro do prazo.'}
+            {refundCauseText(refund)}
           </p>
         </div>
         <div className="shrink-0">

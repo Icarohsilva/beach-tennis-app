@@ -7,20 +7,14 @@
 // Escrita sempre por service role: o estorno diz quanto a academia DEVE, então
 // nenhuma policy de insert/update existe em `dayuse_refunds` (ver a migração).
 import { revalidatePath } from 'next/cache'
-import { createAdminClient, getAuthUser } from '@/lib/supabase/server'
+import { createAdminClient, getAuthUser, getStaffContext } from '@/lib/supabase/server'
 import { requireAdmin } from '@/features/aulas/authGuards'
 import { notifyUsers } from '@/lib/notifications/dispatch'
 import { canSwitchToCredit, type RefundStatus } from '@/lib/dayuse/refundRules'
 import { formatDayUsePrice } from '@/lib/dayuse/dayUseKind'
 import { WALLET_REASONS } from '@/lib/wallet/wallet'
 import { creditWallet } from '@/features/wallet/spendWallet'
-
-const MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-}
-const MAX_PROOF_BYTES = 5 * 1024 * 1024
+import { MAX_RECEIPT_BYTES, MIME_TO_EXT } from '@/lib/utils/receipt'
 
 /** Limpa a chave PIX digitada: espaços nas pontas e nada além do razoável. */
 function cleanKey(raw: string | null | undefined): string | null {
@@ -103,13 +97,14 @@ export async function switchRefundToCredit(refundId: string): Promise<{ error?: 
   const admin = createAdminClient()
   const { data: refundRaw } = await admin
     .from('dayuse_refunds')
-    .select('id, organization_id, student_id, amount_cents, status')
+    .select('id, organization_id, student_id, amount_cents, status, rental_id')
     .eq('id', refundId)
     .eq('student_id', user.id)
     .maybeSingle()
   if (!refundRaw) return { error: 'Estorno não encontrado.' }
   const refund = refundRaw as {
     organization_id: string; student_id: string; amount_cents: number; status: RefundStatus
+    rental_id: string | null
   }
 
   if (!canSwitchToCredit(refund.status)) {
@@ -132,7 +127,8 @@ export async function switchRefundToCredit(refundId: string): Promise<{ error?: 
     orgId: refund.organization_id,
     studentId: refund.student_id,
     cents: refund.amount_cents,
-    reason: WALLET_REASONS.dayuseRefund,
+    // O extrato diz de onde veio: a fila de estornos serve ao day use e ao aluguel.
+    reason: refund.rental_id ? WALLET_REASONS.rentalRefund : WALLET_REASONS.dayuseRefund,
     sourceTable: 'dayuse_refunds',
     sourceId: refundId,
   })
@@ -145,6 +141,8 @@ export async function switchRefundToCredit(refundId: string): Promise<{ error?: 
   }
 
   revalidatePath('/financeiro')
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   return { balanceCents: r.balanceCents }
 }
 
@@ -166,18 +164,23 @@ export async function markRefundPaid(
   if (!(file instanceof File)) return { error: 'Anexe o comprovante do PIX.' }
   const ext = MIME_TO_EXT[file.type]
   if (!ext) return { error: 'Formato não suportado. Envie JPG, PNG ou WEBP.' }
-  if (file.size > MAX_PROOF_BYTES) return { error: 'Arquivo muito grande (máx. 5MB).' }
+  if (file.size > MAX_RECEIPT_BYTES) return { error: 'Arquivo muito grande (máx. 5MB).' }
 
   const admin = createAdminClient()
   const { data: refundRaw } = await admin
     .from('dayuse_refunds')
-    .select('id, organization_id, student_id, amount_cents, status')
+    .select('id, organization_id, student_id, amount_cents, status, rental_id')
     .eq('id', refundId)
     .eq('organization_id', orgId)
     .maybeSingle()
   if (!refundRaw) return { error: 'Estorno não encontrado.' }
   const refund = refundRaw as {
-    student_id: string; amount_cents: number; status: RefundStatus
+    student_id: string; amount_cents: number; status: RefundStatus; rental_id?: string | null
+  }
+  // Estorno de ALUGUEL é dinheiro do painel do dono (todas as ações do aluguel são só do
+  // dono/co-dono); o estorno de day use segue com o professor, como sempre foi.
+  if (refund.rental_id && !(await getStaffContext())?.isOwner) {
+    return { error: 'Só o dono pode registrar o estorno de um aluguel.' }
   }
   if (refund.status === 'creditado') {
     return { error: 'O aluno converteu este estorno em crédito. Não há PIX a fazer.' }
@@ -218,6 +221,8 @@ export async function markRefundPaid(
   })
 
   revalidatePath('/admin/financeiro/day-use')
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   revalidatePath('/financeiro')
   return {}
 }
@@ -242,5 +247,7 @@ export async function confirmRefundReceived(refundId: string): Promise<{ error?:
 
   revalidatePath('/financeiro')
   revalidatePath('/admin/financeiro/day-use')
+  revalidatePath('/admin/aluguel')
+  revalidatePath('/admin/aluguel/[id]', 'page')
   return {}
 }

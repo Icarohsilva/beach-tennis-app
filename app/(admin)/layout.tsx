@@ -14,6 +14,7 @@ import { accentVars } from '@/lib/branding/theme'
 import { SuspendedNotice } from '@/components/ui/SuspendedNotice'
 import { TourProvider } from '@/components/tour/TourProvider'
 import { InstallGate } from '@/components/pwa/InstallGate'
+import { hasCourtsAddon } from '@/lib/billing/courtsAddonAccess'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getAuthUser()
@@ -74,12 +75,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const trialDaysLabel =
     access.daysLeft <= 0 ? 'hoje' : access.daysLeft === 1 ? 'em 1 dia' : `em ${access.daysLeft} dias`
 
+  // Item do aluguel só para quem tem o adicional (e só o dono o enxerga, via canAccessArea).
+  const hasCourts = isOwner && access.allowed && (await hasCourtsAddon(ctx.organizationId))
   // O menu inteiro (itens, grupos, barra do celular, filtro por papel) vem de um modelo só,
   // lib/nav/adminNav.ts, lido pelo menu lateral, pela barra de baixo e pelo tour. Academia
   // bloqueada só enxerga a página de assinatura: o modelo devolve vazio, sem link para clicar.
   // O gate por página (lib/billing/guard.ts) é quem garante o bloqueio de fato; esconder o menu
   // é a parte visível, não a tranca.
-  const nav = buildAdminNav({ isOwner, allowed: access.allowed })
+  const nav = buildAdminNav({ isOwner, allowed: access.allowed, hasCourts })
   const roleLabel = isOwner ? 'Dono' : 'Professor'
   const orgName = org?.name ?? 'Painel Admin'
   const orgSlug = org?.slug ?? ''

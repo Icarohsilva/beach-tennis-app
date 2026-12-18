@@ -18,7 +18,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { cn } from '@/lib/utils/cn'
 import { layoutLanes, type AgendaBlock } from '@/lib/espacos/agendaLayout'
 import {
-  columnIndexAtEdges, dropTarget, isTap, moveConfirmMessage, sameSpot, toMinutes, SNAP_MINUTES,
+  columnIndexAtEdges, dropTarget, isTap, moveConfirmMessage, sameSpot, toHHMM, toMinutes, SNAP_MINUTES,
   type DragTo,
 } from '@/lib/espacos/agendaDrag'
 import type { ConflictLine } from '@/lib/espacos/conflictText'
@@ -33,14 +33,22 @@ export type MoveFn = (
   opts?: { allowConflicts?: boolean },
 ) => Promise<{ error?: string; conflicts?: ConflictLine[]; affected?: number; warning?: string }>
 
+/** Coluna da grade. `tappable`: espaço real, ativo e quadra (nunca a coluna sintética `legacy-N`). */
+export type AgendaSpace = Pick<Space, 'number' | 'name'> & { tappable?: boolean }
+
 interface Props {
-  spaces: Pick<Space, 'number' | 'name'>[]
+  spaces: AgendaSpace[]
   blocks: AgendaBlock[]
   range: [string, string]
   /** Só o dono arrasta. */
   canDrag: boolean
   /** Costura de teste: a bancada injeta um fake; em produção é a server action. */
   onMove?: MoveFn
+  /**
+   * Toque numa célula de 30 min sem bloco (aluguel de balcão). Só existe com a prop, e só nas
+   * colunas `tappable`; tocar num bloco continua abrindo o `href` dele.
+   */
+  onEmptyTap?: (spaceNumber: number, time: string) => void
 }
 
 const ROW_PX = 44 // altura de 30 min
@@ -52,7 +60,7 @@ const COL_MIN_PX = 130
 interface Drag { id: string; dx: number; dy: number; x: number }
 type Notice = { tone: 'ok' | 'error'; text: string }
 
-export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessionOnAgenda as MoveFn }: Props) {
+export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessionOnAgenda as MoveFn, onEmptyTap }: Props) {
   const router = useRouter()
   const { confirmConflicts, dialog } = useConfirmConflicts()
   const { confirm, dialog: moveDialog } = useConfirm()
@@ -254,6 +262,21 @@ export function AgendaGrid({ spaces, blocks, range, canDrag, onMove = moveSessio
                       style={{ top: (toMinutes(preview.start) - loMin) * PPM, height: (toMinutes(preview.end) - toMinutes(preview.start)) * PPM }}
                     />
                   )}
+                  {onEmptyTap && sp.tappable && Array.from({ length: rows }, (_, r) => loMin + r * SNAP_MINUTES)
+                    .filter((m) => !laid.some((b) => b.spaceNumber === sp.number
+                      && toMinutes(b.start) < m + SNAP_MINUTES && m < toMinutes(b.end)))
+                    .map((m) => (
+                      <button
+                        key={`empty-${m}`}
+                        type="button"
+                        data-empty-cell={`${sp.number}-${toHHMM(m)}`}
+                        aria-label={`Novo aluguel no ${sp.name} às ${toHHMM(m)}`}
+                        disabled={busy}
+                        onClick={() => onEmptyTap(sp.number, toHHMM(m))}
+                        className="absolute inset-x-0 rounded-md hover:bg-white/[0.06] focus:outline-none focus-visible:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-brand-400"
+                        style={{ top: (m - loMin) * PPM, height: ROW_PX }}
+                      />
+                    ))}
                   {laid.filter((b) => b.spaceNumber === sp.number).map((b) => {
                     const canMove = canDrag && b.draggable
                     const draggable = canMove && !busy
