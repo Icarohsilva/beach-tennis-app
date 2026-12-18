@@ -29,20 +29,21 @@ function card(s, x, y, w, h) {
 // ---------- 1. Capa
 {
   const s = pres.addSlide(); s.background = { color: BG }
-  s.addText([{ text: 'Arena', options: { color: CREAM } }, { text: 'Orbi', options: { color: SAND } }], { x: 0.7, y: 0.9, w: 7, h: 0.9, fontSize: 54, bold: true, fontFace: 'Cambria', margin: 0, isTextBox: true })
-  s.addText('Gestão de arenas e academias, do aluno ao dono', { x: 0.7, y: 1.95, w: 7.2, h: 0.9, fontSize: 24, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
-  s.addText('Aulas, presença, cobrança, quadras, torneios e comunidade em um sistema só: no navegador e no celular.', { x: 0.7, y: 3.05, w: 6.6, h: 1.0, fontSize: 16, color: MUTED, margin: 0, valign: 'top', isTextBox: true })
-  s.addText('Projeto em fase inicial, construído com vibe coding (IA) e validado com testes de ponta a ponta.', { x: 0.7, y: 4.35, w: 6.6, h: 0.8, fontSize: 16, bold: true, color: SAND, margin: 0, valign: 'top', isTextBox: true })
-  pill(s, 'Ao vivo: tela do aluno (/home)', 0.7, 5.75, 3.7, '/home')
-  pill(s, 'Ao vivo: painel da arena (/admin)', 4.55, 5.75, 3.9, '/admin')
-  // stats
-  const stats = [['1', 'pessoa construindo'], ['2', 'frentes: painel web da arena e app do aluno'], ['3', 'camadas de teste: unidade, banco (SQL) e celular']]
-  stats.forEach((st, i) => {
-    const y = 0.9 + i * 1.9
-    card(s, 8.9, y, 3.8, 1.6)
-    s.addText(st[0], { x: 9.1, y: y + 0.12, w: 3.4, h: 0.8, fontSize: 40, bold: true, fontFace: 'Cambria', color: SAND, margin: 0, isTextBox: true })
-    s.addText(st[1], { x: 9.1, y: y + 0.92, w: 3.4, h: 0.55, fontSize: 14, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
+  s.addText([{ text: 'Arena', options: { color: CREAM } }, { text: 'Orbi', options: { color: SAND } }], { x: 0.7, y: 0.7, w: 6, h: 0.9, fontSize: 54, bold: true, fontFace: 'Cambria', margin: 0, isTextBox: true })
+  s.addText('Gestão de arenas e academias, do aluno ao dono', { x: 0.7, y: 1.7, w: 5.6, h: 1.1, fontSize: 24, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
+  s.addText('Aulas, presença, cobrança, quadras, torneios e comunidade em um sistema só: no navegador e no celular.', { x: 0.7, y: 2.95, w: 5.3, h: 1.0, fontSize: 16, color: MUTED, margin: 0, valign: 'top', isTextBox: true })
+  s.addText('Projeto em fase inicial, construído com vibe coding (IA) e validado com testes automatizados.', { x: 0.7, y: 4.1, w: 5.3, h: 0.8, fontSize: 16, bold: true, color: SAND, margin: 0, valign: 'top', isTextBox: true })
+  pill(s, 'Ao vivo: tela do aluno', 0.7, 5.3, 2.5, '/home')
+  pill(s, 'Ao vivo: painel da arena', 3.35, 5.3, 2.65, '/admin')
+  const st = [['3', 'camadas de teste'], ['2', 'frentes: painel web e app'], ['1', 'pessoa construindo']]
+  st.forEach((r, i) => {
+    const x = 0.7 + i * 2.0
+    card(s, x, 6.05, 1.85, 0.95)
+    s.addText(r[0], { x: x + 0.15, y: 6.1, w: 0.5, h: 0.85, fontSize: 28, bold: true, fontFace: 'Cambria', color: SAND, margin: 0, valign: 'middle', isTextBox: true })
+    s.addText(r[1], { x: x + 0.65, y: 6.1, w: 1.15, h: 0.85, fontSize: 12, color: CREAM, margin: 0, valign: 'middle', isTextBox: true })
   })
+  s.addImage({ path: 'img/web-landing.png', x: 6.45, y: 1.45, w: 6.3, h: 4.2, objectName: 'print-landing', altText: 'Página inicial do ArenaOrbi' })
+  s.addText('Página inicial pública do sistema', { x: 6.45, y: 5.75, w: 6.3, h: 0.3, fontSize: 12, color: MUTED, align: 'center', margin: 0, isTextBox: true })
   s.addNotes('ABERTURA (2 min). Contar que estou começando o projeto, feito com vibe coding, mas com testes em tudo. Abrir o sistema ao vivo: mostrar rapidamente a home do aluno e o painel da arena.')
 }
 
@@ -69,38 +70,26 @@ function card(s, x, y, w, h) {
   s.addNotes('DOR E CONCORRENTES (3 min). A dor: tudo no WhatsApp e planilha. Concorrentes por categoria: apps de reserva só resolvem quadra; ERPs de academia resolvem cobrança mas não torneio nem comunidade. O ArenaOrbi junta tudo. Avisar que a tabela é leitura geral e que preciso validar produto a produto.')
 }
 
-// ---------- 3. Diferenciais + app
+// ---------- 3. Sistema e app
 {
-  const s = base('Diferenciais e o aplicativo', 'O QUE EU TENHO QUE OS OUTROS NÃO TÊM')
-  const difs = [
-    ['Tudo em um só lugar', 'Aula, quadra, day use, torneio e cobrança no mesmo cadastro do aluno.'],
-    ['Liga e Duelos', 'Pontos, medalhas e desafios entre jogadores de qualquer arena: o aluno volta ao app.'],
-    ['Parceiros prontos', 'Check-in Wellhub e TotalPass, com leitura automática do print.'],
-    ['Feito para o celular', 'Instala como app, avisos push, agenda no Google Calendar, funciona a partir de 320px.'],
-  ]
-  difs.forEach((d, i) => {
-    const y = 1.65 + i * 1.18
-    card(s, 0.6, y, 6.6, 1.05)
-    s.addShape(pres.shapes.OVAL, { x: 0.8, y: y + 0.25, w: 0.55, h: 0.55, fill: { color: SAND }, objectName: 'num' })
-    s.addText(String(i + 1), { x: 0.8, y: y + 0.25, w: 0.55, h: 0.55, fontSize: 18, bold: true, color: BG, align: 'center', valign: 'middle', margin: 0, isTextBox: true })
-    s.addText(d[0], { x: 1.6, y: y + 0.1, w: 5.4, h: 0.35, fontSize: 18, bold: true, color: SAND, margin: 0, isTextBox: true })
-    s.addText(d[1], { x: 1.6, y: y + 0.45, w: 5.4, h: 0.55, fontSize: 14, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
+  const s = base('O sistema: painel da arena e app do aluno', 'O QUE EU TENHO QUE OS OUTROS NÃO TÊM')
+  s.addImage({ path: 'img/web-agenda.png', x: 0.6, y: 1.6, w: 4.9, h: 4.37, objectName: 'print-agenda', altText: 'Agenda única de quadras do painel da arena' })
+  s.addText('Painel da arena: aula, day use, torneio e aluguel na mesma agenda', { x: 0.6, y: 6.05, w: 4.9, h: 0.55, fontSize: 12, color: MUTED, margin: 0, valign: 'top', isTextBox: true })
+  const ph = [['phone-liga', 'Liga e medalhas', 5.8], ['phone-duelos', 'Duelos entre arenas', 8.05]]
+  ph.forEach((r) => {
+    s.addImage({ path: 'img/' + r[0] + '.png', x: r[2], y: 1.6, w: 2.05, h: 4.37, objectName: 'print-' + r[0], altText: r[1] })
+    s.addText(r[1], { x: r[2], y: 6.05, w: 2.05, h: 0.35, fontSize: 12, color: MUTED, align: 'center', margin: 0, isTextBox: true })
   })
-  // phone mock
-  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 8.1, y: 1.55, w: 2.35, h: 4.65, fill: { color: CARD }, line: { color: SAND, width: 2 }, rectRadius: 0.3, objectName: 'celular' })
-  const tabs = ['Home', 'Agenda', 'Arena', 'Duelos', 'Mais']
-  s.addText('Seu 2026 na arena', { x: 8.25, y: 1.8, w: 2.05, h: 0.4, fontSize: 14, bold: true, color: SAND, align: 'center', margin: 0, isTextBox: true })
-  ;['Aula hoje 19h', 'Liga: Prata II', 'Duelo aceito'].forEach((t, i) => {
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 8.3, y: 2.35 + i * 0.9, w: 1.95, h: 0.7, fill: { color: LINE }, rectRadius: 0.1, objectName: 'mock-card' })
-    s.addText(t, { x: 8.3, y: 2.35 + i * 0.9, w: 1.95, h: 0.7, fontSize: 13, color: CREAM, align: 'center', valign: 'middle', margin: 0, isTextBox: true })
+  const difs = [['Tudo em um lugar', 'aula, quadra e cobrança'], ['Liga e Duelos', 'o aluno volta ao app'], ['Wellhub e TotalPass', 'check-in automático'], ['Feito para celular', 'instala, push e agenda']]
+  difs.forEach((r, i) => {
+    const y = 1.6 + i * 1.12
+    card(s, 10.4, y, 2.35, 1.0)
+    s.addText(r[0], { x: 10.55, y: y + 0.12, w: 2.1, h: 0.4, fontSize: 14, bold: true, color: SAND, margin: 0, isTextBox: true })
+    s.addText(r[1], { x: 10.55, y: y + 0.52, w: 2.1, h: 0.4, fontSize: 12, color: CREAM, margin: 0, valign: 'top', isTextBox: true })
   })
-  s.addText(tabs.join('  '), { x: 8.2, y: 5.7, w: 2.15, h: 0.35, fontSize: 9, color: MUTED, align: 'center', margin: 0, isTextBox: true })
-  // app list
-  card(s, 10.75, 1.55, 2.0, 4.65)
-  s.addText('No app', { x: 10.9, y: 1.7, w: 1.7, h: 0.35, fontSize: 16, bold: true, color: SAND, margin: 0, isTextBox: true })
-  s.addText(['Reservar aula', 'Check-in por GPS', 'Day use', 'Torneios', 'Perfil e foto'].map((t, i, a) => ({ text: t, options: { bullet: true, breakLine: i < a.length - 1, paraSpaceAfter: 6 } })), { x: 10.9, y: 2.15, w: 1.75, h: 2.4, fontSize: 14, color: CREAM, valign: 'top', margin: 0, isTextBox: true })
-  pill(s, 'Ao vivo: /agenda e /liga/duelos', 8.1, 6.45, 4.65, '/agenda')
-  s.addNotes('DIFERENCIAIS E APP (3 min). Passar pelos 4 diferenciais. Depois abrir o celular (ou o navegador em tamanho de celular) e mostrar: agenda, liga, duelos e perfil. Dizer que ele é um PWA: instala pelo navegador, mas ainda não está nas lojas.')
+  s.addText('Telas de demonstração, com dados fictícios.', { x: 0.6, y: 6.75, w: 8, h: 0.3, fontSize: 11, color: MUTED, margin: 0, isTextBox: true })
+  pill(s, 'Ao vivo: /agenda', 10.4, 6.5, 2.35, '/agenda')
+  s.addNotes('SISTEMA E DIFERENCIAIS (3 min). Esquerda: painel da arena, com a agenda única (aula, day use, torneio e aluguel na mesma grade, e aviso de encaixe). Direita: o app do aluno, com Liga, medalhas e Duelos entre jogadores de qualquer arena. Diferenciais: 1) tudo em um lugar; 2) Liga e Duelos trazem o aluno de volta ao app; 3) check-in Wellhub e TotalPass com leitura do print; 4) feito para celular (instala como app, push, agenda no Google Calendar). Dizer que ainda não está nas lojas. As telas são de uma bancada com dados de demonstração.')
 }
 
 // ---------- 4. Stack e integrações
