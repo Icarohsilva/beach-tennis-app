@@ -77,13 +77,13 @@ describe('decisões de tratamento da landing', () => {
     expect(reduced).toMatch(/animation:\s*none/)
   })
 
-  it('não promete paridade com o TotalPass no bloco de integração', () => {
-    expect(readFileSync('app/_landing/WellhubStage.tsx', 'utf8')).not.toContain('TotalPass')
-    // A seção do Wellhub, do id dela até a seguinte, sem comentários.
+  it('o bloco de parceiros fala dos dois, Wellhub e TotalPass', () => {
+    // A seção de parceiros, do id dela até a seguinte, sem comentários.
     const renderizado = semComentarios(page)
-    const bloco = renderizado.slice(renderizado.indexOf('id="wellhub"'), renderizado.indexOf('id="rec"'))
+    const bloco = renderizado.slice(renderizado.indexOf('id="parceiros"'), renderizado.indexOf('id="rec"'))
     expect(bloco).toContain('WellhubStage')
-    expect(bloco).not.toContain('TotalPass')
+    expect(bloco).toContain('Wellhub')
+    expect(bloco).toContain('TotalPass')
   })
 
   it('não existe placeholder de logo visível no bloco do Wellhub', () => {

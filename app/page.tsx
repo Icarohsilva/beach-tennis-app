@@ -81,7 +81,7 @@ export default function LandingPage() {
           </div>
           <div className={s.navlinks}>
             <a href="#liga">Liga</a>
-            <a href="#wellhub">Wellhub</a>
+            <a href="#parceiros">Parceiros</a>
             <a href="#rec">Recursos</a>
             <a href="#como">Como funciona</a>
             <a href="#preco">Preço</a>
@@ -138,7 +138,7 @@ export default function LandingPage() {
             <div className={s.freebie}>
               <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> <b>1º mês grátis</b></span>
               <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> Migração acompanhada</span>
-              <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> Integração Wellhub</span>
+              <span className={s.freebieItem}><span className={s.check}><CheckIcon size={12} /></span> Wellhub e TotalPass</span>
             </div>
           </div>
 
@@ -175,16 +175,17 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* WELLHUB: a integração, em 3D. Só o Wellhub: TotalPass segue citado onde já
-          era (recursos, preço, FAQ), nunca como placa simétrica aqui. */}
-      <section className={s.blk} id="wellhub">
+      {/* PARCEIROS: Wellhub e TotalPass (a TotalPass foi homologada em 18/12/2026). A
+          ilustração em 3D segue mostrando o Wellhub como exemplo do fluxo, que é o mesmo. */}
+      <section className={s.blk} id="parceiros">
         <div className={s.wrap}>
           <div className={s.wellGrid}>
             <div className={s.wellCopy}>
-              <div className={s.labelUp}>Integração Wellhub</div>
-              <h2>O check-in acontece no Wellhub. A presença aparece sozinha no ArenaOrbi.</h2>
+              <div className={s.labelUp}>Wellhub e TotalPass</div>
+              <h2>O check-in acontece no Wellhub ou na TotalPass. A presença aparece sozinha no ArenaOrbi.</h2>
               <ul className={s.wellList}>
-                <li>O check-in do Wellhub vira presença na aula que o aluno reservou.</li>
+                <li>O check-in do Wellhub ou da TotalPass vira presença na aula que o aluno reservou.</li>
+                <li>Uma página só, a Parceiros, com os check-ins de cada um e os que chegaram sem aluno para vincular com um toque.</li>
                 <li>Pendência baixada e meta contada, sem ninguém digitar.</li>
                 <li>Arena sem a integração oficial? O aluno envia o print e o sistema lê em segundos.</li>
               </ul>
@@ -342,7 +343,7 @@ export default function LandingPage() {
             <div className={s.platformTitle}>Feito pra operar de verdade</div>
             <ul className={s.platformList}>
               <li><CheckIcon /> Dados separados por arena</li>
-              <li><CheckIcon /> Check-in Wellhub por webhook</li>
+              <li><CheckIcon /> Check-in Wellhub e TotalPass por webhook</li>
               <li><CheckIcon /> Mercado Pago e Pix</li>
               <li><CheckIcon /> Planilhas de torneio (.xlsx)</li>
             </ul>
