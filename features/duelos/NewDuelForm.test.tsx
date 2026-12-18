@@ -22,7 +22,7 @@ afterEach(cleanup)
 
 describe('NewDuelForm', () => {
   it('com adversário vindo do confronto: já abre marcado e cria convidando por busca', async () => {
-    vi.mocked(createDuel).mockResolvedValue({ duelId: 'd1', opponentSeatId: 'sB1', partnerSeatId: null })
+    vi.mocked(createDuel).mockResolvedValue({ duelId: 'd1', opponentSeatId: 'sB1', partnerSeatId: undefined })
     vi.mocked(inviteSeatBySearch).mockResolvedValue({})
     render(<NewDuelForm sports={['padel']} initialOpponent={davi} />)
     expect(screen.getByText('Davi')).toBeInTheDocument()
