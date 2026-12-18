@@ -30,6 +30,9 @@ import { getMonthWindow } from '@/lib/utils/monthWindow'
 import { formatDate } from '@/lib/utils/dateHelpers'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { StatCard } from '@/components/ui/StatCard'
+import { AssessmentList } from '@/features/niveis/AssessmentList'
+import { getStudentAssessments } from '@/features/niveis/queries'
+import { levelLabel } from '@/lib/torneios/sportProfile'
 import type { ProfileSlug } from '@/lib/perfil/profileNav'
 import type { StudentSubscription, SubscriptionPlan, Payment, StudentLevel } from '@/types'
 
@@ -325,6 +328,22 @@ export async function renderProfileSection(slug: ProfileSlug) {
           <div className={CARD}>
             <DependentsSection initialDependents={dependents} />
           </div>
+        </div>
+      )
+    }
+    case 'avaliacao': {
+      if (!orgId) return null
+      const items = await getStudentAssessments(orgId, user.id)
+      return (
+        <div className="space-y-4">
+          <Heading title="Minha avaliação" hint="O professor registra notas por habilidade e, se for o caso, atualiza o seu nível." />
+          {membership && (
+            <div className={CARD}>
+              <p className="text-xs text-slate-400">Seu nível hoje</p>
+              <p className="mt-0.5 text-lg font-bold text-white">{levelLabel(membership.level as StudentLevel, null)}</p>
+            </div>
+          )}
+          <AssessmentList items={items} emptyText="Você ainda não foi avaliado. Quando o professor registrar uma avaliação, ela aparece aqui." />
         </div>
       )
     }

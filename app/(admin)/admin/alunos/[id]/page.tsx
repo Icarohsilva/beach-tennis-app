@@ -16,6 +16,10 @@ import { formatDate } from '@/lib/utils/dateHelpers'
 import type { Profile, Membership, Enrollment, Class, StudentLevel, PlanBillingOption } from '@/types'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { VacationPanel } from '@/features/aulas/VacationPanel'
+import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
+import { AssessmentForm } from '@/features/niveis/AssessmentForm'
+import { AssessmentList } from '@/features/niveis/AssessmentList'
+import { getStudentAssessments } from '@/features/niveis/queries'
 import { listStudentVacations } from '@/features/aulas/vacationQueries'
 
 interface Props {
@@ -90,6 +94,7 @@ export default async function StudentProfilePage({ params }: Props) {
 
   // Cardápio de modalidades da academia — domínio do seletor de esportes do aluno.
   const orgSports = await getOrgSports(orgId)
+  const assessments = await getStudentAssessments(orgId, student.id)
   const vacations = await listStudentVacations(adminClient, params.id, orgId)
 
   // Meta mensal padrão da academia: pré-preenche o campo de meta quando o aluno
@@ -407,6 +412,28 @@ export default async function StudentProfilePage({ params }: Props) {
           {/* Férias: fica FORA do StudentProfileClient de propósito — aquele
               componente já carrega 20 props, e férias é um assunto fechado em si. */}
           <VacationPanel mode="admin" studentId={student.id} vacations={vacations} />
+
+          {/* Avaliação técnica: fechada por padrão (a ficha já é longa) e fora do StudentProfileClient
+              pelo mesmo motivo das férias. Dependente não tem login para ler, mas o professor avalia. */}
+          <CollapsibleCard
+            title="Avaliação técnica"
+            subtitle="Notas por habilidade e nível do aluno"
+            meta={assessments.length > 0 ? `${assessments.length} registrada${assessments.length > 1 ? 's' : ''}` : undefined}
+          >
+            <div className="space-y-5">
+              <AssessmentForm
+                studentId={student.id}
+                sports={(student.sports ?? []).length > 0 ? (student.sports as string[]) : orgSports}
+                currentLevel={student.level as StudentLevel}
+              />
+              {assessments.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase text-slate-500">Histórico</p>
+                  <AssessmentList items={assessments} emptyText="" />
+                </div>
+              )}
+            </div>
+          </CollapsibleCard>
 
           {/* Interactive section (level, enrollments, dependents, subscription) */}
           <Card>

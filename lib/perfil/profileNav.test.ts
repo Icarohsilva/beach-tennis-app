@@ -5,11 +5,11 @@ const ALUNO: ProfileFlags = { hasMembership: true, isDependent: false, hasPartne
 const slugs = (f: ProfileFlags) => buildProfileGroups(f).flatMap((g) => g.items.map((i) => i.slug))
 
 describe('buildProfileGroups', () => {
-  it('aluno comum: 3 grupos e as 14 seções na ordem', () => {
+  it('aluno comum: 3 grupos e as 15 seções na ordem', () => {
     expect(buildProfileGroups(ALUNO).map((g) => g.title)).toEqual(['Minha conta', 'Treino e plano', 'Mais'])
     expect(slugs(ALUNO)).toEqual([
       'dados', 'seguranca', 'notificacoes', 'genero', 'saude',
-      'plano', 'pagamentos', 'frequencia', 'esportes', 'liga', 'ferias', 'parceiro', 'dependentes',
+      'plano', 'pagamentos', 'frequencia', 'avaliacao', 'esportes', 'liga', 'ferias', 'parceiro', 'dependentes',
       'agenda',
     ])
   })
@@ -25,8 +25,9 @@ describe('buildProfileGroups', () => {
     expect(s).not.toContain('pagamentos')
   })
 
-  it('dependente perde Acesso por parceiro e Dependentes', () => {
+  it('dependente perde Acesso por parceiro, Dependentes e Minha avaliação (v1: sem login, sem leitura)', () => {
     const s = slugs({ ...ALUNO, isDependent: true })
+    expect(s).not.toContain('avaliacao')
     expect(s).not.toContain('parceiro')
     expect(s).not.toContain('dependentes')
   })

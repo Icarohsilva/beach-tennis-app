@@ -32,6 +32,9 @@ create table storage.buckets (
 create table storage.objects (bucket_id text);
 alter table storage.objects enable row level security;
 
+-- Já existe em produção (memberships.level, tournaments.level).
+create type student_level as enum ('A', 'B', 'C', 'D', 'iniciante');
+
 create table organizations (id uuid primary key default gen_random_uuid());
 create table profiles (id uuid primary key default gen_random_uuid());
 create table memberships (
