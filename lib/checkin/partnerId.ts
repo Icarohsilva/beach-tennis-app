@@ -10,14 +10,22 @@
 // .trim() NÃO resolve: remove só as pontas, não os espaços internos. Aqui cai
 // TODO espaço em branco (\s já cobre NBSP), mais os zero-width que vêm junto
 // em copy/paste de página web e que \s não pega.
+import type { CheckinPartner } from '@/types'
+
 const WHITESPACE = /[\s\u200b-\u200d\ufeff]/g
 
 /**
  * Remove todo espaço em branco do ID do parceiro. Retorna null para vazio,
  * para gravar NULL na coluna em vez de string vazia.
  */
-export function normalizePartnerId(raw: string | null | undefined): string | null {
+export function normalizePartnerId(
+  raw: string | null | undefined,
+  partner?: CheckinPartner,
+): string | null {
   if (raw == null) return null
-  const normalized = raw.replace(WHITESPACE, '')
+  const stripped = raw.replace(WHITESPACE, '')
+  // O código da TotalPass vem em maiúsculas no evento (ex.: EQ2B3FBK) e o
+  // Postgres compara com diferença de caixa. O token da Wellhub é numérico.
+  const normalized = partner === 'totalpass' ? stripped.toUpperCase() : stripped
   return normalized || null
 }

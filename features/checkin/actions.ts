@@ -82,7 +82,7 @@ export async function setStudentType(
       patch.partner = input.partner.type
       // normalizePartnerId (não .trim()): o ID copiado do portal vem com espaços
       // INTERNOS, que o .trim() não remove — e aí o webhook nunca casa o aluno.
-      patch[idColumn] = normalizePartnerId(input.partner.partnerId)
+      patch[idColumn] = normalizePartnerId(input.partner.partnerId, input.partner.type)
       patch.monthly_checkin_target = input.partner.monthlyTarget
       patch.pending_partner = null
     }
@@ -204,7 +204,7 @@ export async function selfSetPartnerId(
     return { error: 'Parceiro inválido.' }
   }
   // normalizePartnerId (não .trim()): ver setStudentType — espaços internos quebram o match.
-  const normalizedId = normalizePartnerId(partnerId)
+  const normalizedId = normalizePartnerId(partnerId, partner)
   if (!normalizedId) return { error: 'Informe o seu ID do parceiro.' }
 
   const adminClient = createAdminClient()
@@ -352,7 +352,7 @@ export async function resolvePendingCheckin(
   // check-in ficaria "solto" (não aparece na aba do parceiro) e o próximo evento
   // do mesmo ID cairia em pendentes de novo. Meta zerada assume o padrão da academia.
   const idColumn = partner === 'wellhub' ? 'wellhub_id' : 'totalpass_id'
-  const memberId = normalizePartnerId(pending.partner_member_id as string | null)
+  const memberId = normalizePartnerId(pending.partner_member_id as string | null, partner)
   const patch: Record<string, unknown> = { partner, pending_partner: null }
   if (memberId) patch[idColumn] = memberId
   if (!membership.monthly_checkin_target) {

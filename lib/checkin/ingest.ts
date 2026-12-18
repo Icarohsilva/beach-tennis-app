@@ -274,7 +274,7 @@ export async function ingestPartnerCheckin(
   // reingeriria eventos já gravados.
   // (?? input.partnerMemberId: token só-espaços normaliza p/ null, e .eq(col, null)
   // seria um filtro inválido — cai no valor cru, que simplesmente não casa → pendente.)
-  const lookupId = normalizePartnerId(input.partnerMemberId) ?? input.partnerMemberId
+  const lookupId = normalizePartnerId(input.partnerMemberId, input.partner) ?? input.partnerMemberId
 
   const { data: membership } = await client
     .from('memberships')
