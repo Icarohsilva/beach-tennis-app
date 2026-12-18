@@ -839,6 +839,27 @@ era o **histórico** e a régua do "meu".
   de cliente, então não dá para buscar só ao abrir. Se pesar, mova para `?vista=`.
 - Bancada: blocos `agenda-abas` (3 vistas em uma linha a 320px) e `agenda-passados`.
 
+### Medalhas com nível e raridade (Liga)
+
+Fase C do pacote Letz, **sem migração**. O catálogo já tem uma medalha por corte (10/50/100/250 aulas,
+cada uma com linha própria em `liga_medals`), então o "nível" é só o agrupamento delas em **famílias**
+([lib/liga/medalTiers.ts](lib/liga/medalTiers.ts): Presença, Sequência, Tempo de casa e os dois de elogio):
+nível = quantos cortes o aluno já passou. O corte da família repete o do `check` do catálogo; o teste
+confere os dois lados de cada corte, então mexer num e esquecer o outro quebra.
+
+- `MedalsCard` (client) mostra a família como **uma** medalha, no maior nível conquistado ("2/4"), e as
+  "Próximas" viram o degrau seguinte com barra ("Faltam 12 aulas"), medida no trecho entre os níveis.
+  Os valores vêm de `computeStudentMedalStats` (os mesmos números que concedem a medalha) via
+  `familyValues`; se a leitura falhar a Liga abre sem barras.
+- **Raridade** ("X% dos alunos da arena têm") é lida **sob demanda**, ao tocar na medalha
+  (`loadMedalRarity`: duas contagens `head`, escopo = academia ativa da sessão) e some abaixo de
+  `MIN_RARITY_BASE` (20) alunos ativos: 1 de 4 alunos seria "25%". Quem tem a medalha nunca aparece como
+  0%. O detalhe abre **na página**, não em folha `fixed` (a Liga mora no `PullToRefresh`).
+- Não há data por nível além da `earned_at` de cada medalha. Se quiserem "conquistada em..." por nível
+  de uma medalha única, é coluna nova (`tier_reached`/`tier_at`) e migração própria. "N amigos têm" fica
+  de fora: não existe grafo de amigos. Medalha continua **sem ponto**.
+- Bancada: bloco `liga-medalhas`.
+
 ### Perfil do aluno em lista (`/perfil`)
 
 A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e

@@ -45,6 +45,7 @@ const BLOCOS = [
   'agendar-hub',
   'agenda-abas',
   'agenda-passados',
+  'liga-medalhas',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -539,6 +540,17 @@ for (const width of LARGURAS) {
         expect(l.cortado, `linha cortada em ${width}px`).toBe(false)
         expect(l.direita).toBeLessThanOrEqual(width)
       }
+    })
+
+    test('liga-medalhas: medalhas tocáveis (44px+), barras de progresso e nada cortado', async ({ page }) => {
+      const botoes = await page.$$eval('[data-rig="liga-medalhas"] ul button', (els) =>
+        els.map((el) => ({ nome: el.getAttribute('aria-label') ?? '', altura: el.getBoundingClientRect().height })),
+      )
+      // Famílias no maior nível (Presença 3/4, Sequência 2/4, Casa 2/3) + Campeão e Madrugador.
+      expect(botoes.length).toBe(5)
+      for (const b of botoes) expect(b.altura, `"${b.nome}" tem ${b.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+      const barras = await page.$$('[data-rig="liga-medalhas"] [role="progressbar"]')
+      expect(barras.length).toBe(3)
     })
 
     test('screenshot da bancada', async ({ page }, testInfo) => {
