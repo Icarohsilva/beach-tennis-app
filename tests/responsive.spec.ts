@@ -51,6 +51,11 @@ const BLOCOS = [
   'duelos-dupla',
   'duelos-confrontos',
   'perfil-lista',
+  'torneio-abas',
+  'agendar-hub',
+  'agenda-abas',
+  'agenda-passados',
+  'liga-medalhas',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -486,7 +491,7 @@ for (const width of LARGURAS) {
           }
         }),
       )
-      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(14)
+      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(15)
       for (const a of alvos) {
         expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
         expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
@@ -496,6 +501,90 @@ for (const width of LARGURAS) {
       const linhas = await linhasDeTexto(page, '[data-rig="perfil-lista"] a span span')
       expect(linhas.length).toBeGreaterThan(0)
       linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('torneio-abas: três abas de 44px+, rótulo em uma linha, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="torneio-abas"] nav a', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: el.textContent ?? '', altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'abas encontradas').toBe(3)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      // Linhas do TEXTO (Range), não da caixa: o `min-h-[44px]` da aba faz height/line-height dar 2.
+      const linhas = await page.$$eval('[data-rig="torneio-abas"] nav a', (els) =>
+        els.map((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size
+        }),
+      )
+      linhas.forEach((n, i) => expect(n, `aba #${i} ocupa ${n} linhas em ${width}px`).toBe(1))
+    })
+
+    test('agendar-hub: linhas de 44px+, texto em até 2 linhas, nada cortado', async ({ page }) => {
+      const alvos = await page.$$eval('[data-rig="agendar-hub"] section a, [data-rig="agendar-hub"] section button', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { texto: (el.textContent ?? '').slice(0, 30), altura: r.height, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(alvos.length, 'linhas do painel (Aula, Day use, Torneio)').toBe(3)
+      for (const a of alvos) {
+        expect(a.altura, `"${a.texto}" tem ${a.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
+      }
+      const linhas = await linhasDeTexto(page, '[data-rig="agendar-hub"] section a span span, [data-rig="agendar-hub"] section button span span')
+      expect(linhas.length).toBeGreaterThan(0)
+      linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('agenda-abas: três vistas lado a lado, uma linha cada, nada cortado', async ({ page }) => {
+      const abas = await page.$$eval('[data-rig="agenda-abas"] [role="tab"]', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const tops = new Set(Array.from(range.getClientRects()).map((c) => Math.round(c.top)))
+          return { texto: el.textContent ?? '', direita: r.right, linhas: tops.size, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(abas.length).toBe(3)
+      for (const a of abas) {
+        expect(a.linhas, `"${a.texto}" quebrou em ${width}px`).toBe(1)
+        expect(a.cortado, `"${a.texto}" cortada em ${width}px`).toBe(false)
+        expect(a.direita, `"${a.texto}" passa da tela em ${width}px`).toBeLessThanOrEqual(width)
+      }
+    })
+
+    test('agenda-passados: linhas de 56px+, nada cortado, desfecho visível', async ({ page }) => {
+      const linhas = await page.$$eval('[data-rig="agenda-passados"] li > div, [data-rig="agenda-passados"] li > a > div', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { altura: r.height, direita: r.right, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(linhas.length).toBe(3)
+      for (const l of linhas) {
+        expect(l.altura).toBeGreaterThanOrEqual(56)
+        expect(l.cortado, `linha cortada em ${width}px`).toBe(false)
+        expect(l.direita).toBeLessThanOrEqual(width)
+      }
+    })
+
+    test('liga-medalhas: medalhas tocáveis (44px+), barras de progresso e nada cortado', async ({ page }) => {
+      const botoes = await page.$$eval('[data-rig="liga-medalhas"] ul button', (els) =>
+        els.map((el) => ({ nome: el.getAttribute('aria-label') ?? '', altura: el.getBoundingClientRect().height })),
+      )
+      // Famílias no maior nível (Presença 3/4, Sequência 2/4, Casa 2/3) + Campeão e Madrugador.
+      expect(botoes.length).toBe(5)
+      for (const b of botoes) expect(b.altura, `"${b.nome}" tem ${b.altura}px em ${width}px`).toBeGreaterThanOrEqual(44)
+      const barras = await page.$$('[data-rig="liga-medalhas"] [role="progressbar"]')
+      expect(barras.length).toBe(3)
     })
 
     test('screenshot da bancada', async ({ page }, testInfo) => {

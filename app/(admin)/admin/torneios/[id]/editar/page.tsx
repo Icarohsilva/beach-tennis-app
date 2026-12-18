@@ -11,6 +11,7 @@ import { TournamentPrizesCard } from './TournamentPrizesCard'
 import { TournamentPairGendersCard } from './TournamentPairGendersCard'
 import { TournamentShirtsCard } from './TournamentShirtsCard'
 import { TournamentLevelCard } from './TournamentLevelCard'
+import { parseLevelLock } from '@/lib/niveis/levelLock'
 import { TournamentCourtsCard } from './TournamentCourtsCard'
 import { listSpaces } from '@/features/espacos/queries'
 import { TournamentDrawRulesCard } from './TournamentDrawRulesCard'
@@ -27,7 +28,7 @@ export default async function EditarTorneioPage({ params }: PageProps) {
 
   const { data: tournament } = await adminClient
     .from('tournaments')
-    .select('id, name, date, description, rules, venue, start_time, registration_deadline, event_id, allowed_pair_genders, participant_type, shirt_sizes_enabled, shirt_names_enabled, level, sport, format, draw_no_male_pairs, draw_same_type, court_numbers, end_time')
+    .select('id, name, date, description, rules, venue, start_time, registration_deadline, event_id, allowed_pair_genders, participant_type, shirt_sizes_enabled, shirt_names_enabled, level, level_lock, status, sport, format, draw_no_male_pairs, draw_same_type, court_numbers, end_time')
     .eq('id', params.id)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -137,6 +138,8 @@ export default async function EditarTorneioPage({ params }: PageProps) {
       <TournamentLevelCard
         tournamentId={params.id}
         initialLevel={(tournament.level as StudentLevel | null) ?? 'iniciante'}
+        initialLock={parseLevelLock(tournament.level_lock)}
+        lockEditable={tournament.status === 'draft' || tournament.status === 'open'}
         sport={(tournament.sport as string | null) ?? null}
       />
 

@@ -5,7 +5,9 @@ import { redirect } from 'next/navigation'
 import { createClient, createAdminClient, getActiveMembership, getActiveOrgId, getAuthUser, getMemberships } from '@/lib/supabase/server'
 import { hasStudentAccess } from '@/lib/org/activeOrg'
 import { brtToday } from '@/lib/utils/gridSchedule'
+import { buildScheduleHub } from '@/lib/agenda/scheduleHub'
 import { AgendaView } from '@/features/agenda/AgendaView'
+import { getStudentHistory } from '@/features/agenda/historyQuery'
 import { getBookingContext, loadArenaAgenda, loadWeekAgendaSessions } from '@/features/agenda/studentAgendaQuery'
 import type { Gender } from '@/types'
 
@@ -23,12 +25,21 @@ export default async function AgendaPage() {
   const adminClient = createAdminClient()
   const today = brtToday(new Date())
 
-  const [membership, { data: profile }, context, arena] = await Promise.all([
+  const [membership, { data: profile }, context, arena, { count: dayUseCount }, history] = await Promise.all([
     getActiveMembership(),
     supabase.from('profiles').select('gender').eq('id', user.id).single(),
     getBookingContext(adminClient, { orgId, userId: user.id, today }),
     loadArenaAgenda(adminClient, { orgId, userId: user.id, today }),
+    // O hub só oferece Day use quando há data futura ativa: oferecer sem ter levaria a uma tela vazia.
+    adminClient
+      .from('dayuse_slots')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', orgId)
+      .eq('is_active', true)
+      .gte('date', today),
+    getStudentHistory(adminClient, { orgId, userId: user.id, today }),
   ])
+  const hub = buildScheduleHub({ dayUseAvailable: (dayUseCount ?? 0) > 0 })
 
   const sessions = await loadWeekAgendaSessions(
     { supabase, adminClient },
@@ -53,6 +64,8 @@ export default async function AgendaPage() {
         monthEvents={arena.monthEvents}
         currentMonth={arena.currentMonth}
         orgHolidays={arena.orgHolidays}
+        hub={hub}
+        history={history}
       />
     </div>
   )

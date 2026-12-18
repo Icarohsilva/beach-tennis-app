@@ -73,6 +73,9 @@ export async function getArenaExtras({
       admin
         .from('tournament_entries')
         .select('tournament_id')
+        // Só inscrição CONFIRMADA é compromisso: na fila de espera ou com vaga apenas oferecida o
+        // aluno ainda não tem jogo marcado, e pintar o dia dele de "meu" prometia o que não há.
+        .eq('entry_status', 'confirmed')
         .or(`player_id.eq.${userId},partner_id.eq.${userId}`)
         .in('tournament_id', part) as unknown as PromiseLike<{
         data: { tournament_id: string }[] | null

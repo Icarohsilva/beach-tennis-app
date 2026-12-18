@@ -13,6 +13,7 @@ import { conflictOutcome, findDateConflicts, type ConflictSummary } from '@/feat
 import { presentOrNull } from '@/lib/torneios/content'
 import { canonicalizePairGenders } from '@/lib/torneios/pairRules'
 import { shirtConfig, validateShirtName, validateShirtSize } from '@/lib/torneios/shirt'
+import { LEVEL_LOCKS } from '@/lib/niveis/levelLock'
 import { LEVEL_ORDER } from '@/lib/torneios/sportProfile'
 import type { Gender, PairGenders } from '@/types'
 
@@ -638,6 +639,43 @@ export async function updateTournamentLevel(
   revalidateTournament(tournamentId, eventSlug)
   return {}
 }
+
+/**
+ * Trava de categoria do torneio (lib/niveis/levelLock.ts). Só enquanto as inscrições ainda podem
+ * mudar (`draft`/`open`): travar depois de abertas deixaria inscritos que a regra recusaria hoje,
+ * e destravar com a chave sorteada não muda nada. A trava vale para as próximas inscrições; quem
+ * já está dentro continua (nada é cancelado por mudar a regra).
+ */
+export async function updateTournamentLevelLock(
+  tournamentId: string,
+  lock: string,
+): Promise<{ error?: string }> {
+  const ctx = await requireAdmin()
+  if ('error' in ctx) return ctx
+  const { orgId, adminClient } = ctx
+
+  if (!(LEVEL_LOCKS as readonly string[]).includes(lock)) return { error: 'Regra de nível inválida.' }
+
+  const { data: tournament } = await adminClient
+    .from('tournaments')
+    .select('id, status, event:tournament_events(slug)')
+    .eq('id', tournamentId)
+    .eq('organization_id', orgId)
+    .maybeSingle()
+  if (!tournament) return { error: 'Torneio não encontrado.' }
+  if (tournament.status !== 'draft' && tournament.status !== 'open') {
+    return { error: 'A trava de nível só pode mudar enquanto as inscrições não fecharam.' }
+  }
+
+  const { error } = await adminClient.from('tournaments').update({ level_lock: lock }).eq('id', tournamentId)
+  if (error) return { error: 'Erro ao salvar. Tente novamente.' }
+
+  const eventRaw = tournament.event as { slug: string } | { slug: string }[] | null
+  const eventSlug = Array.isArray(eventRaw) ? eventRaw[0]?.slug : eventRaw?.slug
+  revalidateTournament(tournamentId, eventSlug)
+  return {}
+}
+
 
 // ---------------------------------------------------------------------------
 // updateTournamentCourts

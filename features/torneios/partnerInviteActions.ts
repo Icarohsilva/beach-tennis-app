@@ -12,6 +12,7 @@ import { canonicalizePairGenders, canEnter, canPairUp, requiresKnownGender } fro
 import { findEntrantClash, clashMessage, selfPairError } from '@/lib/torneios/entryDuplicates'
 import { inviteState, inviteExpiry } from '@/lib/torneios/invite'
 import { shirtConfig, validateShirtName, validateShirtSize } from '@/lib/torneios/shirt'
+import { enforceLevelLock } from '@/features/niveis/enforceLevelLock'
 import { resolveRegistrationWindow } from '@/lib/torneios/registrationWindow'
 import { SOLD_OUT_MESSAGE } from '@/lib/torneios/waitlist'
 import { decideNewEntryStatus } from './waitlistPromotion'
@@ -85,6 +86,11 @@ export async function inviteTournamentPartner(
     const pairVerdict = canPairUp(myGender, input.gender, allowed)
     if (!pairVerdict.ok) return { error: pairVerdict.reason }
   }
+
+  // Trava de categoria: aqui só vale quem CONVIDA; o parceiro passa pela mesma régua ao aceitar,
+  // que é quando o nível dele é conhecido.
+  const lockVerdict = await enforceLevelLock(adminClient, { orgId, tournamentId, entrants: [{ userId: user.id }] })
+  if (!lockVerdict.ok) return { error: lockVerdict.error }
 
   // Duplicidade — mesmo cuidado de registerForTournament/registerExternal.
   const { data: existingRaw } = await adminClient
@@ -262,6 +268,10 @@ export async function acceptPartnerInvite(
   const allowed = canonicalizePairGenders((tournament.allowed_pair_genders as string[] | null) ?? [])
   const pairVerdict = canPairUp(registrantGender, myGender, allowed)
   if (!pairVerdict.ok) return { error: pairVerdict.reason }
+
+  // Trava de categoria para quem aceita (o nível de quem convidou já foi conferido no convite).
+  const lockVerdict = await enforceLevelLock(adminClient, { orgId, tournamentId, entrants: [{ userId: user.id }] })
+  if (!lockVerdict.ok) return { error: lockVerdict.error }
 
   // Duplicidade — a pessoa que aceita pode já estar noutra dupla do mesmo torneio.
   const { data: existingRaw } = await adminClient

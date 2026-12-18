@@ -1,9 +1,9 @@
 // app/(dashboard)/torneios/[id]/page.tsx
 // A página do torneio pelo lado do aluno.
 //
-// Ordem de leitura pensada para quem abre no meio do evento: onde eu jogo
-// agora, quem está ganhando, como está a chave, e só então a lista completa de
-// confrontos. Com o torneio em andamento a página se atualiza sozinha
+// Ordem de leitura pensada para quem abre no meio do evento: hero, onde eu jogo
+// agora (sempre visível) e três abas (?aba=): Sobre (inscrição, pagamento, pódio,
+// mural), Classificação (grupos e tabela) e Jogos (chave e lista completa). Com o torneio em andamento a página se atualiza sozinha
 // (LiveRefresher), então quem está na arquibancada vê o placar mudar.
 import { newEntryStatus, WAITLIST_SIGNUP_NOTICE } from '@/lib/torneios/waitlist'
 import { notFound, redirect } from 'next/navigation'
@@ -22,6 +22,8 @@ import { BracketView } from '@/features/torneios/BracketView'
 import { PodiumCard, type PodiumPlace } from '@/features/torneios/PodiumCard'
 import { LiveRefresher } from '@/features/torneios/LiveRefresher'
 import { ShareButton } from '@/features/torneios/ShareButton'
+import { TournamentTabs } from '@/features/torneios/TournamentTabs'
+import { resolveTournamentTab, tabEmptyText } from '@/lib/torneios/studentTabs'
 import { RegisterButton } from './RegisterButton'
 import { MyShirtCard } from '@/features/torneios/MyShirtCard'
 import { MyEntryPaymentCard } from '@/features/torneios/MyEntryPaymentCard'
@@ -53,9 +55,11 @@ function normalizeProf<T>(v: T | T[] | null): T | null {
 
 interface PageProps {
   params: { id: string }
+  searchParams?: { aba?: string | string[] }
 }
 
-export default async function TorneioDetailPage({ params }: PageProps) {
+export default async function TorneioDetailPage({ params, searchParams }: PageProps) {
+  const aba = resolveTournamentTab(searchParams?.aba)
   const supabase = createClient()
   const user = await getAuthUser()
   if (!user) redirect('/login')
@@ -102,7 +106,8 @@ export default async function TorneioDetailPage({ params }: PageProps) {
       .eq('tournament_id', params.id)
       .order('round', { ascending: true })
       .order('match_no', { ascending: true }),
-    getTournamentPhotos(orgId, params.id),
+    // O mural só aparece na aba Sobre: nas outras, a consulta de fotos é desperdício.
+    aba === 'sobre' ? getTournamentPhotos(orgId, params.id) : Promise.resolve([] as Awaited<ReturnType<typeof getTournamentPhotos>>),
   ])
 
   type EntryRow = {
@@ -333,6 +338,17 @@ export default async function TorneioDetailPage({ params }: PageProps) {
     played_at: m.played_at,
   })
 
+  // Aviso das abas sem conteúdo: a aba nunca fica em branco (regras em lib/torneios/studentTabs.ts).
+  const tabState = {
+    standingsHidden: Boolean(engine) && !standingsVisible({ format: t.format, status: t.status, isAdmin: false }),
+    hasStandings: standings.length > 0,
+    hasGroupTables: groupTables.length > 0,
+    hasMatches: matches.length > 0,
+    hasBracket: bracketColumns.length > 0,
+  }
+  const classificacaoVazia = tabEmptyText('classificacao', tabState)
+  const jogosVazio = tabEmptyText('jogos', tabState)
+
   return (
     // O provider guarda UM modal para a página inteira; as tabelas só pedem
     // para abri-lo pelo id do inscrito.
@@ -352,6 +368,25 @@ export default async function TorneioDetailPage({ params }: PageProps) {
         />
       </Reveal>
 
+      {/* ── Meu próximo jogo ────────────────────────────────────────────── */}
+      {myNextMatch && (
+        <Reveal step={2} as="section">
+          <SectionTitle icon={CalendarClock}>Seu próximo jogo</SectionTitle>
+          <MatchScoreCard
+            match={toScoreMatch(myNextMatch)}
+            currentUserId={user.id}
+            isAdmin={false}
+            scoreRule={scoreRule}
+            roundLabel={labelForRound(myNextMatch.round, myNextMatch.group_label)}
+          />
+        </Reveal>
+      )}
+
+      <TournamentTabs active={aba} />
+
+      {/* ── Aba Sobre ───────────────────────────────────────────────────── */}
+      {aba === 'sobre' && (
+        <>
       {/* ── Grupo do WhatsApp ─────────────────────────────────────────────
           Só para quem está inscrito: o link é o convite do grupo, e a página
           pública não mostra. A arena não consegue adicionar quem não está
@@ -429,20 +464,16 @@ export default async function TorneioDetailPage({ params }: PageProps) {
         </Reveal>
       )}
 
-      {/* ── Meu próximo jogo ────────────────────────────────────────────── */}
-      {myNextMatch && (
-        <Reveal step={2} as="section">
-          <SectionTitle icon={CalendarClock}>Seu próximo jogo</SectionTitle>
-          <MatchScoreCard
-            match={toScoreMatch(myNextMatch)}
-            currentUserId={user.id}
-            isAdmin={false}
-            scoreRule={scoreRule}
-            roundLabel={labelForRound(myNextMatch.round, myNextMatch.group_label)}
-          />
-        </Reveal>
+      <Reveal step={6}>
+        <PhotoGallery photos={photos} title="MURAL DO TORNEIO" />
+      </Reveal>
+        </>
       )}
 
+      {/* ── Aba Classificação ───────────────────────────────────────────── */}
+      {aba === 'classificacao' && (
+        <>
+          {classificacaoVazia && <EmptyNote>{classificacaoVazia}</EmptyNote>}
       {/* ── Fase de grupos ──────────────────────────────────────────────── */}
       {groupTables.length > 0 && (
         <Reveal step={3} as="section">
@@ -457,14 +488,6 @@ export default async function TorneioDetailPage({ params }: PageProps) {
         </Reveal>
       )}
 
-      {/* ── Chave ───────────────────────────────────────────────────────── */}
-      {bracketColumns.length > 0 && (
-        <Reveal step={3} as="section">
-          <SectionTitle icon={Swords}>{withGroups ? 'Mata-mata' : 'Chave'}</SectionTitle>
-          <BracketView columns={bracketColumns} />
-        </Reveal>
-      )}
-
       {/* ── Classificação ───────────────────────────────────────────────── */}
       {standings.length > 0 && (
         <Reveal step={4} as="section">
@@ -476,6 +499,21 @@ export default async function TorneioDetailPage({ params }: PageProps) {
             linkToProfile
             unit={scoreUnit(t.scoring_mode)}
           />
+        </Reveal>
+      )}
+
+        </>
+      )}
+
+      {/* ── Aba Jogos ───────────────────────────────────────────────────── */}
+      {aba === 'jogos' && (
+        <>
+          {jogosVazio && <EmptyNote>{jogosVazio}</EmptyNote>}
+      {/* ── Chave ───────────────────────────────────────────────────────── */}
+      {bracketColumns.length > 0 && (
+        <Reveal step={3} as="section">
+          <SectionTitle icon={Swords}>{withGroups ? 'Mata-mata' : 'Chave'}</SectionTitle>
+          <BracketView columns={bracketColumns} />
         </Reveal>
       )}
 
@@ -506,11 +544,18 @@ export default async function TorneioDetailPage({ params }: PageProps) {
         </Reveal>
       )}
 
-      <Reveal step={6}>
-        <PhotoGallery photos={photos} title="MURAL DO TORNEIO" />
-      </Reveal>
+        </>
+      )}
     </div>
     </ParticipantModalProvider>
+  )
+}
+
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return (
+    <Card>
+      <p className="text-sm text-slate-400">{children}</p>
+    </Card>
   )
 }
 

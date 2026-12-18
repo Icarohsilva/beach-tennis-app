@@ -39,6 +39,12 @@ import { buildAdminNav } from '@/lib/nav/adminNav'
 import { StudentBottomNav } from '@/components/nav/StudentBottomNav'
 import { buildStudentNav } from '@/lib/nav/studentNav'
 import { SettingsNavList } from '@/app/(admin)/admin/configuracoes/SettingsNavList'
+import { TournamentTabs } from '@/features/torneios/TournamentTabs'
+import { AgendaView } from '@/features/agenda/AgendaView'
+import { HistoryList } from '@/features/agenda/HistoryList'
+import { MedalsCard } from '@/features/liga/MedalsCard'
+import { ScheduleHub } from '@/features/agenda/ScheduleHub'
+import { buildScheduleHub } from '@/lib/agenda/scheduleHub'
 import { ProfileList } from '@/app/(dashboard)/perfil/ProfileList'
 import { buildProfileGroups, type ProfileSlug } from '@/lib/perfil/profileNav'
 import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
@@ -614,6 +620,54 @@ export default function BancadaResponsiva() {
             <SettingsNavList />
             <MovedNotice />
           </div>
+        </Bloco>
+
+        {/* Abas do torneio do aluno (Sobre · Classificação · Jogos): três rótulos em uma linha aos 320px. */}
+        <Bloco nome="torneio-abas">
+          <TournamentTabs active="classificacao" />
+        </Bloco>
+
+        {/* Painel "Agendar" da agenda do aluno, aberto, com todas as linhas. */}
+        <Bloco nome="agendar-hub">
+          <ScheduleHub groups={buildScheduleHub({ dayUseAvailable: true })} initialOpen />
+        </Bloco>
+
+        {/* Agenda com as três vistas (Semana, Mês, Passados) ao lado do título. */}
+        <Bloco nome="agenda-abas">
+          <AgendaView
+            todayISO="2026-12-16"
+            sessions={[]}
+            weekEvents={[]}
+            weekHolidays={{}}
+            monthEvents={[]}
+            currentMonth="2026-12"
+            orgHolidays={[]}
+            hub={[]}
+            history={[]}
+          />
+        </Bloco>
+
+        {/* "Passados" no pior caso: título de 60 letras, desfecho e modalidade longos, torneio sem hora. */}
+        <Bloco nome="agenda-passados">
+          <HistoryList
+            items={[
+              { id: 'a', kind: 'aula', date: '2026-12-10', start: '19:00:00', title: 'Beach tennis avançado de segunda e quarta com o professor Fulano de Tal', subtitle: 'Beach tennis', sport: 'beach_tennis', outcome: 'Presente', href: null },
+              { id: 'b', kind: 'torneio', date: '2026-12-06', start: null, title: 'Super 8 de Verão da Arena Orbi Beach Club e Amigos', subtitle: 'Beach tennis', sport: 'beach_tennis', outcome: 'Vice-campeão', href: '/torneios/x' },
+              { id: 'c', kind: 'dayuse', date: '2026-11-28', start: '08:00:00', title: 'Quadra 2 coberta', subtitle: '08:00 às 09:00', sport: null, outcome: 'Reservado', href: null },
+            ]}
+          />
+        </Bloco>
+
+        {/* Vitrine de medalhas: conquistadas (famílias com nível e soltas) e três objetivos com barra. */}
+        <Bloco nome="liga-medalhas">
+          <MedalsCard
+            sport="beach_tennis"
+            familyValues={{ aulas: 120, streak: 9, casa: 14, elogios_recebidos: 12, elogios_dados: 3 }}
+            medals={['aulas_10', 'aulas_50', 'aulas_100', 'streak_4', 'streak_8', 'casa_6m', 'casa_12m', 'torneio_vitoria', 'madrugador'].map((k) => ({
+              id: k, organization_id: 'o', student_id: 's', medal_key: k,
+              sport: k.startsWith('casa') ? null : 'beach_tennis', earned_at: '2026-12-01', seen_at: null,
+            }))}
+          />
         </Bloco>
 
         {/* Perfil em lista no pior caso: todas as seções, um rótulo de 40 letras e valores longos à direita. */}

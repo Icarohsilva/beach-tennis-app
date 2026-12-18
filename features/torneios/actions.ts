@@ -19,6 +19,7 @@ import { splitBySeed, winnerSlot } from '@/lib/torneios/bracket'
 import { isEntryCharged } from '@/lib/torneios/entryCharge'
 import { decideNewEntryStatus, expireStaleOffers } from './waitlistPromotion'
 import { shirtConfig, validateShirtName, validateShirtSize, type ShirtSize } from '@/lib/torneios/shirt'
+import { enforceLevelLock } from '@/features/niveis/enforceLevelLock'
 import { getConnectedMpToken } from '@/lib/billing/gatewayAccounts'
 import { scoreRuleFrom, validateMatchScore } from '@/lib/torneios/matchScore'
 import {
@@ -329,6 +330,18 @@ export async function registerForTournament(
     partnerGender,
   })
   if (!verdict.ok) return { error: verdict.reason ?? 'Inscrição não permitida nesta categoria.' }
+
+  // Trava de categoria (opcional por torneio): erro de elegibilidade, como o de gênero acima,
+  // então vem antes de camisa, vaga e cobrança.
+  const lockVerdict = await enforceLevelLock(adminClient, {
+    orgId,
+    tournamentId,
+    entrants: [
+      { userId: user.id },
+      ...(partnerId ? [{ userId: partnerId, name: profileById.get(partnerId)?.full_name ?? 'Seu parceiro' }] : []),
+    ],
+  })
+  if (!lockVerdict.ok) return { error: lockVerdict.error }
 
   // Camisa: exigida só quando o torneio pede. Validado ANTES da capacidade e da
   // cobrança porque é erro de formulário — barrar depois de ocupar vaga ou de
@@ -1623,6 +1636,15 @@ export async function registerExternal(
     myGender,
   })
   if (!verdict.ok) return { error: verdict.reason ?? 'Inscrição não permitida nesta categoria.' }
+
+  // Trava de categoria: o atleta avulso acabou de ganhar a membership acima, com o nível padrão
+  // (iniciante) até a arena avaliá-lo, e é por esse nível que a trava o julga.
+  const lockVerdict = await enforceLevelLock(adminClient, {
+    orgId: tournamentOrgId,
+    tournamentId,
+    entrants: [{ userId: user.id }],
+  })
+  if (!lockVerdict.ok) return { error: lockVerdict.error }
 
   // Checar duplicidade nos dois lados — o mesmo cuidado de registerForTournament:
   // esta pessoa pode já ter sido escrita como partner_id em outra inscrição.

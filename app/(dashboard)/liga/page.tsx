@@ -29,6 +29,8 @@ import { getFeedData } from '@/features/comunidade/feed'
 import { MedalsCard } from '@/features/liga/MedalsCard'
 import { MedalCelebration, type CelebratedMedal } from '@/features/liga/MedalCelebration'
 import { MEDAL_BY_KEY } from '@/lib/liga/medals'
+import { familyValues } from '@/lib/liga/medalTiers'
+import { computeStudentMedalStats } from '@/features/liga/medals'
 import { sportLabel } from '@/lib/arenas/sports'
 import { LigaHero } from '@/features/liga/LigaHero'
 import { Reveal } from '@/components/ui/Reveal'
@@ -130,7 +132,7 @@ export default async function LigaPage({
     ? (searchParams.esporte as string)
     : sports[0]
 
-  const [view, history, medals, kudos, peers, feed, photos, prizeView, membershipRow] =
+  const [view, history, medals, kudos, peers, feed, photos, prizeView, membershipRow, medalStats] =
     await Promise.all([
       getLigaView(orgId, user.id, season, activeSport, settings.cuts),
       getSeasonHistory(orgId, user.id, activeSport),
@@ -146,7 +148,13 @@ export default async function LigaPage({
         .eq('user_id', user.id)
         .eq('organization_id', orgId)
         .maybeSingle(),
+      // O progresso das famílias ("faltam 12 aulas") sai dos mesmos números que concedem a medalha.
+      // Falha aqui não derruba a Liga: a vitrine só perde as barras.
+      computeStudentMedalStats(createAdminClient(), orgId, user.id).catch(() => null),
     ])
+  const medalFamilyValues = medalStats
+    ? familyValues(medalStats.bySport.get(activeSport) ?? null, medalStats.global)
+    : {}
 
   // Só admin fixa post no mural. O papel é por-academia, então vem da membership.
   const isAdmin = (membershipRow.data as { role: string } | null)?.role === 'admin'
@@ -213,7 +221,7 @@ export default async function LigaPage({
               <SeasonHistory rows={history} />
             </Reveal>
             <Reveal step={6}>
-              <MedalsCard medals={medals} sport={activeSport} />
+              <MedalsCard medals={medals} sport={activeSport} familyValues={medalFamilyValues} />
             </Reveal>
             <Reveal step={7}>
               <KudosCard

@@ -900,6 +900,89 @@ Mesmo desenho do admin, com **um modelo só**, [lib/nav/studentNav.ts](lib/nav/s
   "Ver meu perfil" visíveis, só a grade rolando, ancestrais do Ajuda sem `transform`/`filter`, e a
   pílula de no máximo 448px e centrada a 1280px.
 
+### Agendar e torneio em abas (aluno)
+
+Fase A do pacote "resposta à nova Letzplay" ([spec](docs/superpowers/specs/2026-12-17-pacote-letz-design.md),
+plano `docs/superpowers/plans/2026-12-17-pacote-letz-fase-a.md`).
+
+- **Hub "Agendar"** na `/agenda` (`features/agenda/ScheduleHub.tsx`, linhas em
+  [lib/agenda/scheduleHub.ts](lib/agenda/scheduleHub.ts)): atalho para onde cada coisa já se agenda
+  (Aula → semana, Day use, Torneio). É painel **inline**, não folha `fixed`: a página mora dentro do
+  `PullToRefresh`, cujo `transform` vira o bloco de contenção de todo `fixed`, e um portal perderia as
+  variáveis `--brand-*`. **`/agendar` continua redirecionando para `/home`**: o hub não é uma segunda
+  porta. Só oferece o que a arena tem (Day use só com data futura ativa; grupo vazio some; nada de
+  "em breve"). Linha nova entra no modelo.
+- **Torneio do aluno em abas** (`/torneios/[id]?aba=`): Sobre (inscrição, pagamento, pódio, mural),
+  Classificação (grupos e tabela) e Jogos (chave e confrontos); "Seu próximo jogo" fica acima das abas.
+  Modelo em [lib/torneios/studentTabs.ts](lib/torneios/studentTabs.ts): `?aba=` desconhecida cai em
+  Sobre, e aba sem conteúdo mostra aviso (`tabEmptyText`), nunca fica em branco. A classificação do
+  Super segue escondida até encerrar (`standingsVisible`): a aba mostra o aviso, não a tabela. As fotos
+  só são buscadas na aba Sobre.
+- Bancada: blocos `torneio-abas` (três rótulos em uma linha, 44px) e `agendar-hub` (painel aberto).
+
+### Agenda unificada e "Passados" (aluno)
+
+Fase B do pacote Letz. A `/agenda` já juntava aula, day use e torneio (`getArenaExtras`); o que faltava
+era o **histórico** e a régua do "meu".
+
+- **"Meu" torneio é inscrição CONFIRMADA** (`entry_status = 'confirmed'`): fila de espera e vaga só
+  oferecida não são compromisso, e pintar o dia do aluno de "meu" prometia jogo que não existe.
+- **Vista "Passados"** (terceira aba de `AgendaView`): presença em aula, day use confirmado e torneio com
+  inscrição confirmada, dos últimos 180 dias e nunca antes de `ATTENDANCE_TRACKING_START` (a presença
+  anterior não foi conferida). Leitura em `features/agenda/historyQuery.ts`, ordem e agrupamento por mês
+  em [lib/agenda/history.ts](lib/agenda/history.ts) (puro e testado); torneio encerrado mostra a
+  colocação gravada no fechamento (`winner{1,2,3}_id`/`_partner_id`), os demais "Participou". Não há jogo
+  avulso: depende de amistoso, que está fora do pacote. O hub Agendar some nessa aba.
+- A página lê o histórico em toda abertura (3 consultas pequenas, teto natural por aluno): a aba é estado
+  de cliente, então não dá para buscar só ao abrir. Se pesar, mova para `?vista=`.
+- Bancada: blocos `agenda-abas` (3 vistas em uma linha a 320px) e `agenda-passados`.
+
+### Medalhas com nível e raridade (Liga)
+
+Fase C do pacote Letz, **sem migração**. O catálogo já tem uma medalha por corte (10/50/100/250 aulas,
+cada uma com linha própria em `liga_medals`), então o "nível" é só o agrupamento delas em **famílias**
+([lib/liga/medalTiers.ts](lib/liga/medalTiers.ts): Presença, Sequência, Tempo de casa e os dois de elogio):
+nível = quantos cortes o aluno já passou. O corte da família repete o do `check` do catálogo; o teste
+confere os dois lados de cada corte, então mexer num e esquecer o outro quebra.
+
+- `MedalsCard` (client) mostra a família como **uma** medalha, no maior nível conquistado ("2/4"), e as
+  "Próximas" viram o degrau seguinte com barra ("Faltam 12 aulas"), medida no trecho entre os níveis.
+  Os valores vêm de `computeStudentMedalStats` (os mesmos números que concedem a medalha) via
+  `familyValues`; se a leitura falhar a Liga abre sem barras.
+- **Raridade** ("X% dos alunos da arena têm") é lida **sob demanda**, ao tocar na medalha
+  (`loadMedalRarity`: duas contagens `head`, escopo = academia ativa da sessão) e some abaixo de
+  `MIN_RARITY_BASE` (20) alunos ativos: 1 de 4 alunos seria "25%". Quem tem a medalha nunca aparece como
+  0%. O detalhe abre **na página**, não em folha `fixed` (a Liga mora no `PullToRefresh`).
+- Não há data por nível além da `earned_at` de cada medalha. Se quiserem "conquistada em..." por nível
+  de uma medalha única, é coluna nova (`tier_reached`/`tier_at`) e migração própria. "N amigos têm" fica
+  de fora: não existe grafo de amigos. Medalha continua **sem ponto**.
+- Bancada: bloco `liga-medalhas`.
+
+### Nivelamento: avaliação técnica e trava de categoria
+
+Fase D do pacote Letz ([spec](docs/superpowers/specs/2026-12-18-nivelamento-design.md)). **A migração
+`20261218120000_student_assessments_and_level_lock.sql` tem de ir para o banco ANTES do deploy**: a ficha do
+aluno, `/perfil/avaliacao` e o card do torneio leem `student_assessments` e `tournaments.level_lock` sem plano B.
+`npm run test:sql` aplica a migração (`tests/sql/assessments.test.sql`: CHECKs e RLS como `authenticated`).
+
+- **Avaliação** (`student_assessments`): uma linha por avaliação, nunca sobrescrita. Notas 1–5 por
+  habilidade da família do esporte ([lib/niveis/skills.ts](lib/niveis/skills.ts), em código como as medalhas).
+  Escrita **só** por `saveAssessment` (`requireAdmin`: dono e professor; service role, a tabela não tem policy de
+  escrita) e RLS de leitura para o próprio aluno e os admins da academia. Salvar com `level_set` também grava
+  `memberships.level` na mesma ação. O aluno lê em Perfil › Minha avaliação (`avaliacao`; dependente não vê
+  na v1); o admin na ficha, em "Avaliação técnica" (`AssessmentForm` + `AssessmentList`).
+- **Trava de categoria** (`tournaments.level_lock`: `none | exact | at_or_below | at_or_above`, CHECK em texto,
+  não enum): opcional por torneio, **nasce `none`**, e só muda com o torneio em `draft`/`open`
+  (`updateTournamentLevelLock`). O gating por nível tinha sido removido em 2026-07-09; aqui só volta por
+  escolha do admin. A regra pura é [lib/niveis/levelLock.ts](lib/niveis/levelLock.ts); `enforceLevelLock`
+  ([features/niveis/enforceLevelLock.ts](features/niveis/enforceLevelLock.ts)) lê o torneio e as memberships e
+  é chamada em `registerForTournament`, `registerExternal`, convite e aceite de dupla. Os dois da dupla passam.
+  **Os caminhos do admin não aplicam a trava** (inscrever por fora, colocar da fila, importar, mudar de
+  categoria): o aviso com confirmação ficou para depois, porque o painel cria a conta antes de saber o nível.
+  Escritor novo de inscrição **feito para o aluno** entra nesta lista, ao lado de `validateShirtSize`.
+- Bancada: não há bloco novo (a lista de avaliação reusa o desenho de cartões do Perfil); o formulário usa
+  `grid-cols-1 xs:grid-cols-2` e alvos de 44px.
+
 ### Duelos (`/liga/duelos`)
 
 Desafio entre jogadores de **qualquer arena ou de nenhuma**: simples, dupla e mista, ranking próprio

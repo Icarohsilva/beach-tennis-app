@@ -4,7 +4,7 @@
 
 export type ProfileSlug =
   | 'dados' | 'seguranca' | 'notificacoes' | 'genero' | 'saude'
-  | 'plano' | 'pagamentos' | 'frequencia' | 'esportes' | 'liga' | 'ferias' | 'parceiro' | 'dependentes'
+  | 'plano' | 'pagamentos' | 'frequencia' | 'avaliacao' | 'esportes' | 'liga' | 'ferias' | 'parceiro' | 'dependentes'
   | 'agenda'
 
 export interface ProfileFlags {
@@ -42,6 +42,7 @@ const DEFS: Def[] = [
   { group: 'Treino e plano', slug: 'plano', label: 'Plano e créditos', hint: 'Seu plano e créditos extras' },
   { group: 'Treino e plano', slug: 'pagamentos', label: 'Pagamentos', hint: 'Histórico de cobranças', applies: (f) => !f.hasPartner },
   { group: 'Treino e plano', slug: 'frequencia', label: 'Minha frequência', hint: 'Treinos no mês e no ano' },
+  { group: 'Treino e plano', slug: 'avaliacao', label: 'Minha avaliação', hint: 'Notas do professor e seu nível', applies: (f) => !f.isDependent },
   { group: 'Treino e plano', slug: 'esportes', label: 'Meus esportes', hint: 'De quais rankings você participa' },
   { group: 'Treino e plano', slug: 'liga', label: 'Liga', hint: 'Privacidade no ranking' },
   { group: 'Treino e plano', slug: 'ferias', label: 'Férias', hint: 'Pausar a cobrança por um período' },
