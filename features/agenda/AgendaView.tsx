@@ -10,6 +10,8 @@ import type { AgendaSession } from '@/features/home/agendaTypes'
 import type { ArenaEvent } from '@/lib/home/arenaAgenda'
 import type { HolidayMap } from '@/lib/aulas/holidays'
 import { ScheduleHub } from './ScheduleHub'
+import { HistoryList } from './HistoryList'
+import type { HistoryItem } from '@/lib/agenda/history'
 import type { HubGroup } from '@/lib/agenda/scheduleHub'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { cn } from '@/lib/utils/cn'
@@ -23,16 +25,18 @@ interface Props {
   currentMonth: string
   orgHolidays: { date: string; name: string }[]
   hub: HubGroup[]
+  history: HistoryItem[]
 }
 
-type Vista = 'semana' | 'mes'
+type Vista = 'semana' | 'mes' | 'passados'
 
 const TABS: { id: Vista; label: string }[] = [
   { id: 'semana', label: 'Semana' },
   { id: 'mes', label: 'Mês' },
+  { id: 'passados', label: 'Passados' },
 ]
 
-export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, monthEvents, currentMonth, orgHolidays, hub }: Props) {
+export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, monthEvents, currentMonth, orgHolidays, hub, history }: Props) {
   const [vista, setVista] = useState<Vista>('semana')
 
   return (
@@ -52,7 +56,7 @@ export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, month
               aria-selected={vista === t.id}
               onClick={() => setVista(t.id)}
               className={cn(
-                'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
+                'rounded-full px-3 py-1.5 text-sm font-semibold transition-colors',
                 vista === t.id ? 'bg-brand-500/20 text-brand-400 ring-1 ring-brand-500/30' : 'text-slate-400 hover:text-white',
               )}
             >
@@ -62,9 +66,12 @@ export function AgendaView({ todayISO, sessions, weekEvents, weekHolidays, month
         </div>
       </div>
 
-      <ScheduleHub groups={hub} onPickWeek={() => setVista('semana')} />
+      {/* O hub marca o que vem aí; no histórico ele só atrapalharia. */}
+      {vista !== 'passados' && <ScheduleHub groups={hub} onPickWeek={() => setVista('semana')} />}
 
-      {vista === 'semana' ? (
+      {vista === 'passados' ? (
+        <HistoryList items={history} />
+      ) : vista === 'semana' ? (
         sessions.length > 0 || weekEvents.length > 0 ? (
           <ArenaWeek todayISO={todayISO} sessions={sessions} events={weekEvents} holidays={weekHolidays} />
         ) : (

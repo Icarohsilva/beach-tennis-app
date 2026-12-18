@@ -7,6 +7,7 @@ import { hasStudentAccess } from '@/lib/org/activeOrg'
 import { brtToday } from '@/lib/utils/gridSchedule'
 import { buildScheduleHub } from '@/lib/agenda/scheduleHub'
 import { AgendaView } from '@/features/agenda/AgendaView'
+import { getStudentHistory } from '@/features/agenda/historyQuery'
 import { getBookingContext, loadArenaAgenda, loadWeekAgendaSessions } from '@/features/agenda/studentAgendaQuery'
 import type { Gender } from '@/types'
 
@@ -24,7 +25,7 @@ export default async function AgendaPage() {
   const adminClient = createAdminClient()
   const today = brtToday(new Date())
 
-  const [membership, { data: profile }, context, arena, { count: dayUseCount }] = await Promise.all([
+  const [membership, { data: profile }, context, arena, { count: dayUseCount }, history] = await Promise.all([
     getActiveMembership(),
     supabase.from('profiles').select('gender').eq('id', user.id).single(),
     getBookingContext(adminClient, { orgId, userId: user.id, today }),
@@ -36,6 +37,7 @@ export default async function AgendaPage() {
       .eq('organization_id', orgId)
       .eq('is_active', true)
       .gte('date', today),
+    getStudentHistory(adminClient, { orgId, userId: user.id, today }),
   ])
   const hub = buildScheduleHub({ dayUseAvailable: (dayUseCount ?? 0) > 0 })
 
@@ -63,6 +65,7 @@ export default async function AgendaPage() {
         currentMonth={arena.currentMonth}
         orgHolidays={arena.orgHolidays}
         hub={hub}
+        history={history}
       />
     </div>
   )

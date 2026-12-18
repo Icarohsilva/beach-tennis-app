@@ -822,6 +822,23 @@ plano `docs/superpowers/plans/2026-12-17-pacote-letz-fase-a.md`).
   só são buscadas na aba Sobre.
 - Bancada: blocos `torneio-abas` (três rótulos em uma linha, 44px) e `agendar-hub` (painel aberto).
 
+### Agenda unificada e "Passados" (aluno)
+
+Fase B do pacote Letz. A `/agenda` já juntava aula, day use e torneio (`getArenaExtras`); o que faltava
+era o **histórico** e a régua do "meu".
+
+- **"Meu" torneio é inscrição CONFIRMADA** (`entry_status = 'confirmed'`): fila de espera e vaga só
+  oferecida não são compromisso, e pintar o dia do aluno de "meu" prometia jogo que não existe.
+- **Vista "Passados"** (terceira aba de `AgendaView`): presença em aula, day use confirmado e torneio com
+  inscrição confirmada, dos últimos 180 dias e nunca antes de `ATTENDANCE_TRACKING_START` (a presença
+  anterior não foi conferida). Leitura em `features/agenda/historyQuery.ts`, ordem e agrupamento por mês
+  em [lib/agenda/history.ts](lib/agenda/history.ts) (puro e testado); torneio encerrado mostra a
+  colocação gravada no fechamento (`winner{1,2,3}_id`/`_partner_id`), os demais "Participou". Não há jogo
+  avulso: depende de amistoso, que está fora do pacote. O hub Agendar some nessa aba.
+- A página lê o histórico em toda abertura (3 consultas pequenas, teto natural por aluno): a aba é estado
+  de cliente, então não dá para buscar só ao abrir. Se pesar, mova para `?vista=`.
+- Bancada: blocos `agenda-abas` (3 vistas em uma linha a 320px) e `agenda-passados`.
+
 ### Perfil do aluno em lista (`/perfil`)
 
 A página única de 15 seções empilhadas virou lista agrupada que abre uma tela por seção. Modelo puro e

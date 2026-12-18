@@ -43,6 +43,8 @@ const BLOCOS = [
   'perfil-lista',
   'torneio-abas',
   'agendar-hub',
+  'agenda-abas',
+  'agenda-passados',
 ] as const
 
 /** iPhone SE: o celular mais baixo que o deck da Retrospectiva atende. */
@@ -504,6 +506,39 @@ for (const width of LARGURAS) {
       const linhas = await linhasDeTexto(page, '[data-rig="agendar-hub"] section a span span, [data-rig="agendar-hub"] section button span span')
       expect(linhas.length).toBeGreaterThan(0)
       linhas.forEach((n, i) => expect(n, `texto #${i} ocupa ${n} linhas em ${width}px`).toBeLessThanOrEqual(2))
+    })
+
+    test('agenda-abas: três vistas lado a lado, uma linha cada, nada cortado', async ({ page }) => {
+      const abas = await page.$$eval('[data-rig="agenda-abas"] [role="tab"]', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const tops = new Set(Array.from(range.getClientRects()).map((c) => Math.round(c.top)))
+          return { texto: el.textContent ?? '', direita: r.right, linhas: tops.size, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(abas.length).toBe(3)
+      for (const a of abas) {
+        expect(a.linhas, `"${a.texto}" quebrou em ${width}px`).toBe(1)
+        expect(a.cortado, `"${a.texto}" cortada em ${width}px`).toBe(false)
+        expect(a.direita, `"${a.texto}" passa da tela em ${width}px`).toBeLessThanOrEqual(width)
+      }
+    })
+
+    test('agenda-passados: linhas de 56px+, nada cortado, desfecho visível', async ({ page }) => {
+      const linhas = await page.$$eval('[data-rig="agenda-passados"] li > div, [data-rig="agenda-passados"] li > a > div', (els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect()
+          return { altura: r.height, direita: r.right, cortado: el.scrollWidth > el.clientWidth + 1 }
+        }),
+      )
+      expect(linhas.length).toBe(3)
+      for (const l of linhas) {
+        expect(l.altura).toBeGreaterThanOrEqual(56)
+        expect(l.cortado, `linha cortada em ${width}px`).toBe(false)
+        expect(l.direita).toBeLessThanOrEqual(width)
+      }
     })
 
     test('screenshot da bancada', async ({ page }, testInfo) => {

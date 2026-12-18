@@ -16,6 +16,7 @@ const base = {
   currentMonth: '2026-12',
   orgHolidays: [],
   hub: [],
+  history: [],
 }
 const evento = { id: 'e1' } as never
 const aula = { id: 's1' } as never
@@ -47,5 +48,18 @@ describe('AgendaView', () => {
     expect(screen.queryByTestId('semana')).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Mês' }))
     expect(screen.getByText('Nada marcado neste mês')).toBeInTheDocument()
+  })
+
+  it('Passados mostra o histórico e esconde o hub Agendar', () => {
+    const hub = [{ title: 'Evolua', rows: [{ key: 'aula', label: 'Aula', hint: 'x', action: { kind: 'week' }, icon: 'calendar' }] }] as never
+    const item = {
+      id: 'aula:1', kind: 'aula', date: '2026-12-10', start: '08:00:00', title: 'Beach tennis',
+      subtitle: null, sport: null, outcome: 'Presente', href: null,
+    } as never
+    render(<AgendaView {...base} hub={hub} history={[item]} />)
+    expect(screen.getByRole('button', { name: /Agendar/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Passados' }))
+    expect(screen.getByText('Presente')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Agendar/ })).toBeNull()
   })
 })
