@@ -10,15 +10,18 @@
 //   {
 //     "type": "CHECK_IN_CREATED",
 //     "endpoint": "https://.../webhook_confirmations/<token>",
-//     "check_in": { "started_at": "2026-12-07T14:30:00-03:00", ... },
+//     "check_in": { "started_at": "2024-08-07T17:54:16.271-03:00",
+//                   "plan_code": "...", "expires_at": "<started_at + 90 min>" },
 //     "place": { "place": "<uuid>", "name": "...", "code": "..." },
-//     "user": { "name": "...", "code": "<id do membro>", ... }
+//     "user": { "name": "...", "email": "...", "phone": "...",
+//               "document_number": "<CPF>", "document_type": "cpf",
+//               "code": "EQ2B3FBK" }
 //   }
 //
-// ASSUNÇÃO A VERIFICAR no primeiro evento real (a doc de ajuda lista os campos
-// em prosa, não um JSON de exemplo): usamos `user.code` como ID estável do
-// membro — equivalente ao unique_token da Wellhub — e não `document_number`
-// (CPF), que é dado sensível e não deveria circular como identificador.
+// Exemplo conferido em dev.totalpass.com/reference/checkinvalidatecheckin
+// (18/12/2026). Usamos `user.code` como ID estável do membro (o equivalente
+// ao unique_token da Wellhub) e não `document_number` (CPF), que é dado
+// sensível e não deveria circular como identificador.
 
 export interface CanonicalCheckinEvent {
   kind: 'checkin'

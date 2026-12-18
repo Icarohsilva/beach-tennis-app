@@ -78,7 +78,7 @@ const ITEMS: AdminNavItem[] = [
   { href: '/admin/aluguel', label: 'Aluguel de quadras', area: 'aluguel', group: 'operacao', icon: 'wallet', needsCourts: true },
   { href: '/admin/financeiro', label: 'Financeiro', area: 'financeiro', group: 'negocio', icon: 'wallet', tour: 'tour-admin-financeiro', children: FINANCEIRO_TABS },
   { href: '/admin/relatorios', label: 'Relatórios', area: 'relatorios', group: 'negocio', icon: 'chart' },
-  { href: '/admin/wellhub', label: 'Controle Wellhub', area: 'wellhub', group: 'negocio', icon: 'heart' },
+  { href: '/admin/wellhub', label: 'Parceiros', area: 'wellhub', group: 'negocio', icon: 'heart' },
   { href: '/admin/torneios', label: 'Torneios', area: 'torneios', group: 'comunidade', icon: 'trophy', tour: 'tour-admin-torneios' },
   { href: '/admin/liga', label: 'Liga', area: 'liga', group: 'comunidade', icon: 'medal' },
   { href: '/admin/retrospectiva', label: 'Retrospectiva', area: 'retrospectiva', group: 'comunidade', icon: 'sparkles' },

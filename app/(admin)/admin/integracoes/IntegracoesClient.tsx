@@ -1,30 +1,26 @@
 'use client'
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { EmptyState } from '@/components/ui/EmptyState'
 import { CollapsibleCard } from '@/components/ui/CollapsibleCard'
 import { WhatsAppButton } from '@/components/ui/WhatsAppButton'
-import { Plug, HelpCircle } from 'lucide-react'
+import { HelpCircle } from 'lucide-react'
 import {
   connectIntegration,
   disconnectIntegration,
-  resolvePendingCheckin,
 } from '@/features/checkin/actions'
-import { wellhubMemberName } from '@/lib/checkin/wellhub'
 import { buildWellhubRequestMessage } from '@/lib/checkin/partnerRequestMessage'
 import { buildWhatsAppShareUrl } from '@/lib/utils/whatsappLink'
-import type { OrgIntegrationView, PendingCheckin } from '@/types'
+import type { OrgIntegrationView } from '@/types'
 
 interface Props {
   wellhub: OrgIntegrationView | null
   totalpass: OrgIntegrationView | null
   orgName: string
-  pending: PendingCheckin[]
-  students: { id: string; full_name: string }[]
   webhookUrl: string
 }
 
@@ -32,8 +28,6 @@ export function IntegracoesClient({
   wellhub,
   totalpass,
   orgName,
-  pending,
-  students,
   webhookUrl,
 }: Props) {
   const router = useRouter()
@@ -140,84 +134,14 @@ export function IntegracoesClient({
       <TotalpassHelpCard />
 
       <Card>
-        <h2 className="text-lg font-semibold text-white mb-4">Check-ins pendentes</h2>
-        {pending.length === 0 ? (
-          <EmptyState icon={Plug} title="Nenhum check-in pendente." description="Check-ins cujo ID não casou com um aluno aparecem aqui." />
-        ) : (
-          <div className="space-y-3">
-            {pending.map((p) => (
-              <PendingRow key={p.id} pending={p} students={students} onResolved={() => router.refresh()} />
-            ))}
-          </div>
-        )}
+        <p className="text-sm text-slate-300">
+          Os check-ins que não casaram com nenhum aluno estão em{' '}
+          <Link href="/admin/wellhub" className="text-brand-400 hover:text-brand-300">
+            Parceiros
+          </Link>
+          , com o nome da pessoa e o botão de vincular.
+        </p>
       </Card>
-    </div>
-  )
-}
-
-function PendingRow({
-  pending,
-  students,
-  onResolved,
-}: {
-  pending: PendingCheckin
-  students: { id: string; full_name: string }[]
-  onResolved: () => void
-}) {
-  const [studentId, setStudentId] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  // A Wellhub manda o nome junto do check-in; sem ele, o admin só vê o ID e não
-  // tem como saber quem vincular.
-  const memberName = wellhubMemberName(pending.payload)
-
-  async function handleLink() {
-    if (!studentId) return
-    setError('')
-    setBusy(true)
-    const res = await resolvePendingCheckin(pending.id, studentId)
-    setBusy(false)
-    if (res.error) {
-      setError(res.error)
-      return
-    }
-    onResolved()
-  }
-
-  return (
-    <div className="border border-surface-border rounded-lg p-3 space-y-2">
-      <div className="space-y-1">
-        <div className="text-sm flex flex-wrap items-center gap-2">
-          {memberName ? (
-            <span className="text-white font-medium">{memberName}</span>
-          ) : (
-            <span className="text-slate-400 italic">Nome não informado pelo parceiro</span>
-          )}
-          <span className="text-slate-400">{pending.checkin_date}</span>
-          {pending.partner_validated && <Badge variant="success">Validado</Badge>}
-        </div>
-        <div className="text-xs text-slate-500">
-          ID <span className="text-brand-400 font-mono">{pending.partner_member_id}</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 items-center">
-        <select
-          value={studentId}
-          onChange={(e) => setStudentId(e.target.value)}
-          className="flex-1 min-w-48 bg-surface-card border border-surface-border rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-brand-500"
-        >
-          <option value="">Selecione um aluno…</option>
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.full_name}
-            </option>
-          ))}
-        </select>
-        <Button onClick={handleLink} loading={busy} disabled={!studentId} size="sm">
-          Vincular
-        </Button>
-      </div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
     </div>
   )
 }
@@ -226,7 +150,7 @@ function TotalpassCard({ totalpass }: { totalpass: OrgIntegrationView | null }) 
   const router = useRouter()
   const [apiKey, setApiKey] = useState('')
   const [environment, setEnvironment] = useState<'sandbox' | 'production'>(
-    totalpass?.environment ?? 'sandbox',
+    totalpass?.environment ?? 'production',
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
