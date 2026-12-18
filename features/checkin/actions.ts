@@ -10,6 +10,8 @@ import { getMonthWindow } from '@/lib/utils/monthWindow'
 import { countDistinctCheckinDays } from '@/lib/checkin/monthlyProgress'
 import { recordResolvedCheckin } from '@/lib/checkin/ingest'
 import { getOrgDefaultCheckinTarget } from '@/lib/checkin/orgCheckinTarget'
+import { partnerLinkPatch } from '@/lib/checkin/partnerLink'
+import { hasActiveSubscriptionPlan } from '@/lib/billing/planEligibility'
 import { normalizePartnerId } from '@/lib/checkin/partnerId'
 import { connectTotalpassIntegration } from './totalpassConnect'
 
@@ -185,9 +187,10 @@ export async function clearPendingPartner(studentId: string): Promise<{ error?: 
 
 /**
  * Autoatendimento: o próprio aluno define seu vínculo de parceiro (Wellhub/TotalPass)
- * na academia ativa. Vale na hora. TRAVADO se o aluno já for mensalista ativo
- * (assinatura student_subscriptions com status='active'), para não conflitar com o
- * plano pago. NÃO mexe em monthly_checkin_target (a meta segue com o professor).
+ * na academia ativa. Vale na hora. Mensalista ativo também pode informar o código,
+ * mas só para REGISTRAR os check-ins: o `partner` dele não muda (partnerLinkPatch),
+ * senão passaria a ser cobrado por check-in perdido além do plano. NÃO mexe em
+ * monthly_checkin_target (a meta segue com o professor).
  */
 export async function selfSetPartnerId(
   partner: CheckinPartner,
@@ -209,28 +212,13 @@ export async function selfSetPartnerId(
 
   const adminClient = createAdminClient()
 
-  // Trava: mensalista ativo não pode virar parceiro sozinho.
-  const { data: activeSub } = await adminClient
-    .from('student_subscriptions')
-    .select('id')
-    .eq('student_id', user.id)
-    .eq('organization_id', orgId)
-    .eq('status', 'active')
-    .maybeSingle()
-  if (activeSub) {
-    return {
-      error: 'Você tem um plano mensalista ativo. Fale com o professor para mudar para parceiro.',
-    }
-  }
+  // Mensalista só registra os check-ins (ver partnerLinkPatch): o código é gravado,
+  // mas ele segue entrando pelo plano e nunca gera pendência de check-in.
+  const isSubscriber = await hasActiveSubscriptionPlan(adminClient, user.id, orgId)
 
-  const idColumn = partner === 'wellhub' ? 'wellhub_id' : 'totalpass_id'
   const { error } = await adminClient
     .from('memberships')
-    .update({
-      partner,
-      [idColumn]: normalizedId,
-      pending_partner: null,
-    })
+    .update(partnerLinkPatch({ partner, memberId: normalizedId, isSubscriber }))
     .eq('user_id', user.id)
     .eq('organization_id', orgId)
 
@@ -351,11 +339,11 @@ export async function resolvePendingCheckin(
   // Vincula o aluno ao parceiro: tipo + o ID que gerou o check-in. Sem isso, o
   // check-in ficaria "solto" (não aparece na aba do parceiro) e o próximo evento
   // do mesmo ID cairia em pendentes de novo. Meta zerada assume o padrão da academia.
-  const idColumn = partner === 'wellhub' ? 'wellhub_id' : 'totalpass_id'
   const memberId = normalizePartnerId(pending.partner_member_id as string | null, partner)
-  const patch: Record<string, unknown> = { partner, pending_partner: null }
-  if (memberId) patch[idColumn] = memberId
-  if (!membership.monthly_checkin_target) {
+  // Mensalista: só o código (partnerLinkPatch); virar aluno de parceiro o cobraria duas vezes.
+  const isSubscriber = await hasActiveSubscriptionPlan(adminClient, studentId, orgId)
+  const patch = partnerLinkPatch({ partner, memberId, isSubscriber })
+  if (!isSubscriber && !membership.monthly_checkin_target) {
     patch.monthly_checkin_target = await getOrgDefaultCheckinTarget(adminClient, orgId)
   }
   await adminClient
@@ -393,6 +381,7 @@ export async function resolvePendingCheckin(
   await adminClient.from('pending_checkins').update({ resolved: true }).eq('id', pendingId)
 
   revalidatePath('/admin/integracoes')
+  revalidatePath('/admin/wellhub')
   revalidatePath(`/admin/alunos/${studentId}`)
   return {}
 }
