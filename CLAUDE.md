@@ -839,9 +839,9 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   só a lista de jogos é cortada em 20). Sem mudança no banco. Cada pessoa só vê o próprio histórico: a
   identidade vem da sessão e o id da URL passa por `isUuid`; sem confronto confirmado, ou adversário
   que saiu dos Duelos, é **404** (o id não confirma que a pessoa existe). "Jogador removido" é uma linha
-  agregada sem link. Texto e recorte em `lib/duelos/headToHead.ts`. Fases 2 (foto do perfil nos
-  confrontos) e 3 (cartão de compartilhar, no molde da Retrospectiva) ainda não existem; o botão "Novo
-  duelo" do detalhe abre o formulário em branco (sem pré-selecionar o adversário). Spec:
+  agregada sem link. Texto e recorte em `lib/duelos/headToHead.ts`. Foto e cartão de compartilhar
+  vêm no item seguinte. O botão "Novo duelo" do detalhe leva a `/liga/duelos/novo?adversario=<id>`, que
+  pré-marca a pessoa só se `getHeadToHead` a reconhece (id inválido ou sem confronto = formulário em branco). Spec:
   `docs/superpowers/specs/2026-12-17-duelos-confronto-direto-design.md`.
 - **Foto do perfil e cartão do confronto**: `profiles.avatar_url` ganhou quem o preenche
   (`/perfil/dados` › `AvatarForm`, `features/perfil/avatarActions.ts`): a imagem é reduzida a 512 px no
@@ -849,7 +849,7 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   **público** `avatars` em `<profile_id>/<uuid>.jpg` (caminho aleatório, a troca apaga o objeto antigo; migração
   `20261217120000_avatars_bucket.sql`, **rodar antes do deploy**). Aparece no ranking, na busca, no convite e nos
   confrontos (`PlayerAvatar src`, iniciais quando não há foto). Foto de menor cai na mesma revisão jurídica
-  pendente (Duelos não tem idade mínima); a exclusão de conta ainda NÃO apaga os objetos do bucket. O botão
+  pendente (Duelos não tem idade mínima); `permanentlyDeleteStudent` apaga o objeto do bucket (best-effort) antes de zerar `avatar_url`. As regras puras ficam em `lib/perfil/avatarRules.ts`: arquivo `'use server'` só exporta função assíncrona, e o build quebrou por isso. O botão
   **Compartilhar confronto** (`ShareConfrontoButton`) baixa o PNG 1080x1920 de
   `app/api/duelos/confronto/[adversario]/card` (`features/duelos/confrontoCardImage.tsx`, mesma moldura e Sora da
   Retrospectiva; 401 antes de tudo, `isUuid`, 404 sem confronto, `Vary: Cookie`). Fotos entram como data URI pelo

@@ -4,6 +4,7 @@
 // mandar link de redefinição de senha (WhatsApp ou e-mail) e excluir o
 // cadastro permanentemente. Separado de adminActions.ts (operação: matrícula,
 // chamada, crédito) porque este arquivo é sobre QUEM a pessoa é no sistema.
+import { AVATAR_BUCKET, ownAvatarPath } from '@/lib/perfil/avatarRules'
 import { revalidatePath } from 'next/cache'
 import * as Sentry from '@sentry/nextjs'
 import { createAdminClient } from '@/lib/supabase/server'
@@ -254,6 +255,15 @@ export async function permanentlyDeleteStudent(studentId: string): Promise<{ err
   // 3. Identidade anonimizada. profiles é compartilhada entre academias — o
   // histórico (attendance/pagamento/crédito/Liga) segue apontando para o
   // mesmo id, só que sem nome ligado a ele daqui pra frente.
+  // A foto do Duelos mora no bucket público `avatars`: zerar a coluna sem apagar o objeto deixaria o
+  // rosto acessível por URL. Best-effort: falhar aqui não pode travar a exclusão.
+  try {
+    const { data: prev } = await adminClient.from('profiles').select('avatar_url').eq('id', studentId).maybeSingle()
+    const path = ownAvatarPath(prev?.avatar_url, studentId)
+    if (path) await adminClient.storage.from(AVATAR_BUCKET).remove([path])
+  } catch (e) {
+    console.error('[permanentlyDeleteStudent] apagar foto falhou', e)
+  }
   const { error: profileErr } = await adminClient
     .from('profiles')
     .update({

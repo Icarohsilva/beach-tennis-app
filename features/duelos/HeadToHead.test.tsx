@@ -62,6 +62,6 @@ describe('HeadToHeadDetail', () => {
     expect(screen.getByLabelText('Derrota')).toBeInTheDocument()
     expect(screen.getByLabelText('Vitória')).toBeInTheDocument()
     expect(screen.getByText(/Amistoso/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Novo duelo/ })).toHaveAttribute('href', '/liga/duelos/novo')
+    expect(screen.getByRole('link', { name: /Novo duelo/ })).toHaveAttribute('href', '/liga/duelos/novo?adversario=a1')
   })
 })

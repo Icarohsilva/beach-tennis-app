@@ -62,7 +62,7 @@ export function HeadToHeadDetail({ h2h }: { h2h: HeadToHead }) {
 
       <ShareConfrontoButton opponentId={h2h.opponent.id} />
 
-      <Link href="/liga/duelos/novo" className="block">
+      <Link href={`/liga/duelos/novo?adversario=${h2h.opponent.id}`} className="block">
         <Button size="lg" className="w-full">
           <Swords className="mr-2 h-4 w-4" aria-hidden />
           Novo duelo

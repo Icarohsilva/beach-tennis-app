@@ -63,11 +63,14 @@ export function NewDuelForm({
   sports,
   myGender = null,
   initialFormat = 'singles',
+  initialOpponent = null,
 }: {
   sports: string[]
   myGender?: Gender | null
   /** Formato já marcado ao abrir (a bancada mede dupla e mista sem clicar). */
   initialFormat?: DuelFormat
+  /** Adversário já escolhido (vem do "Novo duelo" de um confronto): abre na busca, com ele marcado. */
+  initialOpponent?: DuelPlayerCard | null
 }) {
   const router = useRouter()
   const [sport, setSport] = useState(sports[0] ?? '')
@@ -77,8 +80,8 @@ export function NewDuelForm({
   const [ranked, setRanked] = useState(true)
   const [scoringKey, setScoringKey] = useState(DEFAULT_PRESET)
   const [whenWhere, setWhenWhere] = useState('')
-  const [mode, setMode] = useState<'search' | 'link' | null>(null)
-  const [picked, setPicked] = useState<DuelPlayerCard | null>(null)
+  const [mode, setMode] = useState<'search' | 'link' | null>(initialOpponent ? 'search' : null)
+  const [picked, setPicked] = useState<DuelPlayerCard | null>(initialOpponent)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
