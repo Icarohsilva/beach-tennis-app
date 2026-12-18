@@ -457,7 +457,7 @@ for (const width of LARGURAS) {
           }
         }),
       )
-      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(14)
+      expect(alvos.length, 'linhas encontradas (todas as seções)').toBe(15)
       for (const a of alvos) {
         expect(a.altura, `"${a.texto}" tem ${a.altura}px de altura em ${width}px`).toBeGreaterThanOrEqual(44)
         expect(a.cortado, `"${a.texto}" passa da caixa em ${width}px`).toBe(false)
