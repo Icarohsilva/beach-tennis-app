@@ -183,11 +183,11 @@ interface OpponentSeat {
 export async function getDuelHistory(userId: string): Promise<{
   wins: number
   losses: number
-  byOpponent: { opponentId: string | null; name: string; wins: number; losses: number }[]
+  byOpponent: { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }[]
   ranked: number
   friendly: number
 }> {
-  const out = { wins: 0, losses: 0, byOpponent: [] as { opponentId: string | null; name: string; wins: number; losses: number }[], ranked: 0, friendly: 0 }
+  const out = { wins: 0, losses: 0, byOpponent: [] as { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }[], ranked: 0, friendly: 0 }
   if (typeof userId !== 'string' || userId === '') return out
   const admin = createAdminClient()
 
@@ -246,13 +246,17 @@ export async function getDuelHistory(userId: string): Promise<{
     if (o.profile_id && o.side !== mySide.get(o.duel_id)) opponentIdsRaw.add(o.profile_id)
   }
   const names = new Map<string, string>()
+  const avatars = new Map<string, string | null>()
   const idList = Array.from(opponentIdsRaw)
   if (idList.length > 0) {
     const asRows = idList.map((id) => ({ profile_id: id, sport: '', format: '', points: 0, wins: 0, losses: 0 }))
-    for (const a of await keepActivePlayers(admin, asRows)) names.set(a.profile_id, a.name)
+    for (const a of await keepActivePlayers(admin, asRows)) {
+      names.set(a.profile_id, a.name)
+      avatars.set(a.profile_id, a.avatarUrl)
+    }
   }
 
-  type Tally = { opponentId: string | null; name: string; wins: number; losses: number }
+  type Tally = { opponentId: string | null; name: string; avatarUrl: string | null; wins: number; losses: number }
   const tallies = new Map<string, Tally>()
   const REMOVED = 'removed'
   const tally = (key: string, make: () => Tally, won: boolean) => {
@@ -276,10 +280,10 @@ export async function getDuelHistory(userId: string): Promise<{
     for (const o of othersByDuel.get(s.duel_id) ?? []) {
       if (o.side === s.side) continue
       if (o.profile_id && names.has(o.profile_id)) {
-        tally(o.profile_id, () => ({ opponentId: o.profile_id, name: names.get(o.profile_id!)!, wins: 0, losses: 0 }), won)
+        tally(o.profile_id, () => ({ opponentId: o.profile_id, name: names.get(o.profile_id!)!, avatarUrl: avatars.get(o.profile_id!) ?? null, wins: 0, losses: 0 }), won)
       } else if (!removedCounted) {
         removedCounted = true
-        tally(REMOVED, () => ({ opponentId: null, name: REMOVED_PLAYER_NAME, wins: 0, losses: 0 }), won)
+        tally(REMOVED, () => ({ opponentId: null, name: REMOVED_PLAYER_NAME, avatarUrl: null, wins: 0, losses: 0 }), won)
       }
     }
   }
@@ -288,6 +292,130 @@ export async function getDuelHistory(userId: string): Promise<{
     (a, b) => b.wins + b.losses - (a.wins + a.losses) || a.name.localeCompare(b.name, 'pt-BR'),
   )
   return out
+}
+
+export interface HeadToHeadGame {
+  duelId: string
+  won: boolean
+  /** Placar do ponto de vista de quem olha: meus games/pontos e os dele. */
+  mine: number
+  theirs: number
+  ranked: boolean
+  sport: string
+  format: string
+  /** Quando o placar foi confirmado (ou, sem isso, quando o duelo foi criado). */
+  playedAt: string | null
+}
+
+export interface HeadToHead {
+  opponent: { id: string; name: string; avatarUrl: string | null }
+  wins: number
+  losses: number
+  games: HeadToHeadGame[]
+}
+
+interface H2hSeat {
+  duel_id: string
+  side: 'A' | 'B'
+  duels: { ranked: boolean; sport: string; format: string; created_at: string | null } | { ranked: boolean; sport: string; format: string; created_at: string | null }[] | null
+}
+
+/**
+ * Confronto direto: os duelos CONFIRMADOS entre `userId` e `opponentId` (lados opostos; parceiro
+ * não é adversário), do mais novo ao mais antigo, cortados em `limit`, e o placar do par (que conta
+ * TODOS, não só os `limit` mostrados). Valendo ou amistoso, como o retrospecto.
+ *
+ * `null` quando o adversário não está mais nos Duelos (mesma régua do ranking: quem saiu some, nem
+ * o nome sai) ou quando não existe confronto confirmado: a página vira 404 e o id na URL não
+ * confirma que a pessoa existe. Falha de leitura lança (fecha no erro).
+ */
+export async function getHeadToHead(userId: string, opponentId: string, limit = 20): Promise<HeadToHead | null> {
+  if (typeof userId !== 'string' || userId === '' || typeof opponentId !== 'string' || opponentId === '' || userId === opponentId) return null
+  const admin = createAdminClient()
+
+  const mine = await fetchAllPages<H2hSeat>(
+    (from, to) =>
+      admin
+        .from('duel_seats')
+        .select('duel_id, side, duels!inner(status, ranked, sport, format, created_at)')
+        .eq('profile_id', userId)
+        .eq('status', 'accepted')
+        .eq('duels.status', 'finished')
+        .order('duel_id', { ascending: true })
+        .range(from, to) as unknown as PageResult<H2hSeat>,
+    { label: 'duelos/h2h.mine' },
+  )
+  if (mine.length === 0) return null
+
+  const mySide = new Map(mine.map((s) => [s.duel_id, s.side]))
+  const against: string[] = []
+  for (const batch of chunk(mine.map((s) => s.duel_id), IN_CHUNK_SIZE)) {
+    const theirs = await fetchAllPages<{ id: string; duel_id: string; side: 'A' | 'B' }>(
+      (from, to) =>
+        admin
+          .from('duel_seats')
+          .select('id, duel_id, side')
+          .in('duel_id', batch)
+          .eq('profile_id', opponentId)
+          .eq('status', 'accepted')
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PageResult<{ id: string; duel_id: string; side: 'A' | 'B' }>,
+      { label: 'duelos/h2h.theirs' },
+    )
+    for (const t of theirs) if (t.side !== mySide.get(t.duel_id)) against.push(t.duel_id)
+  }
+  if (against.length === 0) return null
+
+  const active = await keepActivePlayers(admin, [{ profile_id: opponentId, sport: '', format: '', points: 0, wins: 0, losses: 0 }])
+  const player = active[0]
+  if (!player) return null
+
+  const results = new Map<string, ResultRow & { resolved_at: string | null }>()
+  for (const batch of chunk(against, IN_CHUNK_SIZE)) {
+    const rows = await fetchAllPages<ResultRow & { resolved_at: string | null }>(
+      (from, to) =>
+        admin
+          .from('duel_results')
+          .select('duel_id, score_a, score_b, resolved_at')
+          .in('duel_id', batch)
+          .eq('status', 'confirmed')
+          .order('duel_id', { ascending: true })
+          .range(from, to) as unknown as PageResult<ResultRow & { resolved_at: string | null }>,
+      { label: 'duelos/h2h.results' },
+    )
+    for (const r of rows) results.set(r.duel_id, r)
+  }
+
+  const seatByDuel = new Map(mine.map((s) => [s.duel_id, s]))
+  const games: HeadToHeadGame[] = []
+  for (const duelId of Array.from(new Set(against))) {
+    const result = results.get(duelId)
+    const seat = seatByDuel.get(duelId)
+    if (!result || !seat) continue
+    const duel = one(seat.duels)
+    const iAmA = seat.side === 'A'
+    const mineScore = iAmA ? result.score_a : result.score_b
+    const theirScore = iAmA ? result.score_b : result.score_a
+    games.push({
+      duelId,
+      won: mineScore > theirScore,
+      mine: mineScore,
+      theirs: theirScore,
+      ranked: !!duel?.ranked,
+      sport: duel?.sport ?? '',
+      format: duel?.format ?? '',
+      playedAt: result.resolved_at ?? duel?.created_at ?? null,
+    })
+  }
+  if (games.length === 0) return null
+  games.sort((a, b) => (b.playedAt ?? '').localeCompare(a.playedAt ?? '') || b.duelId.localeCompare(a.duelId))
+  const wins = games.filter((g) => g.won).length
+  return {
+    opponent: { id: player.profile_id, name: player.name, avatarUrl: player.avatarUrl },
+    wins,
+    losses: games.length - wins,
+    games: games.slice(0, Math.max(1, limit)),
+  }
 }
 
 /**

@@ -70,17 +70,17 @@
 
   // SHARE: call and response, one bubble per beat (them = e-piano, me = guitar)
   const chat = [
-    { t: T(4, 0), who: 'them', text: 'Topa um duelo? 🎾', midi: m('E5') },
-    { t: T(4, 1), who: 'me', text: 'Aceitei! Sábado 9h', midi: m('G5') },
-    { t: T(4, 2), who: 'them', text: 'Placar lançado: 6 x 4', midi: m('C5') },
+    { t: T(4, 0), who: 'them', text: 'Topa um duelo, pato? 🦆', midi: m('E5') },
+    { t: T(4, 1), who: 'me', text: 'Pato é você! Sábado 9h', midi: m('G5') },
+    { t: T(4, 2), who: 'them', text: 'Placar: 6 x 0. Sem mentira 😎', midi: m('C5') },
   ];
 
   // STATS + END
   const stats = [
-    { t: T(6, 0), big: '12', small: 'pontos por vitória (e 3 só por jogar)', midi: m('G4') },
+    { t: T(6, 0), big: '12', small: 'pontos por vitória, sem mentira', midi: m('G4') },
     { t: T(6, 2), big: '3 meses', small: 'cada temporada recomeça o ranking', midi: m('D5') },
   ];
-  const tagline = [{ w: 'Chame', t: T(7, 1) }, { w: 'a galera.', t: T(7, 1.5) }, { w: 'Duele.', t: T(7, 2) }];
+  const tagline = [{ w: 'Duele.', t: T(7, 1) }, { w: 'Pontue.', t: T(7, 1.5) }, { w: 'Sem mentira.', t: T(7, 2) }];
   const cta = T(7, 3);
 
   const musicbox = [...placeBar(clock, HK[1], 0, 12)];
@@ -89,10 +89,10 @@
   { const r = U.mulberry32(31); for (let i = 0; i < 46; i++) leaves.push({ x: r(), spin: r() * 6, s: 0.6 + r() * 0.7, d: r() * 0.4, seed: i }); }
 
   const captions = [
-    { t: T(1, 0.2), end: T(1, 3.7), n: '1', text: 'Escolha o formato' },
-    { t: T(2, 0.2), end: T(2, 3.7), n: '2', text: 'Chame a galera' },
-    { t: T(3, 0.2), end: T(3, 3.7), n: '3', text: 'Sem arena? Sem link? Joga' },
-    { t: T(4, 0.2), end: T(4, 3.3), n: '4', text: 'Jogue e lance o placar' },
+    { t: T(1, 0.2), end: T(1, 3.7), n: '1', text: 'Desafie seu amigo' },
+    { t: T(2, 0.2), end: T(2, 3.7), n: '2', text: 'Mande o link' },
+    { t: T(3, 0.2), end: T(3, 3.7), n: '3', text: 'Sem arena? Joga igual' },
+    { t: T(4, 0.2), end: T(4, 3.3), n: '4', text: 'Placar com número' },
   ];
 
   // named moments: `render.js stills @plate`, `clip @plate-2 @plate+2`, `board`, and `verify` (sync: 'av')

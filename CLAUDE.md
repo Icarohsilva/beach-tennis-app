@@ -930,6 +930,30 @@ de pontos acumulados e temporada trimestral (BRT). Módulo **global**: nenhuma t
   quem entrou, mínimo 3 letras, 20 resultados; 5 duelos pendentes e 20 convites por dia.
 - **Notificação**: `notifyDuel` após escrita já gravada é sempre best-effort
   (`.catch((e) => Sentry.captureException(e))`). `notifications.organization_id` agora é nulo.
+- **Confronto direto** (`/liga/duelos/confrontos`, `/liga/duelos/confrontos/[adversario]`, card "Meus
+  confrontos" na home): vitórias x derrotas contra cada pessoa. A lista vem de `getDuelHistory`
+  (`byOpponent`) e o detalhe de `getHeadToHead` (`features/duelos/rankingQueries.ts`: jogos
+  confirmados de lados opostos, parceiro não é adversário, amistoso conta, placar do par soma TODOS e
+  só a lista de jogos é cortada em 20). Sem mudança no banco. Cada pessoa só vê o próprio histórico: a
+  identidade vem da sessão e o id da URL passa por `isUuid`; sem confronto confirmado, ou adversário
+  que saiu dos Duelos, é **404** (o id não confirma que a pessoa existe). "Jogador removido" é uma linha
+  agregada sem link. Texto e recorte em `lib/duelos/headToHead.ts`. Foto e cartão de compartilhar
+  vêm no item seguinte. O botão "Novo duelo" do detalhe leva a `/liga/duelos/novo?adversario=<id>`, que
+  pré-marca a pessoa só se `getHeadToHead` a reconhece (id inválido ou sem confronto = formulário em branco). Spec:
+  `docs/superpowers/specs/2026-12-17-duelos-confronto-direto-design.md`.
+- **Foto do perfil e cartão do confronto**: `profiles.avatar_url` ganhou quem o preenche
+  (`/perfil/dados` › `AvatarForm`, `features/perfil/avatarActions.ts`): a imagem é reduzida a 512 px no
+  navegador, validada por assinatura (JPEG/PNG/WebP, 1 MB) e sobe por service role para o bucket
+  **público** `avatars` em `<profile_id>/<uuid>.jpg` (caminho aleatório, a troca apaga o objeto antigo; migração
+  `20261217120000_avatars_bucket.sql`, **rodar antes do deploy**). Aparece no ranking, na busca, no convite e nos
+  confrontos (`PlayerAvatar src`, iniciais quando não há foto). Foto de menor cai na mesma revisão jurídica
+  pendente (Duelos não tem idade mínima); `permanentlyDeleteStudent` apaga o objeto do bucket (best-effort) antes de zerar `avatar_url`. As regras puras ficam em `lib/perfil/avatarRules.ts`: arquivo `'use server'` só exporta função assíncrona, e o build quebrou por isso. O botão
+  **Compartilhar confronto** (`ShareConfrontoButton`) baixa o PNG 1080x1920 de
+  `app/api/duelos/confronto/[adversario]/card` (`features/duelos/confrontoCardImage.tsx`, mesma moldura e Sora da
+  Retrospectiva; 401 antes de tudo, `isUuid`, 404 sem confronto, `Vary: Cookie`). Fotos entram como data URI pelo
+  `loadLogoDataUri` (só Storage do Supabase, PNG/JPEG ≤512 KB; falhou vira iniciais; recusa do Satori refaz sem
+  fotos). O perdedor não leva rótulo, só placar e "Você lidera"/"Ele lidera". `next.config.js` tem a chave de
+  tracing da rota (a Sora lida do disco, a mesma armadilha da Retrospectiva).
 - **Manutenção**: cron diário `duelos-manutencao` (`0 6 * * *`, `features/duelos/maintenance.ts`)
   expira vagas e resultados vencidos, avisa 24h antes e fecha temporada; as mudanças de estado são
   RPCs SQL idempotentes, o TS só envia os avisos. Responde `truncated: true` se estourou o orçamento.

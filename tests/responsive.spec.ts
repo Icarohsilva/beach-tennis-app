@@ -49,6 +49,7 @@ const BLOCOS = [
   'duelos-novo',
   'duelos-detalhe',
   'duelos-dupla',
+  'duelos-confrontos',
   'perfil-lista',
 ] as const
 

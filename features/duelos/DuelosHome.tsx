@@ -12,10 +12,14 @@ import { statusLabel, type DuelFormat } from '@/lib/duelos/rules'
 import type { DuelPlayerCard } from '@/lib/duelos/search'
 import { effectiveDuelStatus, formatLabel, opponentsOf, type DuelInfo, type PendingItem } from '@/lib/duelos/duelView'
 import { MyDuelSeasonCard, type MySeason } from '@/features/duelos/MyDuelSeasonCard'
+import { MyConfrontosCard } from '@/features/duelos/MyConfrontosCard'
+import type { OpponentTally } from '@/lib/duelos/headToHead'
 import { PendingDuelCard } from '@/features/duelos/PendingDuelCard'
 import { DuelRankingFilters, DuelRankingList } from '@/features/duelos/DuelRankingList'
 
 export interface DuelosHomeProps {
+  /** Confronto por adversário (`getDuelHistory().byOpponent`); vazio some com o card. */
+  confrontos?: OpponentTally[]
   viewerId: string
   nowIso: string
   season: MySeason
@@ -96,6 +100,8 @@ export function DuelosHome(p: DuelosHomeProps) {
           </div>
         </section>
       )}
+
+      <MyConfrontosCard opponents={p.confrontos ?? []} />
 
       <section className="space-y-3">
         <SectionHeader title="Ranking" />

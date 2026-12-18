@@ -46,6 +46,9 @@ import { MovedNotice } from '@/app/(admin)/admin/configuracoes/MovedNotice'
 import type { OrgRetro } from '@/features/retrospectiva/loaders'
 import { buildOrgCards, buildStudentCards, type RetroCard } from '@/lib/retrospectiva/cards'
 import type { OrgStats, StudentStats } from '@/lib/retrospectiva/stats'
+import { HeadToHeadList } from '@/features/duelos/HeadToHeadList'
+import { HeadToHeadDetail } from '@/features/duelos/HeadToHeadDetail'
+import { MyConfrontosCard } from '@/features/duelos/MyConfrontosCard'
 import { DuelosHome } from '@/features/duelos/DuelosHome'
 import { NewDuelForm } from '@/features/duelos/NewDuelForm'
 import { EnterDuelosForm } from '@/features/duelos/EnterDuelosForm'
@@ -282,6 +285,11 @@ function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) 
 const NOME_60 = 'Maria Fernanda Albuquerque Cavalcanti de Souza Menezes Pinhe'
 const DUELO_AGORA = '2026-12-16T15:00:00.000Z'
 const DUELO_EU = 'eu'
+const CONFRONTOS_DUELOS = [
+  { opponentId: 'a1', name: ARENA_60, wins: 12, losses: 7 },
+  { opponentId: 'b1', name: 'Bia', wins: 1, losses: 3 },
+  { opponentId: null, name: 'Jogador removido', wins: 2, losses: 0 },
+]
 const DUELO_CIDADE = 'São José dos Campos do Sul Fluminense'
 
 function vaga(over: Partial<DuelSeatInfo> & Pick<DuelSeatInfo, 'id' | 'side'>): DuelSeatInfo {
@@ -675,6 +683,7 @@ export default function BancadaResponsiva() {
             needsYou={DUELOS_PRECISA}
             others={[DUELO_ABERTO]}
             ranking={DUELOS_RANKING}
+            confrontos={CONFRONTOS_DUELOS}
             filters={{
               sport: 'beach_tennis',
               scopeKey: 'br',
@@ -682,6 +691,25 @@ export default function BancadaResponsiva() {
               arenas: [{ id: 'a1', name: ARENA_60 }],
             }}
           />
+        </Bloco>
+
+        {/* Confronto direto: card da home, lista (nome de 60 letras) e detalhe com jogos. */}
+        <Bloco nome="duelos-confrontos">
+          <div className="space-y-6">
+            <MyConfrontosCard opponents={CONFRONTOS_DUELOS} />
+            <HeadToHeadList opponents={CONFRONTOS_DUELOS} />
+            <HeadToHeadDetail
+              h2h={{
+                opponent: { id: 'a1', name: ARENA_60, avatarUrl: null },
+                wins: 12,
+                losses: 7,
+                games: [
+                  { duelId: 'g1', won: true, mine: 6, theirs: 4, ranked: true, sport: 'futevolei', format: 'singles', playedAt: '2026-12-10T10:00:00Z' },
+                  { duelId: 'g2', won: false, mine: 3, theirs: 6, ranked: false, sport: 'beach_tennis', format: 'singles', playedAt: '2026-12-03T10:00:00Z' },
+                ],
+              }}
+            />
+          </div>
         </Bloco>
 
         <Bloco nome="duelos-novo">

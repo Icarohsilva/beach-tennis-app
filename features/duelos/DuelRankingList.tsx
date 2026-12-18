@@ -97,7 +97,7 @@ export function DuelRankingList({ players, viewerId }: { players: DuelPlayerCard
             className={cn('flex items-center gap-3 py-2 text-sm', me && '-mx-2 rounded-lg bg-brand-500/10 px-2')}
           >
             <span className="w-7 shrink-0 text-right font-extrabold text-brand-400">{p.rank?.position ?? '–'}</span>
-            <PlayerAvatar name={p.name} size="sm" tone={me ? 'brand' : 'slate'} />
+            <PlayerAvatar name={p.name} src={p.avatarUrl} size="sm" tone={me ? 'brand' : 'slate'} />
             <span className={cn('min-w-0 flex-1 truncate', me ? 'font-semibold text-white' : 'text-slate-200')}>
               {me ? 'Você' : p.name}
             </span>

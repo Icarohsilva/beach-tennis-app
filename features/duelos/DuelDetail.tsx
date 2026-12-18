@@ -86,7 +86,7 @@ function OpponentCard({ seat, duelId }: { seat: DuelSeatInfo; duelId: string }) 
   return (
     <Card className="space-y-3">
       <div className="flex items-center gap-3">
-        <PlayerAvatar name={name} />
+        <PlayerAvatar name={name} src={seat.avatarUrl} />
         <p className="min-w-0 flex-1 truncate text-sm text-white">{name}</p>
       </div>
       {message ? (

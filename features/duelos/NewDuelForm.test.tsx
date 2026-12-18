@@ -21,6 +21,15 @@ beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
 describe('NewDuelForm', () => {
+  it('com adversário vindo do confronto: já abre marcado e cria convidando por busca', async () => {
+    vi.mocked(createDuel).mockResolvedValue({ duelId: 'd1', opponentSeatId: 'sB1', partnerSeatId: undefined })
+    vi.mocked(inviteSeatBySearch).mockResolvedValue({})
+    render(<NewDuelForm sports={['padel']} initialOpponent={davi} />)
+    expect(screen.getByText('Davi')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /criar duelo/i }))
+    await waitFor(() => expect(inviteSeatBySearch).toHaveBeenCalledWith(expect.objectContaining({ duelId: 'd1', seatId: 'sB1', playerId: 'davi' })))
+  })
+
   it('oferece Simples, Dupla e Mista; simples é o padrão', () => {
     render(<NewDuelForm sports={['beach_tennis', 'padel']} />)
     expect(screen.getByRole('button', { name: /^simples/i })).toHaveAttribute('aria-pressed', 'true')

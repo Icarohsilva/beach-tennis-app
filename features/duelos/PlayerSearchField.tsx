@@ -20,7 +20,7 @@ export function DuelPlayerCardView({ player, action }: { player: DuelPlayerCard;
   const where = [player.city, ...player.arenas].filter(Boolean).join(' · ')
   return (
     <div className="flex items-center gap-3">
-      <PlayerAvatar name={player.name} tone="brand" />
+      <PlayerAvatar name={player.name} src={player.avatarUrl} tone="brand" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-white">{player.name}</p>
         {where && <p className="truncate text-xs text-slate-400">{where}</p>}

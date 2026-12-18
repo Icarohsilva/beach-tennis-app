@@ -17,12 +17,14 @@ const SIZES = {
 
 interface PlayerAvatarProps {
   name: string | null | undefined
+  /** Foto do perfil (`profiles.avatar_url`); sem ela, as iniciais. */
+  src?: string | null
   tone?: keyof typeof TONES
   size?: keyof typeof SIZES
   className?: string
 }
 
-export function PlayerAvatar({ name, tone = 'slate', size = 'md', className }: PlayerAvatarProps) {
+export function PlayerAvatar({ name, src, tone = 'slate', size = 'md', className }: PlayerAvatarProps) {
   return (
     <span
       className={cn(
@@ -33,7 +35,12 @@ export function PlayerAvatar({ name, tone = 'slate', size = 'md', className }: P
       )}
       title={name ?? undefined}
     >
-      {initials(name)}
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={name ?? ''} loading="lazy" className="h-full w-full rounded-full object-cover" />
+      ) : (
+        initials(name)
+      )}
     </span>
   )
 }
