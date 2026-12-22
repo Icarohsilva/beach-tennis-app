@@ -22,6 +22,7 @@ import { CalendarSyncForm } from '@/features/perfil/CalendarSyncForm'
 import { DependentsSection } from '@/features/aulas/DependentsSection'
 import { VacationPanel } from '@/features/aulas/VacationPanel'
 import { listStudentVacations } from '@/features/aulas/vacationQueries'
+import { hasActiveSubscriptionPlan } from '@/lib/billing/planEligibility'
 import { SelfPartnerForm } from '@/features/checkin/SelfPartnerForm'
 import { StudentFrequencyCard } from '@/features/relatorios/StudentFrequencyCard'
 import { getStudentFrequency } from '@/features/relatorios/query'
@@ -289,17 +290,8 @@ export async function renderProfileSection(slug: ProfileSlug) {
     }
     case 'parceiro': {
       const partner = membership?.partner ?? null
-      const partnerId =
-        partner === 'wellhub' ? (membership?.wellhub_id ?? null) : partner === 'totalpass' ? (membership?.totalpass_id ?? null) : null
-      // Mensalista ativo ⇒ trava o autoatendimento.
-      const { data: active } = await admin
-        .from('student_subscriptions')
-        .select('id')
-        .eq('student_id', user.id)
-        .eq('organization_id', orgId)
-        .eq('status', 'active')
-        .limit(1)
-        .maybeSingle()
+      // Mensalista ativo também informa o código, mas só para registrar os check-ins.
+      const active = orgId ? await hasActiveSubscriptionPlan(admin, user.id, orgId) : false
       return (
         <div className="space-y-4">
           <Heading title="Acesso por parceiro" />
@@ -307,7 +299,12 @@ export async function renderProfileSection(slug: ProfileSlug) {
             <p className="mb-4 text-xs text-slate-500">
               Informe seu ID do Wellhub ou TotalPass para registrar seus check-ins automaticamente.
             </p>
-            <SelfPartnerForm currentPartner={partner} currentPartnerId={partnerId} isActiveSubscriber={!!active} />
+            <SelfPartnerForm
+              currentPartner={partner}
+              wellhubId={membership?.wellhub_id ?? null}
+              totalpassId={membership?.totalpass_id ?? null}
+              isActiveSubscriber={active}
+            />
           </div>
         </div>
       )

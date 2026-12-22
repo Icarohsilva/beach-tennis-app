@@ -33,4 +33,18 @@ describe('normalizePartnerId', () => {
     expect(normalizePartnerId(null)).toBeNull()
     expect(normalizePartnerId(undefined)).toBeNull()
   })
+
+  // O código da TotalPass vem em maiúsculas no evento (ex.: EQ2B3FBK) e o aluno
+  // digita como lê no app. A comparação do banco diferencia caixa.
+  it('TotalPass: põe em maiúsculas e tira os espaços', () => {
+    expect(normalizePartnerId(' eq2b 3fbk ', 'totalpass')).toBe('EQ2B3FBK')
+  })
+
+  it('Wellhub: não mexe na caixa', () => {
+    expect(normalizePartnerId('abc 123', 'wellhub')).toBe('abc123')
+  })
+
+  it('TotalPass: vazio vira null', () => {
+    expect(normalizePartnerId('   ', 'totalpass')).toBeNull()
+  })
 })

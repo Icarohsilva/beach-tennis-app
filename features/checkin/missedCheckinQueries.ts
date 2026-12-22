@@ -61,6 +61,7 @@ export async function getWellhubOverview(
   client: AdminClient,
   orgId: string,
   window: DateWindow,
+  partner: CheckinPartner,
 ): Promise<WellhubOverview> {
   const { blockLimit, price } = await getMissedCheckinSettings(client, orgId)
   const defaultTarget = await getOrgDefaultCheckinTarget(client, orgId)
@@ -73,7 +74,7 @@ export async function getWellhubOverview(
     .eq('organization_id', orgId)
     .eq('role', 'student')
     .is('archived_at', null)
-    .not('partner', 'is', null)
+    .eq('partner', partner)
 
   type MemRow = {
     user_id: string

@@ -42,7 +42,7 @@ describe('buildAdminNav', () => {
       'Agenda de quadras',
       'Financeiro',
       'Relatórios',
-      'Controle Wellhub',
+      'Parceiros',
       'Torneios',
       'Liga',
       'Retrospectiva',
