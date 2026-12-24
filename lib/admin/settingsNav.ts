@@ -4,6 +4,7 @@
 export type SettingsSlug =
   | 'creditos'
   | 'grade'
+  | 'recesso'
   | 'presenca'
   | 'personalizacao'
   | 'vitrine'
@@ -35,6 +36,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     items: [
       { slug: 'creditos', label: 'Créditos e cancelamento', hint: 'Validade, janela e cota' },
       { slug: 'grade', label: 'Grade automática', hint: 'Gerar a semana sozinho' },
+      { slug: 'recesso', label: 'Recesso da arena', hint: 'Fechar por um período (férias)' },
       { slug: 'presenca', label: 'Presença pelo aluno', hint: 'Confirmação por localização' },
     ],
   },

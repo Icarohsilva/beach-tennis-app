@@ -23,7 +23,7 @@ interface Props {
   weekHolidays: HolidayMap
   monthEvents: ArenaEvent[]
   currentMonth: string
-  orgHolidays: { date: string; name: string }[]
+  orgHolidays: { date: string; name: string; recess?: boolean }[]
   hub: HubGroup[]
   history: HistoryItem[]
 }

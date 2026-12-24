@@ -13,6 +13,8 @@ export interface Holiday {
   name: string
   /** Nacional (da lei) ou marcado pela academia. */
   national: boolean
+  /** Dia de recesso da arena (férias coletivas): `name` é o nome do recesso. */
+  recess?: boolean
 }
 
 /** Tamanho máximo do nome de um feriado marcado pela academia. */
@@ -76,7 +78,7 @@ export function nationalHolidays(year: number): Holiday[] {
 export function holidaysBetween(
   from: string,
   to: string,
-  orgHolidays: { date: string; name: string }[] = [],
+  orgHolidays: { date: string; name: string; recess?: boolean }[] = [],
 ): HolidayMap {
   const map: HolidayMap = {}
   const y0 = Number(from.slice(0, 4))
@@ -89,12 +91,22 @@ export function holidaysBetween(
   for (const h of orgHolidays) {
     if (h.date < from || h.date > to) continue
     const national = map[h.date]?.national ?? false
-    map[h.date] = { date: h.date, name: h.name.trim() || map[h.date]?.name || 'Feriado', national }
+    map[h.date] = {
+      date: h.date,
+      name: h.name.trim() || map[h.date]?.name || (h.recess ? 'Recesso' : 'Feriado'),
+      national,
+      ...(h.recess ? { recess: true } : {}),
+    }
   }
   return map
 }
 
-/** Rótulo curto para a tela: "Feriado nacional · Natal" / "Feriado · Aniversário da cidade". */
+/**
+ * Rótulo curto para a tela: "Feriado nacional · Natal" / "Feriado · Aniversário da cidade" /
+ * "Recesso · Férias de verão". O recesso vence o feriado nacional no rótulo: o que importa
+ * ao aluno é que a arena está fechada, e o motivo é o que a academia escreveu.
+ */
 export function holidayLabel(h: Holiday): string {
+  if (h.recess) return `Recesso · ${h.name}`
   return `${h.national ? 'Feriado nacional' : 'Feriado'} · ${h.name}`
 }
