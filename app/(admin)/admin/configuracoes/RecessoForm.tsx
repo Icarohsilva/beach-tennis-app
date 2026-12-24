@@ -32,9 +32,6 @@ function resumo(r: RecessCancelResult): string {
   if (r.creditsRefunded > 0) partes.push(`${plural(r.creditsRefunded, 'crédito devolvido', 'créditos devolvidos')}`)
   if (r.notified > 0) partes.push(`${plural(r.notified, 'aluno avisado', 'alunos avisados')}`)
   let txt = partes.join(', ') + '.'
-  if (r.alreadyStarted > 0) {
-    txt += ` ${plural(r.alreadyStarted, 'aula de hoje já tinha começado e foi mantida', 'aulas de hoje já tinham começado e foram mantidas')}.`
-  }
   return txt
 }
 

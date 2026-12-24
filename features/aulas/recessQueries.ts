@@ -31,9 +31,7 @@ export async function getUpcomingRecesses(client: AdminClient, orgId: string, to
 
   return Promise.all(
     rows.map(async (r) => {
-      // A partir de AMANHÃ: a aula de hoje que já começou segue "agendada" até o cron fechar o
-      // dia e nunca é cancelada pelo recesso, então contá-la deixaria o "falta continuar" aceso.
-      const from = r.start_date > today ? r.start_date : addDaysStr(today, 1)
+      const from = r.start_date > today ? r.start_date : today
       const { count } = await client
         .from('class_sessions')
         .select('id', { count: 'exact', head: true })

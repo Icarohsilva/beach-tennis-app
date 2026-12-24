@@ -92,7 +92,7 @@ describe('cancelRecessSessions', () => {
 
     const r = await cancelRecessSessions(client, BASE)
 
-    expect(r).toMatchObject({ sessionsCancelled: 2, bookingsCancelled: 4, creditsRefunded: 2, remaining: 0, alreadyStarted: 0 })
+    expect(r).toMatchObject({ sessionsCancelled: 2, bookingsCancelled: 4, creditsRefunded: 2, remaining: 0 })
     expect(updates.map((u) => u.patch)).toEqual([
       { status: 'cancelled', cancelled_reason: 'Recesso: Férias de verão' },
       { status: 'cancelled', cancelled_reason: 'Recesso: Férias de verão' },
@@ -118,17 +118,15 @@ describe('cancelRecessSessions', () => {
     expect(call.channels).toEqual(['inapp', 'email', 'whatsapp', 'push'])
   })
 
-  it('não cancela a aula de hoje que já começou, e conta que a deixou', async () => {
+  it('cancela também a aula de hoje que já passou do horário (não teve chamada)', async () => {
     const { client, updates } = makeClient({
       sessions: [sess('cedo', '2026-12-24', '07:00:00'), sess('noite', '2026-12-24', '19:00:00')],
     })
 
     const r = await cancelRecessSessions(client, { ...BASE, start: '2026-12-24' })
 
-    expect(r.alreadyStarted).toBe(1)
-    expect(r.sessionsCancelled).toBe(1)
-    expect(updates).toHaveLength(1)
-    expect(updates[0].id).toBe('noite')
+    expect(r.sessionsCancelled).toBe(2)
+    expect(updates.map((u) => u.id).sort()).toEqual(['cedo', 'noite'])
   })
 
   it('quem perde a corrida com outro cancelamento não estorna de novo', async () => {
@@ -182,7 +180,7 @@ describe('cancelRecessSessions', () => {
 
     const r = await cancelRecessSessions(client, BASE)
 
-    expect(r).toEqual({ sessionsCancelled: 0, bookingsCancelled: 0, creditsRefunded: 0, alreadyStarted: 0, remaining: 0, notified: 0 })
+    expect(r).toEqual({ sessionsCancelled: 0, bookingsCancelled: 0, creditsRefunded: 0, remaining: 0, notified: 0 })
     expect(notifyUsers).not.toHaveBeenCalled()
   })
 })
