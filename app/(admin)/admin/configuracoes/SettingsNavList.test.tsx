@@ -7,9 +7,9 @@ vi.mock('next/navigation', () => ({ usePathname: () => pathname }))
 import { SettingsNavList } from './SettingsNavList'
 
 describe('SettingsNavList', () => {
-  it('lista os 6 itens sob 3 títulos', () => {
+  it('lista os 7 itens sob 3 títulos', () => {
     render(<SettingsNavList />)
-    expect(screen.getAllByRole('link')).toHaveLength(6)
+    expect(screen.getAllByRole('link')).toHaveLength(7)
     for (const t of ['Academia', 'Aulas e presença', 'Conta']) {
       expect(screen.getByText(t)).toBeTruthy()
     }

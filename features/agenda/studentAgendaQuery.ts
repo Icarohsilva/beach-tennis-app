@@ -113,7 +113,7 @@ export interface ArenaAgenda {
   currentMonth: string
   weekEvents: ArenaEvent[]
   monthEvents: ArenaEvent[]
-  orgHolidays: { date: string; name: string }[]
+  orgHolidays: { date: string; name: string; recess?: boolean }[]
   weekHolidays: HolidayMap
 }
 

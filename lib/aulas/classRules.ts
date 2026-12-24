@@ -263,6 +263,13 @@ export function buildClassRules(input: ClassRulesInput): RuleSection[] {
         detail:
           'O dia aparece marcado na agenda. Se a academia decidir abrir, as aulas daquele dia aparecem normalmente para agendar.',
       },
+      {
+        // Recesso = período fechado (org_recesses). Cancela as aulas já geradas: mesmo estorno do
+        // cancelamento avulso, com UM aviso por aluno (features/aulas/recessCancel.ts).
+        text: 'Se a arena entrar em recesso, as aulas do período são canceladas',
+        detail:
+          'A agenda marca os dias de recesso. As aulas que você já tinha marcado nesse período são canceladas, você recebe um aviso só com as datas, quem usou crédito recebe de volta e a aula não conta na cota nem vira falta. As aulas voltam depois do recesso.',
+      },
     ],
   })
 

@@ -520,8 +520,9 @@ function HolidayPanel({
           {holidayLabel(holiday)}
         </p>
         <p className="mt-1 text-xs text-rose-100/80">
-          A grade não gera aula neste dia. Se a academia abrir, gere as aulas aqui. Day use e
-          torneio podem ser criados normalmente.
+          {holiday.recess
+            ? 'A arena está em recesso: a grade não gera aula neste dia. Se abrir só hoje, gere as aulas aqui. Day use e torneio podem ser criados normalmente.'
+            : 'A grade não gera aula neste dia. Se a academia abrir, gere as aulas aqui. Day use e torneio podem ser criados normalmente.'}
         </p>
         {note && <p className="mt-2 text-xs font-semibold text-emerald-200">{note}</p>}
         {isFuture && (
@@ -544,7 +545,7 @@ function HolidayPanel({
                   })
                 }
               >
-                Não é mais feriado
+                {holiday.recess ? 'Tirar este dia do recesso' : 'Não é mais feriado'}
               </Button>
             )}
           </div>

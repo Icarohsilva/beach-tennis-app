@@ -186,6 +186,21 @@ All types are in [types/index.ts](types/index.ts). Key invariants:
   cancela sozinho porque aula já gerada pode ter reserva paga. A agenda do aluno marca o dia
   (`ArenaWeek` recebe o mapa da semana; `ArenaCalendar` recebe as linhas de `org_holidays` de
   uma janela larga e calcula os nacionais de cada mês no cliente, sem consulta na troca de mês).
+- **Recesso da arena** (período fechado, ex.: férias coletivas; Configurações › Aulas e presença ›
+  "Recesso da arena", só dono). É um registro (`org_recesses`, máx. 120 dias) que se EXPANDE em uma
+  linha de `org_holidays` por dia com `recess_id`, então toda leitura de feriado já o respeita sem
+  tela nova: `generateGrid` não cria nem reabre aula no período, a agenda do aluno marca o dia
+  ("Recesso · nome") e o aluguel libera a projeção da turma. Dia que já era feriado da academia
+  não é duplicado nem apagado ao desfazer. Criar (`createRecess`, `features/aulas/recessActions.ts`)
+  cancela as aulas JÁ geradas pelo mesmo estorno do cancelamento avulso (`refundSessionBookings`),
+  em lote ([features/aulas/recessCancel.ts](features/aulas/recessCancel.ts), não `'use server'`):
+  idempotente (só toca em `scheduled`), com orçamento de 40 s e retomável pelo botão "Continuar
+  cancelamento" (`continueRecess`). Diferença do cancelamento avulso: **um aviso por aluno**, com o
+  período, em vez de um por aula (dedupe por título+corpo entre passadas). Aula de HOJE que já
+  começou fica como está. **Desfazer o recesso não reabre as aulas**: a próxima "Gerar semana"
+  reabre as canceladas (e devolve aos fixos, como sempre). Day use, torneio e aluguel já marcados não
+  são cancelados. Migração `20261224120000_org_recesses.sql` antes do deploy (a leitura de feriado
+  degrada sem a coluna `recess_id`, mas a tela de recesso não).
 - Reabrir devolve a aula aos alunos **fixos** e só a eles, apagando as reservas
   marcadas com `session_bookings.cancelled_by_session` para
   `reconcileAllActiveEnrollments` recriá-las — é ele que revalida capacidade,
