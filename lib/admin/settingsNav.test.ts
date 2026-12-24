@@ -11,10 +11,10 @@ describe('SETTINGS_GROUPS', () => {
   it('tem 3 grupos, com Conta por último', () => {
     expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(['Academia', 'Aulas e presença', 'Conta'])
   })
-  it('tem 6 itens com slugs únicos', () => {
+  it('tem 7 itens com slugs únicos', () => {
     const slugs = SETTINGS_GROUPS.flatMap((g) => g.items.map((i) => i.slug))
-    expect(slugs).toHaveLength(6)
-    expect(new Set(slugs).size).toBe(6)
+    expect(slugs).toHaveLength(7)
+    expect(new Set(slugs).size).toBe(7)
   })
   it('o slug padrão existe', () => {
     expect(isSettingsSlug(DEFAULT_SETTINGS_SLUG)).toBe(true)

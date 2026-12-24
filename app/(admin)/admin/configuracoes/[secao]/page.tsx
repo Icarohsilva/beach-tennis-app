@@ -5,6 +5,10 @@ import { isSettingsSlug, movedDestination } from '@/lib/admin/settingsNav'
 import { requirePlatformAccess } from '@/lib/billing/guard'
 import { renderSection } from '../sections'
 
+// O recesso cancela e estorna aula por aula numa chamada só: dá folga além dos 10 s padrão
+// (o cancelamento em lote tem orçamento próprio de 40 s e devolve "falta continuar").
+export const maxDuration = 60
+
 export default async function ConfiguracoesSecao({ params }: { params: { secao: string } }) {
   await requirePlatformAccess() // gate de cobranca; ver lib/billing/guard.ts
   // Bloco que mudou de casa: link salvo ou PWA antigo segue para o lugar novo.

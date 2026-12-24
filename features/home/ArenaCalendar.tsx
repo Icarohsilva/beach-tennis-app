@@ -44,7 +44,7 @@ interface ArenaCalendarProps {
    * Feriados que a academia marcou, de uma janela larga. Os nacionais são
    * calculados aqui para qualquer mês, então trocar de mês não refaz consulta.
    */
-  orgHolidays?: { date: string; name: string }[]
+  orgHolidays?: { date: string; name: string; recess?: boolean }[]
 }
 
 export function ArenaCalendar({ todayISO, initialMonth, initialEvents, orgHolidays = [] }: ArenaCalendarProps) {

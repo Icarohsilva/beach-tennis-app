@@ -15,6 +15,9 @@ import { GridAutoForm } from './GridAutoForm'
 import { SelfCheckinForm } from './SelfCheckinForm'
 import { VitrineForm } from './VitrineForm'
 import { BrandingForm } from './BrandingForm'
+import { RecessoForm } from './RecessoForm'
+import { getUpcomingRecesses } from '@/features/aulas/recessQueries'
+import { brtToday } from '@/lib/utils/gridSchedule'
 
 function Heading({ title, hint }: { title: string; hint: string }) {
   return (
@@ -76,6 +79,19 @@ export async function renderSection(slug: SettingsSlug) {
               grid_auto_last_run: map.get('grid_auto_last_run') ?? null,
             }}
           />
+        </div>
+      )
+    }
+    case 'recesso': {
+      const today = brtToday(new Date())
+      const recesses = orgId ? await getUpcomingRecesses(createAdminClient(), orgId, today) : []
+      return (
+        <div className="space-y-6">
+          <Heading
+            title="Recesso da arena"
+            hint="Marque o período em que a arena fecha (férias coletivas). A grade não gera aula nesses dias e as aulas já geradas são canceladas com crédito devolvido."
+          />
+          <RecessoForm today={today} recesses={recesses} />
         </div>
       )
     }
