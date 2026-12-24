@@ -14,7 +14,7 @@ import type { createAdminClient } from '@/lib/supabase/server'
 import { fetchAllPages, chunk, IN_CHUNK_SIZE } from '@/lib/supabase/paginate'
 import { mapWithConcurrency } from '@/lib/utils/concurrency'
 import { notifyUsers } from '@/lib/notifications/dispatch'
-import { recessNotice, sessionAlreadyStarted } from '@/lib/aulas/recess'
+import { recessNotice } from '@/lib/aulas/recess'
 import { refundSessionBookings } from './cancelSessionBookings'
 import { expectedStudentIds } from './sessionUtils'
 
@@ -30,8 +30,6 @@ export interface RecessCancelResult {
   bookingsCancelled: number
   /** Quantas devolveram um crédito. */
   creditsRefunded: number
-  /** Aulas de hoje que já tinham começado: ficam como estão, o aluno teve a aula. */
-  alreadyStarted: number
   /** Aulas do período que ainda estão agendadas (prazo estourado ou falha): é só continuar. */
   remaining: number
   /** Alunos avisados nesta passada. */
@@ -87,14 +85,11 @@ export async function cancelRecessSessions(
     { label: 'recess/sessions' },
   )
 
-  // A aula de hoje que já começou aconteceu: cancelar devolveria crédito de aula dada.
-  const toCancel: SessionRow[] = []
-  let alreadyStarted = 0
-  for (const s of sessions) {
-    const startTime = s.start_time ?? classOf(s)?.start_time
-    if (startTime && sessionAlreadyStarted(s.session_date, startTime, now)) alreadyStarted++
-    else toCancel.push(s)
-  }
+  // Toda aula ainda `scheduled` do período é cancelada, inclusive a de hoje que já passou do
+  // horário: aula que de fato aconteceu já foi fechada (`completed`) e não entra aqui, e a que
+  // ficou `scheduled` não teve chamada. Pelo horário não dá para saber, e o dono decidiu que
+  // quem reservou recebe o crédito de volta.
+  const toCancel = sessions
 
   const audience = new Set<string>()
   let sessionsCancelled = 0
@@ -150,7 +145,6 @@ export async function cancelRecessSessions(
     sessionsCancelled,
     bookingsCancelled,
     creditsRefunded,
-    alreadyStarted,
     remaining: skipped + failed,
     notified,
   }

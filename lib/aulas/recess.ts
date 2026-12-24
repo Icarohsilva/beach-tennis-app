@@ -7,7 +7,6 @@
 // aluguel de quadra já o respeitam sem código novo.
 
 import { addDaysStr } from '@/lib/utils/gridSchedule'
-import { sessionStartIso } from '@/lib/utils/sessionTime'
 
 /** Nome do recesso: "Férias de verão", "Recesso de fim de ano". */
 export const MAX_RECESS_NAME = 60
@@ -82,18 +81,6 @@ export function recessesOverlap(
   b: { start: string; end: string },
 ): boolean {
   return a.start <= b.end && b.start <= a.end
-}
-
-/**
- * A aula já começou? Só importa no primeiro dia do recesso quando ele é hoje: a aula
- * das 7h que já aconteceu não se cancela às 10h (devolveria crédito de aula dada).
- */
-export function sessionAlreadyStarted(
-  sessionDate: string,
-  startTime: string,
-  now: Date,
-): boolean {
-  return new Date(sessionStartIso(sessionDate, startTime.slice(0, 5))).getTime() <= now.getTime()
 }
 
 /** "22/12/2026 a 05/01/2027", ou "26/12/2026" para um dia só. */

@@ -7,7 +7,6 @@ import {
   recessNotice,
   recessPeriodLabel,
   recessesOverlap,
-  sessionAlreadyStarted,
   validateRecess,
 } from './recess'
 
@@ -84,20 +83,6 @@ describe('recessesOverlap', () => {
   })
   it('um dentro do outro', () => {
     expect(recessesOverlap({ start: '2026-12-20', end: '2027-01-20' }, { start: '2026-12-26', end: '2026-12-28' })).toBe(true)
-  })
-})
-
-describe('sessionAlreadyStarted', () => {
-  // 10:00 em BRT = 13:00 UTC
-  const now = new Date('2026-12-24T13:00:00Z')
-  it('aula das 7h de hoje já começou às 10h', () => {
-    expect(sessionAlreadyStarted('2026-12-24', '07:00:00', now)).toBe(true)
-  })
-  it('aula das 19h de hoje ainda não começou às 10h', () => {
-    expect(sessionAlreadyStarted('2026-12-24', '19:00', now)).toBe(false)
-  })
-  it('aula de amanhã não começou', () => {
-    expect(sessionAlreadyStarted('2026-12-25', '06:00', now)).toBe(false)
   })
 })
 
